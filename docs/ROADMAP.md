@@ -2577,11 +2577,13 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
   - Mellow는 이 Alert의 글자색과 배경을 지정하지 않으므로 이 Test만 해당 요소의 대비 항목(Alert 안 글자 · 정확한 본문 문구)을 예외로 두고, 다른 대비 · Hit Region · 설명 검사와 다른 Test의 Audit은 그대로 유지한다; 본문 문구가 다르면 원래 실패가 다시 난다.
   - 화면 모양과 Alert UX는 바꾸지 않았으며, 이 제약은 해결된 것이 아니라 기록된 제약으로 남는다.
 - 기기 Data 보호(2026-12-15): 파괴적 UI Test 준비는 공통 Gate `UITestDestructiveSetupGate`를 거치며 DEBUG · Simulator Build · 명시적 `-uiTestCamera` 실행이 모두 충족될 때만 허용되고, 실제 기기에서는 실행 옵션과 무관하게 거부된다.
-  - Gate 대상: 저장소 비우기, `-uiTestSeedEditorProject`(거부 시 삭제 · Seed · Editor Route 모두 없음), `-uiTestProjectsEntry`(빈 저장소에서 시작하는 Scripted Route로, 거부 시 Route를 만들지 않고 저장소를 건드리지 않음).
+  - Gate 대상: 저장소 비우기, `-uiTestSeedPortrait` · `-uiTestSeedLandscape`(Project 생성과 저장소 비우기 모두; 거부 시 생성 0건 · 삭제 0건), `-uiTestSeedEditorProject`(거부 시 삭제 · Seed · Editor Route 모두 없음), `-uiTestProjectsEntry`(빈 저장소에서 시작하는 Scripted Route로, 거부 시 Route를 만들지 않고 저장소를 건드리지 않음).
   - 유지되는 기기 경로: `-uiTestProjectsEntryRealMedia`(실제 Media Import), `-previewSyncAutoplay=` · `-uiTestReopenEditorProject` · `-uiTestReopenProjectsEntry`(읽기 전용), `-uiTestRemoveActiveClipMedia=`(명시한 Project의 Active Clip 하나의 Media만), `-uiTestRemoveNoncanonicalFixtures`(앱이 만든 Fixture 경로만), Capacity · Normalizer 실패 제어.
-  - 회귀 Test: `UITestDestructiveSetupGateTests` 9개(Gate 조건, 각 경로의 허용 · 거부, 읽기 전용 Route 유지).
-  - 결과(Simulator): Unit Test 1176개 통과(1개 Skip, 실패 0), UI Test 99개 모두 통과; 기기용 Debug(App · Test Target) · Release Build 성공, 새 경고 없음, Release Binary에 Gate와 UI Test 문자열 없음; 파괴적 Test는 실제 기기에서 실행하지 않았다.
-- 미결정(소유자): `-uiTestSeedPortrait` / `-uiTestSeedLandscape`는 실제 기기에서 저장소를 비우지 않고 빈 Project 하나만 추가하며, 2026-10-07 기기 Batch에서 소유자 승인 일회용 Project Fixture로 사용되었다; 이 Create-only 기기 동작을 유지할지 Simulator 전용으로 막을지 결정이 필요하며 결정 전까지 기존 동작을 유지한다.
+  - 회귀 Test: `UITestDestructiveSetupGateTests` 11개(Gate 조건, 각 경로의 허용 · 거부, 읽기 전용 Route 유지, 거부된 Orientation Seed와 모든 Seed · Route 인자를 함께 준 경우의 쓰기 0건을 모든 Repository 쓰기 호출 기록으로 확인).
+  - 결과(Simulator): Unit Test 1178개 통과(1개 Skip, 실패 0), UI Test 99개 모두 통과; Gate를 일시 제거한 대조 실행에서 새 거부 Test 2개가 실패해 회귀 Test가 동작함을 확인했다; 기기용 Debug(App · Test Target) · Release Build 성공, 새 경고 없음, Release Binary에 Gate와 UI Test 문자열 없음; 파괴적 Test는 실제 기기에서 실행하지 않았다.
+- 결정(소유자, 2026-12-15): 실제 기기에서는 합성 Project 생성을 Create-only 동작까지 포함해 막는다; `-uiTestSeedPortrait` / `-uiTestSeedLandscape`의 생성과 저장소 비우기 모두 DEBUG · Simulator · 명시적 `-uiTestCamera`를 요구한다.
+  - 2026-10-07 기기 Batch의 일회용 Project 생성 승인은 그 Test Session에 한정된 것이며 영구 예외가 아니다.
+  - 의도된 실제 기기 검토 경로와 범위가 좁은 기존 Fixture 도구는 그대로 유지한다.
 - 남은 위험(변경 없음): `-uiTestEditorSaveFailure` · `-uiTestEditorSaveUnverified` · `-uiTestCrashAfterAddMaterialize` · `-uiTestEditorGateHold=`는 기기에서 실제 Project의 저장 경로나 Add 중단을 시험할 수 있으나 일괄 삭제는 하지 않으며, 2026-10-07 기기 Batch에서 소유자 승인 아래 사용되었다.
 - 소유자 iPhone 12 확인(2026-12-15, 통합 후보 Debug Build): Audio / Video 동기화, Timeline 동기화, 무음 스위치를 켠 상태의 재생, Background 전환 시 일시정지, Audio 중단 시 일시정지, 재생 중 Reorder 시작 시 정지, 일시정지 Frame과 선택 Clip 일치는 PASS이다.
 - 소유자 iPhone 12 확인 FAIL: Launch Splash가 여전히 이전 Artwork를 표시한다.

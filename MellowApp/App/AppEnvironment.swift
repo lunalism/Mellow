@@ -615,15 +615,20 @@ final class AppEnvironment {
     /// UI-test-only seeding. Real project creation is owned by the recording phase; this keeps the
     /// Recent / existing-project navigation testable now that V1 has no creation UI. It never runs
     /// without an explicit launch argument, so an ordinary launch still persists nothing.
-    /// In the dedicated UI-test Simulator the seeded set is exact: projects left behind by an earlier UI test are
-    /// cleared first. Elsewhere (a physical device) nothing is cleared and the seed stays create-only, the
-    /// owner-approved disposable-Project fixture of the device batches.
+    /// Synthetic seeding, creation as well as clearing, is UI-test setup: it runs only in the dedicated UI-test
+    /// Simulator (`UITestDestructiveSetupGate`), where the seeded set is exact because projects left behind by an
+    /// earlier UI test are cleared first. On a physical device the request is refused: nothing is created and
+    /// nothing is deleted (owner decision 2026-12-15; the 2026-10-07 device-batch approval was session-specific).
     static func seedUITestProjects(arguments: [String], repository: any ProjectRepository, allowsDestructiveSetup: Bool) {
         var orientations: [ProjectOrientation] = []
         if arguments.contains("-uiTestSeedPortrait") { orientations.append(.portrait9x16) }
         if arguments.contains("-uiTestSeedLandscape") { orientations.append(.landscape16x9) }
         guard !orientations.isEmpty else { return }
-        if allowsDestructiveSetup { clearProjectStoreForUITest(repository: repository) }
+        guard allowsDestructiveSetup else {
+            MellowLog.app.error("UI-test orientation seed refused: synthetic projects need a Simulator build with -uiTestCamera")
+            return
+        }
+        clearProjectStoreForUITest(repository: repository)
         for orientation in orientations {
             guard let project = try? VlogProject(orientation: orientation) else { continue }
             try? repository.create(project)
