@@ -2576,7 +2576,13 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
 - 미해결 접근성 제약(플랫폼): `testEditorUnverifiedSaveLocksAndReturnsToTheScreenBelow`의 저장 확인 Alert 본문은 iOS가 그리는 기본 Alert이며, 어두운 Editor 위 반투명 배경에서 대비가 4.37:1로 측정되어 본문 기준 4.5:1에 못 미친다.
   - Mellow는 이 Alert의 글자색과 배경을 지정하지 않으므로 이 Test만 해당 요소의 대비 항목(Alert 안 글자 · 정확한 본문 문구)을 예외로 두고, 다른 대비 · Hit Region · 설명 검사와 다른 Test의 Audit은 그대로 유지한다; 본문 문구가 다르면 원래 실패가 다시 난다.
   - 화면 모양과 Alert UX는 바꾸지 않았으며, 이 제약은 해결된 것이 아니라 기록된 제약으로 남는다.
-- 남은 위험(범위 밖, 변경 없음): 기존 `-uiTestSeedEditorProject` Seed는 DEBUG 전용이지만 Simulator로 한정되어 있지 않아, 이 실행 옵션으로 Debug Build를 실제 기기에서 띄우면 그 기기의 저장된 Project를 지울 수 있다.
+- 기기 Data 보호(2026-12-15): 파괴적 UI Test 준비는 공통 Gate `UITestDestructiveSetupGate`를 거치며 DEBUG · Simulator Build · 명시적 `-uiTestCamera` 실행이 모두 충족될 때만 허용되고, 실제 기기에서는 실행 옵션과 무관하게 거부된다.
+  - Gate 대상: 저장소 비우기, `-uiTestSeedEditorProject`(거부 시 삭제 · Seed · Editor Route 모두 없음), `-uiTestProjectsEntry`(빈 저장소에서 시작하는 Scripted Route로, 거부 시 Route를 만들지 않고 저장소를 건드리지 않음).
+  - 유지되는 기기 경로: `-uiTestProjectsEntryRealMedia`(실제 Media Import), `-previewSyncAutoplay=` · `-uiTestReopenEditorProject` · `-uiTestReopenProjectsEntry`(읽기 전용), `-uiTestRemoveActiveClipMedia=`(명시한 Project의 Active Clip 하나의 Media만), `-uiTestRemoveNoncanonicalFixtures`(앱이 만든 Fixture 경로만), Capacity · Normalizer 실패 제어.
+  - 회귀 Test: `UITestDestructiveSetupGateTests` 9개(Gate 조건, 각 경로의 허용 · 거부, 읽기 전용 Route 유지).
+  - 결과(Simulator): Unit Test 1176개 통과(1개 Skip, 실패 0), UI Test 99개 모두 통과; 기기용 Debug(App · Test Target) · Release Build 성공, 새 경고 없음, Release Binary에 Gate와 UI Test 문자열 없음; 파괴적 Test는 실제 기기에서 실행하지 않았다.
+- 미결정(소유자): `-uiTestSeedPortrait` / `-uiTestSeedLandscape`는 실제 기기에서 저장소를 비우지 않고 빈 Project 하나만 추가하며, 2026-10-07 기기 Batch에서 소유자 승인 일회용 Project Fixture로 사용되었다; 이 Create-only 기기 동작을 유지할지 Simulator 전용으로 막을지 결정이 필요하며 결정 전까지 기존 동작을 유지한다.
+- 남은 위험(변경 없음): `-uiTestEditorSaveFailure` · `-uiTestEditorSaveUnverified` · `-uiTestCrashAfterAddMaterialize` · `-uiTestEditorGateHold=`는 기기에서 실제 Project의 저장 경로나 Add 중단을 시험할 수 있으나 일괄 삭제는 하지 않으며, 2026-10-07 기기 Batch에서 소유자 승인 아래 사용되었다.
 - 소유자 iPhone 12 확인(2026-12-15, 통합 후보 Debug Build): Audio / Video 동기화, Timeline 동기화, 무음 스위치를 켠 상태의 재생, Background 전환 시 일시정지, Audio 중단 시 일시정지, 재생 중 Reorder 시작 시 정지, 일시정지 Frame과 선택 Clip 일치는 PASS이다.
 - 소유자 iPhone 12 확인 FAIL: Launch Splash가 여전히 이전 Artwork를 표시한다.
 - Splash 조사: 설치된 Build는 통합 후보 Source에서 만들어졌고 새 DerivedData의 Debug / Release Build 모두 `UILaunchStoryboardName = LaunchScreen`, `UILaunchScreen` 없음, `LaunchScreen.storyboardc` 하나, 새 Artwork 하나(`MellowSplashLogo`, Appearance 변형 없음)만 포함하며 다른 Launch Resource나 중복 Asset은 없다.

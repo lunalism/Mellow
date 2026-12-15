@@ -457,6 +457,28 @@ struct UITestDeviceImportControls {
         coordinator.debugCapacityOverride = { capacity.override(at: $0) }
     }
 }
+/// The one gate for destructive UI-test setup (DEBUG only): clearing the project store before a deterministic seed,
+/// the synthetic editor seed (`-uiTestSeedEditorProject`) and the scripted Projects route (`-uiTestProjectsEntry`, which
+/// starts from an empty store). All of it is allowed only in a Simulator build launched with the explicit `-uiTestCamera`
+/// UI-test argument. A physical device is always refused, whatever the arguments, so its saved Projects and media are
+/// never cleared by UI-test setup. Read-only routes, real-media import and the explicitly scoped device fixtures
+/// (`-uiTestRemoveActiveClipMedia=` with its Project scope, `-uiTestRemoveNoncanonicalFixtures`) do not use this gate.
+enum UITestDestructiveSetupGate {
+    static let uiTestLaunchArgument = "-uiTestCamera"
+
+    static var isSimulatorBuild: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static func allows(arguments: [String], isSimulator: Bool = isSimulatorBuild) -> Bool {
+        isSimulator && arguments.contains(uiTestLaunchArgument)
+    }
+}
+
 /// The scope decision of the `-uiTestRemoveActiveClipMedia=<clipUUID>` physical-review fixture (DEBUG only): removal is
 /// permitted only when `-uiTestRemoveActiveClipMediaProject=<projectUUID>` names the Project that holds the Clip as an
 /// ACTIVE Clip at exactly its canonical committed path. Decides only; the caller performs the existing removal.

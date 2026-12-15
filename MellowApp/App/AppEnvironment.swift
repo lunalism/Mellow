@@ -393,8 +393,11 @@ final class AppEnvironment {
         )
 
         #if DEBUG
-        Self.seedUITestProjects(arguments: arguments, repository: repository)
-        let seededEditorClipIDs = Self.seedEditorProjectAndRouteIfNeeded(arguments: arguments, repository: repository, router: router)
+        // Destructive UI-test setup only in the dedicated UI-test Simulator (`UITestDestructiveSetupGate`).
+        let allowsDestructiveSetup = UITestDestructiveSetupGate.allows(arguments: arguments)
+        Self.seedUITestProjects(arguments: arguments, repository: repository, allowsDestructiveSetup: allowsDestructiveSetup)
+        let seededEditorClipIDs = Self.seedEditorProjectAndRouteIfNeeded(
+            arguments: arguments, repository: repository, router: router, allowsDestructiveSetup: allowsDestructiveSetup)
         // The seeded editor project has no media, so its thumbnails come from a deterministic fake
         // (`-uiTestThumbnailFailure=<position>` scripts one placeholder). Every other route — including
         // the STEP 6 fixture composition — uses the production service against real committed media.
@@ -612,30 +615,36 @@ final class AppEnvironment {
     /// UI-test-only seeding. Real project creation is owned by the recording phase; this keeps the
     /// Recent / existing-project navigation testable now that V1 has no creation UI. It never runs
     /// without an explicit launch argument, so an ordinary launch still persists nothing.
-    /// The seeded set is exact: projects left behind by an earlier UI test are cleared first, but only
-    /// in the dedicated UI-test Simulator (see `clearUITestSimulatorStore`); a device keeps its data.
-    private static func seedUITestProjects(arguments: [String], repository: any ProjectRepository) {
+    /// In the dedicated UI-test Simulator the seeded set is exact: projects left behind by an earlier UI test are
+    /// cleared first. Elsewhere (a physical device) nothing is cleared and the seed stays create-only, the
+    /// owner-approved disposable-Project fixture of the device batches.
+    static func seedUITestProjects(arguments: [String], repository: any ProjectRepository, allowsDestructiveSetup: Bool) {
         var orientations: [ProjectOrientation] = []
         if arguments.contains("-uiTestSeedPortrait") { orientations.append(.portrait9x16) }
         if arguments.contains("-uiTestSeedLandscape") { orientations.append(.landscape16x9) }
         guard !orientations.isEmpty else { return }
-        clearUITestSimulatorStore(arguments: arguments, repository: repository)
+        if allowsDestructiveSetup { clearProjectStoreForUITest(repository: repository) }
         for orientation in orientations {
             guard let project = try? VlogProject(orientation: orientation) else { continue }
             try? repository.create(project)
         }
     }
 
-    /// Removes every project from the store before a deterministic UI-test seed. It acts only when all
-    /// of these hold: a DEBUG build (the caller is DEBUG-only), a Simulator build, and an explicit
-    /// `-uiTestCamera` UI-test launch. On a physical device it does nothing, so real projects are never
-    /// cleared there. Only metadata is removed, the same as the editor seed below; any media file a
-    /// cleared test project left behind is the existing startup cleanup's to reclaim.
-    private static func clearUITestSimulatorStore(arguments: [String], repository: any ProjectRepository) {
-        #if targetEnvironment(simulator)
-        guard arguments.contains("-uiTestCamera"), let existing = try? repository.recentProjects() else { return }
+    /// Removes every project from the store before a deterministic UI-test setup. Callers reach it only after
+    /// `UITestDestructiveSetupGate` allowed it (DEBUG, Simulator, explicit `-uiTestCamera`). Only metadata is
+    /// removed; any media file a cleared test project left behind is the existing startup cleanup's to reclaim.
+    private static func clearProjectStoreForUITest(repository: any ProjectRepository) {
+        guard let existing = try? repository.recentProjects() else { return }
         for project in existing { try? repository.deleteProject(id: project.id) }
-        #endif
+    }
+
+    /// The store step of the scripted `-uiTestProjectsEntry` route. Refused (returns false, store untouched) unless
+    /// the gate allows destructive setup; when allowed it starts from an empty store unless the editor seed provides
+    /// the saved Project.
+    static func prepareUITestProjectsEntryStore(arguments: [String], repository: any ProjectRepository, allowsDestructiveSetup: Bool) -> Bool {
+        guard allowsDestructiveSetup else { return false }
+        if !arguments.contains("-uiTestSeedEditorProject") { clearProjectStoreForUITest(repository: repository) }
+        return true
     }
 
     /// STEP 4 deterministic editor routing (DEBUG/UI-tests only). Seeds one Portrait project with a
@@ -644,10 +653,11 @@ final class AppEnvironment {
     /// Phase 2/3 regression tests still depend on). Returns the seeded clip ids in logical order, or
     /// nil when nothing was seeded.
     @discardableResult
-    private static func seedEditorProjectAndRouteIfNeeded(
+    static func seedEditorProjectAndRouteIfNeeded(
         arguments: [String],
         repository: any ProjectRepository,
-        router: AppRouter
+        router: AppRouter,
+        allowsDestructiveSetup: Bool
     ) -> [UUID]? {
         // `-previewSyncAutoplay=<runs>`: device sync measurement — open the saved Project as it is (real media
         // and thumbnails; nothing seeded, deleted or changed); the preview then plays it `runs` times.
@@ -673,11 +683,15 @@ final class AppEnvironment {
             return saved.clips.map(\.id)
         }
         guard arguments.contains("-uiTestSeedEditorProject") else { return nil }
+        // Clearing the store and seeding synthetic clips is destructive UI-test setup: refused outright (nothing
+        // deleted, nothing seeded, no Editor route) outside the dedicated UI-test Simulator.
+        guard allowsDestructiveSetup else {
+            MellowLog.app.error("UI-test editor seed refused: destructive setup needs a Simulator build with -uiTestCamera")
+            return nil
+        }
         // Start from a clean store so the seeded editor project is deterministic and independent of
         // any leftover shared-container state from earlier tests.
-        if let existing = try? repository.recentProjects() {
-            for project in existing { try? repository.deleteProject(id: project.id) }
-        }
+        clearProjectStoreForUITest(repository: repository)
         let projectID = UUID()
         // Default three clips; `-uiTestSeedEditorClips=N` seeds N (cycling the same durations) so the
         // timeline's horizontal overflow can be exercised deterministically.
@@ -726,8 +740,13 @@ final class AppEnvironment {
     /// automated. Intents are also recorded in `uiTestProjectsEntryIntent`.
     private func routeToUITestProjectsEntryIfNeeded() {
         guard arguments.contains("-uiTestProjectsEntry") else { return }
-        if !arguments.contains("-uiTestSeedEditorProject"), let existing = try? projectRepository.recentProjects() {
-            for project in existing { try? projectRepository.deleteProject(id: project.id) }
+        // This scripted route starts from an empty store, so it runs only where destructive setup is allowed.
+        guard Self.prepareUITestProjectsEntryStore(
+            arguments: arguments, repository: projectRepository,
+            allowsDestructiveSetup: UITestDestructiveSetupGate.allows(arguments: arguments)
+        ) else {
+            MellowLog.app.error("UI-test Projects route refused: destructive setup needs a Simulator build with -uiTestCamera")
+            return
         }
         let selector = FakeProjectMediaSelector(script: .cancel)
         // `-uiTestProjectsLookupFailures=<n>`: the first n saved-Project lookups of this screen fail, so the

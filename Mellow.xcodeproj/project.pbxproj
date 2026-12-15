@@ -155,6 +155,7 @@
 		00000000000000000000029D /* EditorPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019D /* EditorPreviewViews.swift */; };
 		00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019E /* EditorPreviewCompositionTests.swift */; };
 		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
+		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
 /* End PBXBuildFile section */
 
@@ -326,6 +327,7 @@
 		00000000000000000000019D /* EditorPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewViews.swift; sourceTree = "<group>"; };
 		00000000000000000000019E /* EditorPreviewCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewCompositionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
+		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -394,6 +396,7 @@
 			isa = PBXGroup;
 			children = (
 				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
+				0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */,
 				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
 				000000000000000000000130 /* CameraModelTests.swift */,
 				000000000000000000000139 /* RecordingCoordinatorTests.swift */,
@@ -994,6 +997,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
+				0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */,
 				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,
 				000000000000000000000230 /* CameraModelTests.swift in Sources */,
 				000000000000000000000239 /* RecordingCoordinatorTests.swift in Sources */,
