@@ -13,6 +13,8 @@
 		000000000000000000000204 /* MellowLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000104 /* MellowLog.swift */; };
 		000000000000000000000205 /* MellowDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000105 /* MellowDesignSystem.swift */; };
 		000000000000000000000206 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000106 /* Assets.xcassets */; };
+		0000000000000000000002F1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F1 /* Localizable.xcstrings */; };
+		0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F2 /* InfoPlist.xcstrings */; };
 		000000000000000000000207 /* MellowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000107 /* MellowTests.swift */; };
 		000000000000000000000208 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000109 /* XCTest.framework */; };
 		000000000000000000000209 /* MellowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000108 /* MellowUITests.swift */; };
@@ -55,6 +57,48 @@
 		00000000000000000000023F /* ProjectCompositionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000013F /* ProjectCompositionCoordinator.swift */; };
 		00000000000000000000024A /* ProjectMediaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014A /* ProjectMediaStore.swift */; };
 		00000000000000000000024B /* Phase5ReadyMediaValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014B /* Phase5ReadyMediaValidator.swift */; };
+		000000000000000000000267 /* ImportSourceFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000167 /* ImportSourceFacts.swift */; };
+		000000000000000000000268 /* ImportPreflightClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000168 /* ImportPreflightClassifier.swift */; };
+		000000000000000000000269 /* ImportPreflightClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000169 /* ImportPreflightClassifierTests.swift */; };
+		00000000000000000000026A /* ProjectMediaPathContainmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016A /* ProjectMediaPathContainmentTests.swift */; };
+		00000000000000000000026B /* CaptureFormatPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016B /* CaptureFormatPolicy.swift */; };
+		00000000000000000000026C /* CaptureFormatPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016C /* CaptureFormatPolicyTests.swift */; };
+		00000000000000000000026D /* ImportContainerInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016D /* ImportContainerInspector.swift */; };
+		00000000000000000000026E /* ImportSourceInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016E /* ImportSourceInspector.swift */; };
+		00000000000000000000026F /* ImportSourceInspectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000016F /* ImportSourceInspectorTests.swift */; };
+		000000000000000000000270 /* ImportSelectionPreflight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000170 /* ImportSelectionPreflight.swift */; };
+		000000000000000000000271 /* ImportSelectionPreflightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000171 /* ImportSelectionPreflightTests.swift */; };
+		000000000000000000000272 /* SDRWorkingMediaContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000172 /* SDRWorkingMediaContract.swift */; };
+		000000000000000000000273 /* WorkingMediaNormalizationPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000173 /* WorkingMediaNormalizationPlan.swift */; };
+		000000000000000000000274 /* WorkingMediaNormalizationPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000174 /* WorkingMediaNormalizationPlanTests.swift */; };
+		000000000000000000000275 /* WorkingMediaRasterPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000175 /* WorkingMediaRasterPolicy.swift */; };
+		000000000000000000000276 /* AVFoundationWorkingMediaNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000176 /* AVFoundationWorkingMediaNormalizer.swift */; };
+		000000000000000000000277 /* WorkingMediaOutputValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000177 /* WorkingMediaOutputValidator.swift */; };
+		000000000000000000000278 /* WorkingMediaNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000178 /* WorkingMediaNormalizerTests.swift */; };
+		000000000000000000000279 /* WorkingMediaCadenceScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000179 /* WorkingMediaCadenceScheduler.swift */; };
+		000000000000000000000280 /* WorkingMediaCadenceSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000180 /* WorkingMediaCadenceSchedulerTests.swift */; };
+		000000000000000000000281 /* ImportStorageEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000181 /* ImportStorageEstimator.swift */; };
+		000000000000000000000282 /* ImportStorageEstimatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000182 /* ImportStorageEstimatorTests.swift */; };
+		000000000000000000000283 /* ProjectSaveOutcome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000183 /* ProjectSaveOutcome.swift */; };
+		000000000000000000000284 /* ProjectSaveOutcomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000184 /* ProjectSaveOutcomeTests.swift */; };
+		000000000000000000000285 /* ProjectStateObservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000185 /* ProjectStateObservationTests.swift */; };
+		000000000000000000000286 /* ProjectLifecycleGateCoverageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000186 /* ProjectLifecycleGateCoverageTests.swift */; };
+		000000000000000000000287 /* ProjectMediaPreservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000187 /* ProjectMediaPreservationTests.swift */; };
+		000000000000000000000288 /* SelectClipsSaveOutcomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000188 /* SelectClipsSaveOutcomeTests.swift */; };
+		000000000000000000000289 /* EditorSaveOutcomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000189 /* EditorSaveOutcomeTests.swift */; };
+		00000000000000000000028A /* ImportAudioPayloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018A /* ImportAudioPayloadTests.swift */; };
+		00000000000000000000028B /* ImportAttemptRollbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018B /* ImportAttemptRollbackTests.swift */; };
+		00000000000000000000028C /* ImportAttemptCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018C /* ImportAttemptCoordinator.swift */; };
+		00000000000000000000028D /* ImportAttemptCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018D /* ImportAttemptCoordinatorTests.swift */; };
+		00000000000000000000028E /* ImportRetryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018E /* ImportRetryController.swift */; };
+		00000000000000000000028F /* ImportRetryControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000018F /* ImportRetryControllerTests.swift */; };
+		000000000000000000000290 /* ImportCopyAdmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000190 /* ImportCopyAdmission.swift */; };
+		000000000000000000000291 /* ImportCopyAdmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000191 /* ImportCopyAdmissionTests.swift */; };
+		000000000000000000000292 /* ImportPreparationPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000192 /* ImportPreparationPresentation.swift */; };
+		000000000000000000000293 /* ImportPreparationProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000193 /* ImportPreparationProgressTests.swift */; };
+		000000000000000000000294 /* SelectClipsImportFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000194 /* SelectClipsImportFlowTests.swift */; };
+		000000000000000000000295 /* ImportOperationPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000195 /* ImportOperationPresenter.swift */; };
+		000000000000000000000296 /* EditorImportFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000196 /* EditorImportFlowTests.swift */; };
 		00000000000000000000024C /* ProjectStorageGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014C /* ProjectStorageGate.swift */; };
 		00000000000000000000024D /* ProjectMediaSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014D /* ProjectMediaSelection.swift */; };
 		00000000000000000000024E /* PhotosVideoSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014E /* PhotosVideoSelector.swift */; };
@@ -102,6 +146,16 @@
 		00000000000000000000023C /* PermissionOnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000013C /* PermissionOnboardingModel.swift */; };
 		00000000000000000000023D /* PermissionOnboardingModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000013D /* PermissionOnboardingModelTests.swift */; };
 		000000000000000000000250 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000150 /* LaunchScreen.storyboard */; };
+		000000000000000000000297 /* PreviewComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000197 /* PreviewComposition.swift */; };
+		000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000198 /* VideoCompositionBuilder.swift */; };
+		000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000199 /* PreviewMediaUsageRegistry.swift */; };
+		00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019A /* PreviewCompositionTestDoubles.swift */; };
+		00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019B /* PreviewPlaybackEngine.swift */; };
+		00000000000000000000029C /* EditorPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019C /* EditorPreviewController.swift */; };
+		00000000000000000000029D /* EditorPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019D /* EditorPreviewViews.swift */; };
+		00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019E /* EditorPreviewCompositionTests.swift */; };
+		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
+		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -128,6 +182,8 @@
 		000000000000000000000104 /* MellowLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowLog.swift; sourceTree = "<group>"; };
 		000000000000000000000105 /* MellowDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowDesignSystem.swift; sourceTree = "<group>"; };
 		000000000000000000000106 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0000000000000000000001F1 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		0000000000000000000001F2 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		000000000000000000000107 /* MellowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowTests.swift; sourceTree = "<group>"; };
 		000000000000000000000108 /* MellowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowUITests.swift; sourceTree = "<group>"; };
 		000000000000000000000109 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; };
@@ -172,6 +228,48 @@
 		00000000000000000000013F /* ProjectCompositionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCompositionCoordinator.swift; sourceTree = "<group>"; };
 		00000000000000000000014A /* ProjectMediaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMediaStore.swift; sourceTree = "<group>"; };
 		00000000000000000000014B /* Phase5ReadyMediaValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase5ReadyMediaValidator.swift; sourceTree = "<group>"; };
+		000000000000000000000167 /* ImportSourceFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSourceFacts.swift; sourceTree = "<group>"; };
+		000000000000000000000168 /* ImportPreflightClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportPreflightClassifier.swift; sourceTree = "<group>"; };
+		000000000000000000000169 /* ImportPreflightClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportPreflightClassifierTests.swift; sourceTree = "<group>"; };
+		00000000000000000000016A /* ProjectMediaPathContainmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMediaPathContainmentTests.swift; sourceTree = "<group>"; };
+		00000000000000000000016B /* CaptureFormatPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFormatPolicy.swift; sourceTree = "<group>"; };
+		00000000000000000000016C /* CaptureFormatPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFormatPolicyTests.swift; sourceTree = "<group>"; };
+		00000000000000000000016D /* ImportContainerInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportContainerInspector.swift; sourceTree = "<group>"; };
+		00000000000000000000016E /* ImportSourceInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSourceInspector.swift; sourceTree = "<group>"; };
+		00000000000000000000016F /* ImportSourceInspectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSourceInspectorTests.swift; sourceTree = "<group>"; };
+		000000000000000000000170 /* ImportSelectionPreflight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSelectionPreflight.swift; sourceTree = "<group>"; };
+		000000000000000000000171 /* ImportSelectionPreflightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSelectionPreflightTests.swift; sourceTree = "<group>"; };
+		000000000000000000000172 /* SDRWorkingMediaContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SDRWorkingMediaContract.swift; sourceTree = "<group>"; };
+		000000000000000000000173 /* WorkingMediaNormalizationPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaNormalizationPlan.swift; sourceTree = "<group>"; };
+		000000000000000000000174 /* WorkingMediaNormalizationPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaNormalizationPlanTests.swift; sourceTree = "<group>"; };
+		000000000000000000000175 /* WorkingMediaRasterPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaRasterPolicy.swift; sourceTree = "<group>"; };
+		000000000000000000000176 /* AVFoundationWorkingMediaNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVFoundationWorkingMediaNormalizer.swift; sourceTree = "<group>"; };
+		000000000000000000000177 /* WorkingMediaOutputValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaOutputValidator.swift; sourceTree = "<group>"; };
+		000000000000000000000178 /* WorkingMediaNormalizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaNormalizerTests.swift; sourceTree = "<group>"; };
+		000000000000000000000179 /* WorkingMediaCadenceScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaCadenceScheduler.swift; sourceTree = "<group>"; };
+		000000000000000000000180 /* WorkingMediaCadenceSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingMediaCadenceSchedulerTests.swift; sourceTree = "<group>"; };
+		000000000000000000000181 /* ImportStorageEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportStorageEstimator.swift; sourceTree = "<group>"; };
+		000000000000000000000182 /* ImportStorageEstimatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportStorageEstimatorTests.swift; sourceTree = "<group>"; };
+		000000000000000000000183 /* ProjectSaveOutcome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSaveOutcome.swift; sourceTree = "<group>"; };
+		000000000000000000000184 /* ProjectSaveOutcomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSaveOutcomeTests.swift; sourceTree = "<group>"; };
+		000000000000000000000185 /* ProjectStateObservationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStateObservationTests.swift; sourceTree = "<group>"; };
+		000000000000000000000186 /* ProjectLifecycleGateCoverageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectLifecycleGateCoverageTests.swift; sourceTree = "<group>"; };
+		000000000000000000000187 /* ProjectMediaPreservationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMediaPreservationTests.swift; sourceTree = "<group>"; };
+		000000000000000000000188 /* SelectClipsSaveOutcomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectClipsSaveOutcomeTests.swift; sourceTree = "<group>"; };
+		000000000000000000000189 /* EditorSaveOutcomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorSaveOutcomeTests.swift; sourceTree = "<group>"; };
+		00000000000000000000018A /* ImportAudioPayloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAudioPayloadTests.swift; sourceTree = "<group>"; };
+		00000000000000000000018B /* ImportAttemptRollbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAttemptRollbackTests.swift; sourceTree = "<group>"; };
+		00000000000000000000018C /* ImportAttemptCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAttemptCoordinator.swift; sourceTree = "<group>"; };
+		00000000000000000000018D /* ImportAttemptCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAttemptCoordinatorTests.swift; sourceTree = "<group>"; };
+		00000000000000000000018E /* ImportRetryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRetryController.swift; sourceTree = "<group>"; };
+		00000000000000000000018F /* ImportRetryControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRetryControllerTests.swift; sourceTree = "<group>"; };
+		000000000000000000000190 /* ImportCopyAdmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportCopyAdmission.swift; sourceTree = "<group>"; };
+		000000000000000000000191 /* ImportCopyAdmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportCopyAdmissionTests.swift; sourceTree = "<group>"; };
+		000000000000000000000192 /* ImportPreparationPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportPreparationPresentation.swift; sourceTree = "<group>"; };
+		000000000000000000000193 /* ImportPreparationProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportPreparationProgressTests.swift; sourceTree = "<group>"; };
+		000000000000000000000194 /* SelectClipsImportFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectClipsImportFlowTests.swift; sourceTree = "<group>"; };
+		000000000000000000000195 /* ImportOperationPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportOperationPresenter.swift; sourceTree = "<group>"; };
+		000000000000000000000196 /* EditorImportFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorImportFlowTests.swift; sourceTree = "<group>"; };
 		00000000000000000000014C /* ProjectStorageGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStorageGate.swift; sourceTree = "<group>"; };
 		00000000000000000000014D /* ProjectMediaSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMediaSelection.swift; sourceTree = "<group>"; };
 		00000000000000000000014E /* PhotosVideoSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosVideoSelector.swift; sourceTree = "<group>"; };
@@ -219,6 +317,16 @@
 		00000000000000000000013C /* PermissionOnboardingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionOnboardingModel.swift; sourceTree = "<group>"; };
 		00000000000000000000013D /* PermissionOnboardingModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionOnboardingModelTests.swift; sourceTree = "<group>"; };
 		000000000000000000000150 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		000000000000000000000197 /* PreviewComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewComposition.swift; sourceTree = "<group>"; };
+		000000000000000000000198 /* VideoCompositionBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCompositionBuilder.swift; sourceTree = "<group>"; };
+		000000000000000000000199 /* PreviewMediaUsageRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewMediaUsageRegistry.swift; sourceTree = "<group>"; };
+		00000000000000000000019A /* PreviewCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCompositionTestDoubles.swift; sourceTree = "<group>"; };
+		00000000000000000000019B /* PreviewPlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPlaybackEngine.swift; sourceTree = "<group>"; };
+		00000000000000000000019C /* EditorPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewController.swift; sourceTree = "<group>"; };
+		00000000000000000000019D /* EditorPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewViews.swift; sourceTree = "<group>"; };
+		00000000000000000000019E /* EditorPreviewCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewCompositionTests.swift; sourceTree = "<group>"; };
+		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
+		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -285,6 +393,8 @@
 		000000000000000000000304 /* MellowTests */ = {
 			isa = PBXGroup;
 			children = (
+				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
+				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
 				000000000000000000000130 /* CameraModelTests.swift */,
 				000000000000000000000139 /* RecordingCoordinatorTests.swift */,
 				000000000000000000000143 /* ProjectCompositionCoordinatorTests.swift */,
@@ -298,6 +408,29 @@
 				000000000000000000000156 /* ProjectStorageGateTests.swift */,
 				000000000000000000000157 /* SavedProjectIdentityTests.swift */,
 				000000000000000000000158 /* PhotosVideoSelectorTests.swift */,
+				000000000000000000000169 /* ImportPreflightClassifierTests.swift */,
+				00000000000000000000016A /* ProjectMediaPathContainmentTests.swift */,
+				00000000000000000000016C /* CaptureFormatPolicyTests.swift */,
+				00000000000000000000016F /* ImportSourceInspectorTests.swift */,
+				000000000000000000000171 /* ImportSelectionPreflightTests.swift */,
+				000000000000000000000174 /* WorkingMediaNormalizationPlanTests.swift */,
+				000000000000000000000178 /* WorkingMediaNormalizerTests.swift */,
+				000000000000000000000180 /* WorkingMediaCadenceSchedulerTests.swift */,
+				000000000000000000000182 /* ImportStorageEstimatorTests.swift */,
+				000000000000000000000184 /* ProjectSaveOutcomeTests.swift */,
+				000000000000000000000185 /* ProjectStateObservationTests.swift */,
+				000000000000000000000186 /* ProjectLifecycleGateCoverageTests.swift */,
+				000000000000000000000187 /* ProjectMediaPreservationTests.swift */,
+				000000000000000000000188 /* SelectClipsSaveOutcomeTests.swift */,
+				000000000000000000000189 /* EditorSaveOutcomeTests.swift */,
+				00000000000000000000018A /* ImportAudioPayloadTests.swift */,
+				00000000000000000000018B /* ImportAttemptRollbackTests.swift */,
+				00000000000000000000018D /* ImportAttemptCoordinatorTests.swift */,
+				00000000000000000000018F /* ImportRetryControllerTests.swift */,
+				000000000000000000000191 /* ImportCopyAdmissionTests.swift */,
+				000000000000000000000193 /* ImportPreparationProgressTests.swift */,
+				000000000000000000000194 /* SelectClipsImportFlowTests.swift */,
+				000000000000000000000196 /* EditorImportFlowTests.swift */,
 				00000000000000000000015B /* ClipThumbnailServiceTests.swift */,
 				000000000000000000000160 /* ProjectMediaCleanupCoordinatorTests.swift */,
 				000000000000000000000162 /* ProjectStartupRecoveryCoordinatorTests.swift */,
@@ -452,6 +585,10 @@
 		000000000000000000000312 /* Preview */ = {
 			isa = PBXGroup;
 			children = (
+				0000000000000000000001A0 /* PreviewSyncTrace.swift */,
+				00000000000000000000019D /* EditorPreviewViews.swift */,
+				00000000000000000000019C /* EditorPreviewController.swift */,
+				00000000000000000000019B /* PreviewPlaybackEngine.swift */,
 			);
 			path = Preview;
 			sourceTree = "<group>";
@@ -466,6 +603,7 @@
 		000000000000000000000314 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				000000000000000000000321 /* Preview */,
 				000000000000000000000315 /* Camera */,
 				000000000000000000000316 /* Media */,
 				000000000000000000000317 /* Persistence */,
@@ -484,6 +622,7 @@
 			children = (
 				00000000000000000000012B /* FakeCameraCaptureService.swift */,
 				00000000000000000000012A /* CameraSessionWorker.swift */,
+				00000000000000000000016B /* CaptureFormatPolicy.swift */,
 				000000000000000000000129 /* AVFoundationCameraService.swift */,
 				000000000000000000000128 /* CameraCaptureService.swift */,
 			);
@@ -509,6 +648,7 @@
 				000000000000000000000118 /* ProjectRepository.swift */,
 				000000000000000000000119 /* SwiftDataProjectRepository.swift */,
 				00000000000000000000011A /* InMemoryProjectRepository.swift */,
+				000000000000000000000183 /* ProjectSaveOutcome.swift */,
 				00000000000000000000011B /* MellowModelContainer.swift */,
 			);
 			path = Persistence;
@@ -547,6 +687,30 @@
 			path = Thumbnails;
 			sourceTree = "<group>";
 		};
+		000000000000000000000320 /* Import */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000167 /* ImportSourceFacts.swift */,
+				000000000000000000000168 /* ImportPreflightClassifier.swift */,
+				00000000000000000000016D /* ImportContainerInspector.swift */,
+				00000000000000000000016E /* ImportSourceInspector.swift */,
+				000000000000000000000170 /* ImportSelectionPreflight.swift */,
+				000000000000000000000172 /* SDRWorkingMediaContract.swift */,
+				000000000000000000000173 /* WorkingMediaNormalizationPlan.swift */,
+				000000000000000000000175 /* WorkingMediaRasterPolicy.swift */,
+				000000000000000000000176 /* AVFoundationWorkingMediaNormalizer.swift */,
+				000000000000000000000177 /* WorkingMediaOutputValidator.swift */,
+				000000000000000000000179 /* WorkingMediaCadenceScheduler.swift */,
+				000000000000000000000181 /* ImportStorageEstimator.swift */,
+				00000000000000000000018C /* ImportAttemptCoordinator.swift */,
+				00000000000000000000018E /* ImportRetryController.swift */,
+				000000000000000000000190 /* ImportCopyAdmission.swift */,
+				000000000000000000000192 /* ImportPreparationPresentation.swift */,
+				000000000000000000000195 /* ImportOperationPresenter.swift */,
+			);
+			path = Import;
+			sourceTree = "<group>";
+		};
 		00000000000000000000031F /* Projects */ = {
 			isa = PBXGroup;
 			children = (
@@ -562,6 +726,7 @@
 				00000000000000000000014D /* ProjectMediaSelection.swift */,
 				00000000000000000000014E /* PhotosVideoSelector.swift */,
 				00000000000000000000014F /* ProjectCompositionTestDoubles.swift */,
+				000000000000000000000320 /* Import */,
 			);
 			path = Projects;
 			sourceTree = "<group>";
@@ -578,7 +743,9 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000106 /* Assets.xcassets */,
+				0000000000000000000001F2 /* InfoPlist.xcstrings */,
 				000000000000000000000150 /* LaunchScreen.storyboard */,
+				0000000000000000000001F1 /* Localizable.xcstrings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -597,6 +764,17 @@
 				000000000000000000000109 /* XCTest.framework */,
 			);
 			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		000000000000000000000321 /* Preview */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000019A /* PreviewCompositionTestDoubles.swift */,
+				000000000000000000000199 /* PreviewMediaUsageRegistry.swift */,
+				000000000000000000000198 /* VideoCompositionBuilder.swift */,
+				000000000000000000000197 /* PreviewComposition.swift */,
+			);
+			path = Preview;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -683,6 +861,7 @@
 			knownRegions = (
 				en,
 				Base,
+				ko,
 			);
 			mainGroup = 000000000000000000000301;
 			productRefGroup = 000000000000000000000302 /* Products */;
@@ -702,6 +881,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000206 /* Assets.xcassets in Resources */,
+				0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */,
+				0000000000000000000002F1 /* Localizable.xcstrings in Resources */,
 				000000000000000000000250 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -713,6 +894,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */,
+				00000000000000000000029D /* EditorPreviewViews.swift in Sources */,
+				00000000000000000000029C /* EditorPreviewController.swift in Sources */,
+				00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */,
+				00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */,
+				000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */,
+				000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */,
+				000000000000000000000297 /* PreviewComposition.swift in Sources */,
 				00000000000000000000022F /* CameraControls.swift in Sources */,
 				000000000000000000000231 /* RecordingPolicy.swift in Sources */,
 				00000000000000000000023E /* RecordingThumbnailGenerator.swift in Sources */,
@@ -724,6 +913,23 @@
 				000000000000000000000263 /* ClipAvailability.swift in Sources */,
 				00000000000000000000024A /* ProjectMediaStore.swift in Sources */,
 				00000000000000000000024B /* Phase5ReadyMediaValidator.swift in Sources */,
+				000000000000000000000267 /* ImportSourceFacts.swift in Sources */,
+				000000000000000000000268 /* ImportPreflightClassifier.swift in Sources */,
+				00000000000000000000026D /* ImportContainerInspector.swift in Sources */,
+				00000000000000000000026E /* ImportSourceInspector.swift in Sources */,
+				000000000000000000000270 /* ImportSelectionPreflight.swift in Sources */,
+				000000000000000000000272 /* SDRWorkingMediaContract.swift in Sources */,
+				000000000000000000000273 /* WorkingMediaNormalizationPlan.swift in Sources */,
+				000000000000000000000275 /* WorkingMediaRasterPolicy.swift in Sources */,
+				000000000000000000000276 /* AVFoundationWorkingMediaNormalizer.swift in Sources */,
+				000000000000000000000277 /* WorkingMediaOutputValidator.swift in Sources */,
+				000000000000000000000279 /* WorkingMediaCadenceScheduler.swift in Sources */,
+				000000000000000000000281 /* ImportStorageEstimator.swift in Sources */,
+				00000000000000000000028C /* ImportAttemptCoordinator.swift in Sources */,
+				00000000000000000000028E /* ImportRetryController.swift in Sources */,
+				000000000000000000000290 /* ImportCopyAdmission.swift in Sources */,
+				000000000000000000000292 /* ImportPreparationPresentation.swift in Sources */,
+				000000000000000000000295 /* ImportOperationPresenter.swift in Sources */,
 				00000000000000000000024C /* ProjectStorageGate.swift in Sources */,
 				00000000000000000000024D /* ProjectMediaSelection.swift in Sources */,
 				00000000000000000000024E /* PhotosVideoSelector.swift in Sources */,
@@ -748,6 +954,7 @@
 				00000000000000000000022C /* CameraModel.swift in Sources */,
 				00000000000000000000022B /* FakeCameraCaptureService.swift in Sources */,
 				00000000000000000000022A /* CameraSessionWorker.swift in Sources */,
+				00000000000000000000026B /* CaptureFormatPolicy.swift in Sources */,
 				000000000000000000000229 /* AVFoundationCameraService.swift in Sources */,
 				000000000000000000000228 /* CameraCaptureService.swift in Sources */,
 				000000000000000000000201 /* MellowApp.swift in Sources */,
@@ -777,6 +984,7 @@
 				000000000000000000000216 /* ProjectRepository.swift in Sources */,
 				000000000000000000000217 /* SwiftDataProjectRepository.swift in Sources */,
 				000000000000000000000218 /* InMemoryProjectRepository.swift in Sources */,
+				000000000000000000000283 /* ProjectSaveOutcome.swift in Sources */,
 				000000000000000000000219 /* MellowModelContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -785,6 +993,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
+				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,
 				000000000000000000000230 /* CameraModelTests.swift in Sources */,
 				000000000000000000000239 /* RecordingCoordinatorTests.swift in Sources */,
 				000000000000000000000243 /* ProjectCompositionCoordinatorTests.swift in Sources */,
@@ -798,6 +1008,29 @@
 				000000000000000000000256 /* ProjectStorageGateTests.swift in Sources */,
 				000000000000000000000257 /* SavedProjectIdentityTests.swift in Sources */,
 				000000000000000000000258 /* PhotosVideoSelectorTests.swift in Sources */,
+				000000000000000000000269 /* ImportPreflightClassifierTests.swift in Sources */,
+				00000000000000000000026A /* ProjectMediaPathContainmentTests.swift in Sources */,
+				00000000000000000000026C /* CaptureFormatPolicyTests.swift in Sources */,
+				00000000000000000000026F /* ImportSourceInspectorTests.swift in Sources */,
+				000000000000000000000271 /* ImportSelectionPreflightTests.swift in Sources */,
+				000000000000000000000274 /* WorkingMediaNormalizationPlanTests.swift in Sources */,
+				000000000000000000000278 /* WorkingMediaNormalizerTests.swift in Sources */,
+				000000000000000000000280 /* WorkingMediaCadenceSchedulerTests.swift in Sources */,
+				000000000000000000000282 /* ImportStorageEstimatorTests.swift in Sources */,
+				000000000000000000000284 /* ProjectSaveOutcomeTests.swift in Sources */,
+				000000000000000000000285 /* ProjectStateObservationTests.swift in Sources */,
+				000000000000000000000286 /* ProjectLifecycleGateCoverageTests.swift in Sources */,
+				000000000000000000000287 /* ProjectMediaPreservationTests.swift in Sources */,
+				000000000000000000000288 /* SelectClipsSaveOutcomeTests.swift in Sources */,
+				000000000000000000000289 /* EditorSaveOutcomeTests.swift in Sources */,
+				00000000000000000000028A /* ImportAudioPayloadTests.swift in Sources */,
+				00000000000000000000028B /* ImportAttemptRollbackTests.swift in Sources */,
+				00000000000000000000028D /* ImportAttemptCoordinatorTests.swift in Sources */,
+				00000000000000000000028F /* ImportRetryControllerTests.swift in Sources */,
+				000000000000000000000291 /* ImportCopyAdmissionTests.swift in Sources */,
+				000000000000000000000293 /* ImportPreparationProgressTests.swift in Sources */,
+				000000000000000000000294 /* SelectClipsImportFlowTests.swift in Sources */,
+				000000000000000000000296 /* EditorImportFlowTests.swift in Sources */,
 				00000000000000000000025B /* ClipThumbnailServiceTests.swift in Sources */,
 				000000000000000000000260 /* ProjectMediaCleanupCoordinatorTests.swift in Sources */,
 				000000000000000000000262 /* ProjectStartupRecoveryCoordinatorTests.swift in Sources */,

@@ -50,6 +50,50 @@ final class PhotosVideoSelectorTests: XCTestCase {
         _ = await unlimited.value
     }
 
+    /// Numbered selection: multi-select sessions (Select Clips, Editor Add) are `.ordered`; a Replace session bounded
+    /// to one video keeps the system single-selection behaviour, and the bound session's behaviour does not outlive it.
+    func testMultiSelectSessionsAreOrderedAndReplaceKeepsSingleSelection() async throws {
+        XCTAssertEqual(PhotosVideoSelector.selectionBehavior(forLimit: nil), .ordered, "Select Clips / Add: unlimited")
+        XCTAssertEqual(PhotosVideoSelector.selectionBehavior(forLimit: 1), .default, "Replace: exactly one video")
+        XCTAssertEqual(PhotosVideoSelector.selectionBehavior(forLimit: 3), .ordered, "any multi-video bound stays ordered")
+
+        let selector = PhotosVideoSelector()
+        XCTAssertEqual(selector.selectionBehavior, .ordered)
+        let workspace = try await store.beginWorkspace()
+        let replace = Task { await selector.selectVideos(into: workspace, store: store, admission: FakeProjectStorageGate(verdict: .sufficient), selectionLimit: 1) }
+        await Task.yield()
+        for _ in 0..<50 where !selector.isPresented { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(selector.isPresented)
+        XCTAssertEqual(selector.selectionBehavior, .default, "published for the Replace session before presentation")
+        selector.isPresented = false
+        selector.pickerDismissed()
+        _ = await replace.value
+        XCTAssertEqual(selector.selectionBehavior, .ordered, "cleared with the Replace session")
+
+        let (_, add) = try await begin(selector)
+        XCTAssertEqual(selector.selectionBehavior, .ordered, "an Add session is ordered")
+        selector.isPresented = false
+        selector.pickerDismissed()
+        _ = await add.value
+    }
+
+    /// The confirmed selection is transferred in the order the picker returns it. With `.ordered` that is the user's
+    /// final selection order: selecting A, B, C, then deselecting A and selecting it again returns B, C, A.
+    func testTransferKeepsTheConfirmedSelectionOrderAfterDeselectionAndReselection() async throws {
+        let workspace = try await store.beginWorkspace()
+        let incoming = root.appendingPathComponent("incoming", isDirectory: true)
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+        let sizes = ["A": 1, "B": 2, "C": 3]
+        let confirmed = ["B", "C", "A"]
+        let outcome = await PhotosVideoSelector.transferOutcome(confirmed, workspace: workspace, store: store, copyFailure: TransferCopyFailureSlot()) { name in
+            let url = incoming.appendingPathComponent("\(name)-\(UUID().uuidString).mov")
+            try Data(repeating: 0x42, count: sizes[name]!).write(to: url)
+            return ReceivedVideoFile(url: url)
+        }
+        guard case .selected(let sources) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(sources.map(\.byteCount), [2, 3, 1], "B, C, A: the reselected video is last")
+    }
+
     func testCancelWithoutSelectionIsCancelledAndSessionStartsEmpty() async throws {
         let selector = PhotosVideoSelector()
         selector.items = [item] // stale write outside any session: ignored
@@ -108,5 +152,42 @@ final class PhotosVideoSelectorTests: XCTestCase {
         selector.pickerDismissed()
         guard case .cancelled = await task.value else { return XCTFail() }
         XCTAssertFalse(selector.isPresented)
+    }
+
+    // MARK: - Route removal at the picker stage (Phase 6 Editor, 2026-10-06)
+
+    func testCancelPendingSelectionResolvesAnOpenSessionAsCancelled() async throws {
+        let selector = PhotosVideoSelector()
+        let (_, task) = try await begin(selector)
+        selector.cancelPendingSelection()   // the host view is gone; no dismissal arrives
+        guard case .cancelled = await task.value else { return XCTFail() }
+        XCTAssertFalse(selector.isPresented)
+        selector.cancelPendingSelection()   // no session: no-op
+    }
+
+    func testCancelPendingSelectionNeverInterruptsAStartedTransfer() async throws {
+        let selector = PhotosVideoSelector()
+        let (_, task) = try await begin(selector)
+        selector.items = [item]
+        selector.isPresented = false
+        selector.pickerDismissed()          // confirmed: the transfer starts synchronously
+        selector.cancelPendingSelection()
+        let outcome = await task.value
+        guard case .failed = outcome else { return XCTFail("the started transfer decides the outcome: \(outcome)") }
+    }
+
+    func testEarlyResolvedSessionsDismissalTimerDoesNotCancelTheNextSession() async throws {
+        let selector = PhotosVideoSelector()
+        let (_, first) = try await begin(selector)
+        selector.isPresented = false
+        selector.pickerDismissed()          // starts the confirmation-grace timer for THIS session
+        selector.cancelPendingSelection()   // ...which is resolved early
+        guard case .cancelled = await first.value else { return XCTFail() }
+        let (_, second) = try await begin(selector)
+        try await Task.sleep(for: PhotosVideoSelector.confirmationGrace + .milliseconds(400))
+        XCTAssertTrue(selector.isPresented, "the earlier session's timer left the new session alone")
+        selector.isPresented = false
+        selector.pickerDismissed()
+        guard case .cancelled = await second.value else { return XCTFail() }
     }
 }

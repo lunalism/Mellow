@@ -5,7 +5,8 @@ import XCTest
 final class CameraModelTests: XCTestCase {
     private func make(_ service: FakeCameraCaptureService? = nil,
                       project: ProjectOrientation = .portrait9x16,
-                      posture: CameraDeviceOrientation = .portrait) -> (CameraModel, FakeCameraOrientationSource) {
+                      posture: CameraDeviceOrientation = .portrait,
+                      grace: Duration = CameraModel.orientationTransitionGrace) -> (CameraModel, FakeCameraOrientationSource) {
         let source = FakeCameraOrientationSource(posture)
         let camera = service ?? FakeCameraCaptureService()
         let recording = RecordingCoordinator(
@@ -18,7 +19,7 @@ final class CameraModelTests: XCTestCase {
             backgroundTasks: ImmediateBackgroundTaskRunner()
         )
         let model = CameraModel(projectOrientation: project, service: camera, orientation: source,
-                                recording: recording, microphone: FakeMicrophoneAuthorization())
+                                recording: recording, microphone: FakeMicrophoneAuthorization(), transitionGrace: grace)
         return (model, source)
     }
 
@@ -271,8 +272,9 @@ final class CameraModelTests: XCTestCase {
     }
     // MARK: - Recording-start posture gate is the readiness posture (ADR-033)
 
-    private func ready(_ service: FakeCameraCaptureService, project: ProjectOrientation = .portrait9x16, posture: CameraDeviceOrientation = .portrait) async -> (CameraModel, FakeCameraOrientationSource) {
-        let (model, source) = make(service, project: project, posture: posture)
+    private func ready(_ service: FakeCameraCaptureService, project: ProjectOrientation = .portrait9x16, posture: CameraDeviceOrientation = .portrait,
+                       grace: Duration = CameraModel.orientationTransitionGrace) async -> (CameraModel, FakeCameraOrientationSource) {
+        let (model, source) = make(service, project: project, posture: posture, grace: grace)
         model.enter(active: true)
         await model.waitForLifecycle()
         return (model, source)
@@ -289,19 +291,135 @@ final class CameraModelTests: XCTestCase {
         model.leave(); await model.waitForLifecycle()
     }
 
-    func testTransientUnknownAfterReentryStillRecordsFromStablePortrait() async {
-        // B: raw orientation is indefinite but the last definite posture is upright Portrait.
+    // MARK: Recording-start orientation (ADR-033 amendment 2026-11-24)
+
+    /// Leaves the Camera screen and comes back with the restarted source still reporting `.unknown`.
+    private func roundTrip(_ model: CameraModel, _ source: FakeCameraOrientationSource) async {
+        model.leave(); await model.waitForLifecycle()
+        source.send(.unknown)              // what the restarted source delivers before any new sample
+        model.enter(active: true); await model.waitForLifecycle()
+    }
+
+    private func settle(until predicate: () -> Bool, attempts: Int = 300) async {
+        for _ in 0..<attempts where !predicate() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    func testFlatLaunchEnablesTheShutterOnlyOnceUprightPortraitIsPhysicallyConfirmed() async {
+        for launch in [CameraDeviceOrientation.faceUp, .faceDown, .unknown] {
+            let service = FakeCameraCaptureService()
+            let (model, source) = await ready(service, posture: launch)
+            model.updateInterface(.portrait)
+            XCTAssertEqual(model.readiness, .ready, "\(launch): no Rotate guidance for a flat or unknown reading")
+            XCTAssertNil(model.recordingStartPosture, "\(launch)")
+            XCTAssertFalse(model.shutterEnabled, "\(launch): a Portrait interface alone is not enough")
+            await model.shutterTapped()
+            XCTAssertFalse(service.calls.contains("startRecording"), "\(launch): a disabled shutter never starts")
+
+            // The phone is then held upright: still settling → still disabled; confirmed → enabled at once.
+            source.send(.unstable)
+            XCTAssertFalse(model.shutterEnabled, "\(launch): settling")
+            source.send(.portrait)
+            XCTAssertEqual(model.recordingStartPosture, .portrait)
+            XCTAssertTrue(model.shutterEnabled, "\(launch): confirmed upright Portrait")
+            await model.shutterTapped()
+            XCTAssertEqual(service.calls.last, "startRecording", "\(launch): the enabled tap reaches the recording-start path")
+            XCTAssertTrue(model.isRecordingActive)
+            model.leave(); await model.waitForLifecycle()
+        }
+    }
+
+    func testTemporaryUnknownDuringAScreenTransitionKeepsTheConfirmedPortrait() async {
         let service = FakeCameraCaptureService()
         let (model, source) = await ready(service)
-        for raw in [CameraDeviceOrientation.unknown, .unstable, .faceUp] {
-            source.send(raw)
-            XCTAssertEqual(model.deviceOrientation, raw)
-            XCTAssertEqual(model.capturePosture, .portrait, "\(raw) preserves stable Portrait")
-            XCTAssertTrue(model.shutterEnabled, "\(raw)")
-        }
+        XCTAssertNil(model.transitionPosture, "no exception while Portrait is simply being reported")
+        await roundTrip(model, source)
+        XCTAssertEqual(model.deviceOrientation, .unknown)
+        XCTAssertEqual(model.transitionPosture, .portrait, "the transition began with a confirmed Portrait")
+        XCTAssertTrue(model.shutterEnabled)
+        source.send(.unstable)             // the source settling does not end it
+        XCTAssertTrue(model.shutterEnabled)
+        let callsBefore = service.calls.count
         await model.shutterTapped()
-        XCTAssertEqual(service.calls.last, "startRecording", "UI-approved posture must not be refused by the recording path")
+        XCTAssertEqual(service.calls.dropFirst(callsBefore).first, "startRecording", "the enabled tap reaches the recording-start path")
         XCTAssertTrue(model.isRecordingActive)
+        model.leave(); await model.waitForLifecycle()
+
+        // A real Portrait sample ends the exception and takes over as an ordinary confirmed reading.
+        let service2 = FakeCameraCaptureService()
+        let (model2, source2) = await ready(service2)
+        await roundTrip(model2, source2)
+        source2.send(.portrait)
+        XCTAssertNil(model2.transitionPosture)
+        XCTAssertTrue(model2.shutterEnabled)
+        model2.leave(); await model2.waitForLifecycle()
+    }
+
+    func testTheTransitionExpiresWhileStillUnknownAndRepeatedUnknownDoesNotExtendIt() async {
+        let service = FakeCameraCaptureService()
+        let (model, source) = await ready(service, grace: .milliseconds(150))
+        await roundTrip(model, source)
+        XCTAssertTrue(model.shutterEnabled)
+        // Unknown keeps arriving for well past the deadline.
+        let clock = ContinuousClock(), start = clock.now
+        while clock.now - start < .milliseconds(600) {
+            source.send(.unknown)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(model.transitionPosture, "the deadline was fixed when the transition began")
+        XCTAssertEqual(model.readiness, .ready, "still no Rotate guidance")
+        XCTAssertFalse(model.shutterEnabled, "expired while still Unknown")
+        await model.shutterTapped()
+        XCTAssertFalse(service.calls.contains("startRecording"))
+        source.send(.portrait)
+        XCTAssertTrue(model.shutterEnabled, "a confirmed Portrait enables it again")
+        model.leave(); await model.waitForLifecycle()
+    }
+
+    func testAnExplicitNonPortraitReadingClearsTheExceptionImmediately() async {
+        for reading in [CameraDeviceOrientation.faceUp, .faceDown, .landscapeLeft, .portraitUpsideDown] {
+            // During a transition.
+            let service = FakeCameraCaptureService()
+            let (model, source) = await ready(service)
+            await roundTrip(model, source)
+            XCTAssertTrue(model.shutterEnabled, "\(reading)")
+            source.send(reading)
+            XCTAssertNil(model.transitionPosture, "\(reading) clears the exception")
+            XCTAssertFalse(model.shutterEnabled, "\(reading)")
+            source.send(.unknown)
+            XCTAssertFalse(model.shutterEnabled, "\(reading): Unknown afterwards does not bring it back")
+            await model.shutterTapped()
+            XCTAssertFalse(service.calls.contains("startRecording"), "\(reading)")
+            // …and the next transition has no Portrait to stand on.
+            await roundTrip(model, source)
+            XCTAssertNil(model.transitionPosture, "\(reading) was the last explicit reading")
+            XCTAssertFalse(model.shutterEnabled, "\(reading)")
+            model.leave(); await model.waitForLifecycle()
+        }
+        // Outside any transition: after a confirmed Portrait, face up / face down / Unknown / Unstable disable it.
+        let service = FakeCameraCaptureService()
+        let (model, source) = await ready(service)
+        for reading in [CameraDeviceOrientation.faceUp, .faceDown, .unknown, .unstable] {
+            source.send(.portrait)
+            XCTAssertTrue(model.shutterEnabled)
+            source.send(reading)
+            XCTAssertFalse(model.shutterEnabled, "\(reading) outside a transition")
+            if !reading.isDefinite { XCTAssertEqual(model.readiness, .ready, "\(reading): no Rotate guidance") }
+            await model.shutterTapped()
+            XCTAssertFalse(service.calls.contains("startRecording"), "\(reading)")
+        }
+        model.leave(); await model.waitForLifecycle()
+    }
+
+    func testAnActiveRecordingIsNotAffectedByTheStartRule() async {
+        let service = FakeCameraCaptureService()
+        let (model, source) = await ready(service)
+        await model.shutterTapped()
+        await settle { model.recording.phase == .recording }
+        XCTAssertTrue(model.isRecordingActive)
+        source.send(.faceUp)               // the phone is laid flat mid-recording
+        XCTAssertTrue(model.isRecordingActive, "the rule applies only to starting a new recording")
+        XCTAssertEqual(model.readiness, .recording)
+        XCTAssertTrue(model.shutterEnabled, "the shutter can still stop the recording")
         model.leave(); await model.waitForLifecycle()
     }
 
@@ -373,6 +491,59 @@ final class CameraModelTests: XCTestCase {
         XCTAssertEqual(CameraDuration.one.accessibilityValueText, "1 second")
         XCTAssertEqual(CameraDuration.three.accessibilityValueText, "3 seconds")
     }
+    // MARK: Remembered duration (ADR-029 clarification 2026-11-24)
+
+    private func makeModel(preference: any CameraDurationPreferenceStoring) -> CameraModel {
+        let camera = FakeCameraCaptureService()
+        let recording = RecordingCoordinator(
+            service: camera,
+            staging: RecordingStagingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("CameraModelTests-\(UUID().uuidString)")),
+            photos: FakePhotosLibrarySaver(), inspector: FakeRecordingMediaInspector(), thumbnails: FakeRecordingThumbnailGenerator(),
+            haptics: FakeCompletionHaptic(), backgroundTasks: ImmediateBackgroundTaskRunner())
+        return CameraModel(projectOrientation: .portrait9x16, service: camera, orientation: FakeCameraOrientationSource(.portrait),
+                           recording: recording, microphone: FakeMicrophoneAuthorization(), durationPreference: preference)
+    }
+
+    func testSelectedDurationIsRememberedAcrossLaunchesAndInvalidValuesFallBackToThree() throws {
+        let suiteName = "CameraModelTests-duration-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let key = UserDefaultsCameraDurationPreference.key
+
+        // First launch: nothing saved → 3 s, and nothing is written until the user chooses.
+        let first = makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults))
+        XCTAssertEqual(first.selectedDuration, .three)
+        XCTAssertNil(defaults.object(forKey: key))
+
+        // The user picks 5 s: the number of seconds is stored (not a label).
+        first.selectedDuration = .five
+        XCTAssertEqual(defaults.object(forKey: key) as? Int, 5)
+
+        // A fresh launch (a new model over the same preference store) restores it.
+        let relaunched = makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults))
+        XCTAssertEqual(relaunched.selectedDuration, .five)
+        relaunched.selectedDuration = .one
+        XCTAssertEqual(makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults)).selectedDuration, .one)
+
+        // Invalid stored values fall back to 3 s; the next valid choice replaces them.
+        for invalid in [0, 6, -1, 42] as [Any] + ["five", "3s", 2.5] as [Any] {
+            defaults.set(invalid, forKey: key)
+            let model = makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults))
+            XCTAssertEqual(model.selectedDuration, .three, "\(invalid)")
+        }
+        defaults.set(9, forKey: key)
+        let recovered = makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults))
+        XCTAssertEqual(recovered.selectedDuration, .three)
+        recovered.selectedDuration = .two
+        XCTAssertEqual(defaults.object(forKey: key) as? Int, 2)
+
+        // Every supported preset round-trips.
+        for preset in CameraDuration.allCases {
+            defaults.set(preset.rawValue, forKey: key)
+            XCTAssertEqual(makeModel(preference: UserDefaultsCameraDurationPreference(defaults: defaults)).selectedDuration, preset)
+        }
+    }
+
     func testDurationSelectionIsFeatureStateOnly() {
         let service = FakeCameraCaptureService()
         let (model, _) = make(service)

@@ -34,7 +34,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="MellowSplashLogo" width="1254" height="1254"/>
+        <image name="MellowSplashLogo" width="1024" height="1024"/>
         <systemColor name="systemBackgroundColor">
             <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
         </systemColor>

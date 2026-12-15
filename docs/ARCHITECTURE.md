@@ -182,7 +182,7 @@ Preview와 Export가 동일한 SDR 해석을 사용하도록 45절의 Shared Com
 
 정확한 Tone-mapping Algorithm과 Apple API 조합은 고정하지 않으며 Apple Native Framework 우선 원칙을 유지한다.
 
-정확한 SDR Color Profile / Tagging과 Tone-mapping 구현 방법은 여전히 Pending이며 SDR 정규화 방향 자체를 다시 Open으로 취급하지 않는다.
+정확한 SDR Color Profile / Tagging과 Tone-mapping 구현 방법은 ADR-045(2026-09-18)로 확정되었으며(Rec.709, 내장 Compositor) SDR 정규화 방향 자체를 다시 Open으로 취급하지 않는다.
 
 ---
 
@@ -310,13 +310,13 @@ Domain Rule은 UI 구현과 독립적으로 검증할 수 있어야 한다.
 - `orientation`
 - `clips`
 
-사용자에게 표시되는 자동 Project Name은 `createdAt`을 기반으로 생성한다.
+사용자에게 표시되는 자동 Project Name은 `createdAt`을 기반으로 생성한다. V1의 Projects 화면과 Editor는 이 이름을 표시하지 않으며(ADR-036) Production에서 이를 보여주는 화면은 없다.
 
 MVP에서는 사용자 지정 Project Name을 저장하지 않는다.
 
 `VlogProject`는 Clip Count가 0인 상태도 유효한 Persisted Domain State로 허용한다.
 
-0 Clip Project는 Reopenable Draft이며 Project Orientation을 유지하고 Recording과 Photos Import의 유효한 Target으로 남는다.
+0 Clip Project는 Reopenable Draft이며 Project Orientation을 유지하고 Photos Import(Editor의 클립 추가)의 유효한 Target으로 남는다(Recording은 Project를 Target으로 하지 않는다 — ADR-033).
 
 Project의 존재와 Full Preview 또는 Export Eligibility를 같은 Invariant로 취급하지 않는다.
 
@@ -395,13 +395,13 @@ Phase 4에서 실제 Media Recording을 도입하기 전에 Domain Policy와 관
 
 ### Capture / Editor Project Continuity
 
-ADR-030의 Camera → Clip Review / Management → Editor → Export는 같은 Persisted Vlog Project Identity를 사용하며 화면 진입으로 새 Project를 만들지 않는다.
+Camera Recording은 Project Identity를 갖지 않으며 Projects → Editor → Export만 같은 Persisted Vlog Project Identity를 사용하고 화면 진입으로 새 Project를 만들지 않는다(ADR-033 / ADR-041이 ADR-030의 Camera 포함 문장을 대체).
 
-Camera의 Compact Project-content Access는 Project Review로 연결하는 UI 책임이며 Thumbnail 생성과 Persistence를 SwiftUI View에 직접 구현하지 않는다.
+Thumbnail 생성과 Persistence는 SwiftUI View에 직접 구현하지 않는다(Camera의 Content Slot은 아래 ADR-041 문단을 따른다).
 
 ADR-041에 따라 Camera Bottom-left Content Slot은 저장 Project 유무와 무관하게 Phase 4의 Session-only Latest-recording 피드백(Project Identity / Playable URL 없음, Non-navigable)에 속하며 Project Representative나 Editor 진입으로 승격하지 않는다. Project 접근은 Upper-trailing `Projects` Control이고 Project Representative Thumbnail은 Projects 화면 Visual이 표시한다. Latest Capture Review는 Playback / Media Lifetime / Permission Architecture 승인 전까지 구현하지 않으며 이 Control을 위해 Camera Staging Media를 보관하지 않는다.
 
-ADR-034에 따라 Phase 5 `Select Clips`는 Phase-5-ready media(Phase 6 편집 / Normalization 없이 Project 요구사항을 이미 만족하는 Media)만 App-managed Project Storage로 Materialize / Copy(ADR-020)하여 단일 저장 Project를 Bootstrap한다. HDR / Dolby Vision → SDR, 4K → 1080p-class Normalization, Frame-rate Normalization과 Portrait Source의 Transform 처리는 Phase 6 소유, Trim은 Phase 7 소유이며(ADR-043 Revision 1: Non-portrait Presentation Source(Landscape / Square)는 V1 미지원으로 Preflight 제외), Non-ready Media는 부분 Commit 없이 Typed `requires import preparation` 결과로 처리한다. ADR-042에 따라 Long-source Segment Selection과 원본 범위 Re-trim은 어느 Phase도 소유하지 않는 제외 기능이며 5초 초과 Source의 `.tooLong` 거부가 최종 동작이다.
+ADR-034에 따라 Phase 5 `Select Clips`는 Phase-5-ready media(Phase 6 편집 / Normalization 없이 Project 요구사항을 이미 만족하는 Media)만 App-managed Project Storage로 Materialize / Copy(ADR-020)하여 단일 저장 Project를 Bootstrap한다. HDR / Dolby Vision → SDR, 4K → 1080p-class Normalization, Frame-rate Normalization과 Portrait Source의 Transform 처리는 Phase 6 소유, Trim은 Phase 7 소유이며(ADR-043 Revision 1: Non-portrait Presentation Source(Landscape / Square)는 V1 미지원으로 Preflight 제외), Non-ready Media는 부분 Commit 없이 Typed `requires import preparation` 결과로 처리한다. ADR-042에 따라 Long-source Segment Selection과 원본 범위 Re-trim은 어느 Phase도 소유하지 않는 제외 기능이며 5초 초과 Source의 `.tooLong` 거부가 최종 동작이다. (2026-11-23 문서 대조: Production Select Clips는 2026-10-06부터 Phase 6 경로로 Normalization-required 항목을 준비해 받아들인다(`f61e66b`); 이 문단의 Phase-5-ready 전용 동작과 `requires import preparation` 결과는 Phase 6 서비스가 없는 Test 전용 구성에만 남아 있다.)
 
 Ordered Strip의 Clip Selection은 명시적인 Clip Identity를 대상으로 하며 Reorder는 기존 Project Order / Persistence 경계를 사용하고 Preview / Export도 같은 순서를 반영한다.
 
@@ -483,6 +483,22 @@ App Container의 Physical Path가 변경되어도 Project Media Reference를 다
 ## 22. Project Repository
 
 Feature Layer와 Persistence 사이에는 `ProjectRepository` Boundary를 사용한다.
+
+**저장 Project 대체(ADR-033 Revision 1 / ADR-050 OD-14, 2026-10-02):** `replaceProject(previousID:with:)`는 A 존재, B ID 부재, B Clip Identity 충돌 없음, B Metadata 변환을 먼저 검증한 뒤 Autosave를 끈 전용 `ModelContext`에서 B 삽입과 A(Active / Pending-deleted Clip Row 포함 Cascade) 삭제를 한 번의 명시적 Save로 Commit한다. Media는 다루지 않는다. 오류는 이전 Durable 상태를 증명하지 않으며 한 번의 Save는 강제 종료 · 전원 손실 Atomicity 보장이 아니다. 구현 · Test 완료, Coordinator 연결 Pending(현재 `ProjectCompositionCoordinator.compose`는 두 Save). (2026-10-05 갱신: Select Clips에 연결되었고 두 Save 분기는 제거되었다 — 아래 "Select Clips 결과 처리 연결".)
+
+**Save 결과 관측(ADR-050 050-D OD-10, 2026-10-02):** `SwiftDataProjectRepository.observePersistedState(for:)`는 `ProjectSaveExpectation`에 필요한 `PersistedStateObservation`을 만든다. 관측마다 새 전용 `ModelContext`(Autosave 꺼짐, `includePendingChanges = false`)를 쓰며 공유 Context의 저장하지 않은 변경을 읽거나 저장하거나 버리지 않고 Metadata를 바꾸지 않는다. Fetch 실패와 Domain 변환 실패는 `.unreadable`, 행 없음은 `.absent`이며 만든 ID는 정렬된 Bounded Batch로 Store 전체에서 조회한다(실패한 Batch는 빠진 것으로, 다른 Batch의 충돌은 그대로). 이것은 구현 정책이며 모든 공유 Cache를 우회하거나 모든 실패에서 독립적인 Durable 진실을 확립한다는 보장이 아니고, 여러 Fetch로 이루어져 원자적 Snapshot이 아니다; Lifecycle Gate 직렬화와 분류기 · Coordinator 연결은 Pending이다. (2026-11-23 문서 대조: Gate 안 관측과 분류기는 Select Clips(`56ebd68`)와 Editor(`8e06ece`), Phase 6 Coordinator(`d910c68`)에 연결되었다.)
+
+**Lifecycle Gate 적용 범위(ADR-039 §8 확장 / ADR-050 050-D D6 · D8.4 직렬화 전제조건, 2026-10-02):** `ProjectLifecycleOperationGate`를 잡는 구간은 Cleanup Pass, Startup Recovery Section, `ProjectCompositionCoordinator.compose`, Editor Load, Representative Load, 그리고 이제 `HomeModel.delete(_:)`과 `ProjectEditorModel`의 Add / Replace 보호 구간이다. Add / Replace는 Workspace → Picker 전송 → `ProjectClipAppendCoordinator.validate`(예약 공간 · 검증)를 Gate 밖에서, Repository 재확인(Project 존재, Replace 대상의 Active Identity) → `materialize(_:for:)` → `commitEdit`(동기) → Save 시도 전 실패 시 파일 제거(Save 시도 뒤에는 보존 — "Save 뒤 Media 보존")를 Gate 안에서 실행하고 Workspace는 Gate 밖에서 Discard한다. Gate 안의 모든 `await`(Materialize · 파일 확인 · 파일 제거)는 Gate를 다시 잡지 않으므로 중첩 획득이 없다. 남은 우회: Editor의 동기 Commit(Reorder · Delete · Undo · Redo)은 Gate를 잡지 않는다 — 중단 지점이 없고 Live Session 동안 Cleanup · Recovery가 그 Project를 건너뛰며, 삭제된 Project에는 `update`가 `projectNotFound`로 실패한다(재생성 없음). `HomeModel.createProject`(새 ID)와 DEBUG UI-Test Seeding도 Gate 밖이다. Gate를 기다린 삭제는 Alert가 잡은 Project에만 적용되고, 끝난 뒤의 Recent 복귀는 확인 시점 이후 Navigation이 바뀌지 않았거나 현재 경로가 삭제된 Project의 Route를 담고 있을 때만 일어난다(기존 `openedProject` Identity 확인 유지; 나중의 무관한 Navigation은 되돌리지 않음). 결과 판정 연결 전 필수 후속: (1) Target 무효 시 재사용 중인 `addFailed` / `replaceFailed` 안내 문구의 소유자 결정, (2) Save 뒤 Media 삭제 결함(`.replacingSaved`에서 A 삭제 실패에도 A Media를 지우는 기존 코드 등) 수정 — 2026-10-02 수리됨(아래 "Save 뒤 Media 보존"). 이 Slice는 둘 다 해결하지 않으며 모든 Editor 변경을 직렬화하지도 않는다(동기 Reorder · Delete · Undo · Redo Commit은 Gate 밖). Prior Snapshot 시점, 관측 Helper · 분류기 · `replaceProject` 연결, Save 결과별 처리, Rollback, Retry, 취소, Late Result, 안내 Copy는 Pending이다. (2026-10-05 갱신: Select Clips의 Prior Snapshot · 관측 · 분류 · `replaceProject` 연결 · 결과별 처리 · 안내는 D8.5b로 연결되었다; Select Clips의 저장 공간 확인과 Media 검증은 이제 Gate 밖이다. Editor 부분, Rollback, Retry, 취소, Late Result는 그대로 Pending이다.) (2026-10-05 추가 갱신: Editor의 Reorder · Delete · Undo · Redo도 같은 Gate 안의 하나의 내부 Commit을 쓴다 — 동기 Commit의 Gate 밖 예외는 없어졌다; 아래 "Editor 결과 처리 연결".)
+
+**Save 뒤 Media 보존(ADR-050 050-D D8.0, 2026-10-02):** `ProjectCompositionCoordinator.compose`와 `ProjectEditorModel`의 Add / Replace는 Save 시도 전 실패에서만 이번 Operation이 만든 Media를 지운다. Save 시도 뒤에는(오류를 던진 Save, 성공한 Save 뒤의 확인 실패) Row를 되돌리지 않고 Media를 보존하며, 두 Save `.replacingSaved`는 B 확인 + A 삭제 반환 + 다시 읽은 A Row 부재가 모두 성립할 때만 A Media를 지운다. (2026-10-05: Select Clips 경로는 아래 D8.5b 연결로 대체 — 단일 Save와 관측 · 분류.) 참조되지 않는 보존 파일은 기존 Startup Recovery가 다음 실행에서 정리한다. 실패 안내의 부정확성, Editor의 이전 메모리 상태 복귀(이후 편집 거부 가능), 결과 판정 연결, Startup Cleanup 개정은 Pending이다. `.replacingSaved`에서 B의 Save가 오류를 던졌지만 반영되었거나 Save 뒤 확인이 실패하면 B Row는 보존되고 A는 건드리지 않으므로 A와 B가 함께 저장된 상태로 남을 수 있다(Single Saved Project에서 벗어남, A가 B 뒤에 가려짐) — 이 처리는 OD-13 / D8.5와 함께 Pending이다.
+
+**Save 결과 처리 결정(ADR-050 050-D D8.5a, 2026-10-02 Accepted — Production 미구현):** Prior Snapshot은 Gate 안에서 Materialize 전에 Fresh-read로 읽고 Save · 관측 · 분류를 Gate 안에서 끝낸다(P1). `committedUnverified` / `indeterminate`이면 Editor는 저장되지 않는 Reconciliation 필요 상태로 모든 변경을 막고 자동 Reload 없이 프로젝트 화면으로 돌아가 기존 Gate 안 Load로 다시 연다(P2, U1 / U2 문구 P3). Save 오류 뒤 `completed`는 오류를 Log에만 남기고 실패 Alert 없이 정상 성공(P4), Projects는 완료가 아닌 결과 뒤 다시 읽고 Load 실패는 "모름"으로 만들기 · 열기를 막으며 `다시 불러오기` Action을 둔다(P5). `priorConfirmed`는 이번 Slice에서 Rollback · Retry 없이 확인 전용 문구를 쓰며, 그 "저장되지 않았어요" 문구는 Save 오류 뒤의 `priorConfirmed`에만 쓰고 Save 성공이나 `indeterminate`에는 쓰지 않는다(P6, 임시). Select Clips `.replacingSaved`는 `replaceProject`로 연결하고 두 Save 분기를 제거한다(P8). 동기 Editor 변경의 결과 처리(P7)는 보류이며, Stale Editor · Prior 읽기 불가 정지의 안내와 Projects "모름" 상태 문구는 미정이다. (2026-10-05 갱신: Select Clips 부분은 연결되었고 Projects "모름" 상태 문구와 Select Clips의 Prior 읽기 불가 안내는 D8.5b로 결정되었다; Editor 부분 · Editor 정지 안내 · P7은 미구현 · 미정이다.) (2026-10-05 추가 갱신: Editor 부분, Editor 정지 안내, P7은 D8.5c로 결정 · 연결되었다.)
+
+**Select Clips 결과 처리 연결(ADR-050 050-D D8.5b, 2026-10-05):** `ProjectCompositionCoordinator.compose`는 저장 공간 확인과 Media 검증을 Gate 밖에서 하고, 한 Gate 구간에서 Prior Fresh-read(`observePersistedProject(id:)`, 읽을 수 없음 ≠ 부재) · 대체 Target 재확인(현재 Project도 Fresh-read `observeCurrentProjectID()`, 기존 순서, 판단 불가 = Fail-closed) · Materialize · Save 전 B 확인 · `create` 또는 `replaceProject` 한 번 · 관측(`observePersistedState(for:)`)과 분류를 끝낸다; 두 Save 분기는 없다. `completed`이고 A Row 부재가 관측된 경우에만 A Media를 지운다. `ProjectsEntryModel`은 Load 실패를 "모름"으로 두고 성공한 Load 전까지 만들기 · 열기를 막으며 `다시 불러오기`를 보인다; 완료가 아닌 Save 결과 · Prior 읽기 불가 · 대체 Target 무효 뒤에는 한 번만 다시 읽고 Composition을 자동 재시도하지 않는다. 대체 호출이 시도된 뒤의 오류(`projectNotFound` 포함)는 D8.0 분류를 따른다. Save 전 Project 확인 실패 · "모름" 상태 · 대체 Target 무효 · 그 밖의 준비 실패 문구는 Select Clips 한정 결정이다. Editor 결과 처리(P2 · Editor 문구)와 P7은 미구현이다. (2026-10-06 갱신: Production Select Clips는 더 이상 `compose`를 쓰지 않고 Phase 6 경로 — Preflight → `ImportRetryController` / `ImportAttemptCoordinator` — 를 공유 `ImportOperationPresenter`로 진행한다; `compose`는 Phase 6 서비스가 없는 Test 전용 구성에만 남는다.)
+
+**Editor 결과 처리 연결(ADR-050 050-D D8.5c, 2026-10-05):** `ProjectEditorModel`은 공유 Lifecycle Gate를 주입받고 Reorder · Delete · Undo · Redo · Add · Replace 모두 Gate를 잡은 상태를 전제로 하는 하나의 `commitInsideGate`(Prior 확인 → `update` Expectation → Save → 관측 → 분류)를 쓴다; Add / Replace는 Gate를 다시 잡지 않는다. Fresh Prior가 Editor 기준과 정확히 같지 않으면(다름 · 읽기 불가 · 없음) Save · Materialize 전에 정지하고 Editor를 잠근다. 진행 중 표시는 Gate 대기 전에 세워져 모든 변경 · Drag와 Back을 막으며, `completed`일 때만 Project와 History가 한 번에 바뀐다. `priorConfirmed`는 확인 전용 문구, `committedUnverified` / `indeterminate`와 정지는 `EditorReconciliation` 잠금과 `프로젝트 화면으로`(`AppRouter.leaveProjectEditor`)이며 자동 Reload는 없다. 일반 Late Result · 취소 정책, Rollback, Retry는 미결이다. (2026-10-06 갱신: Production Editor Add / Replace는 `commitInsideGate`가 아니라 Phase 6 경로 — Preflight → `ImportRetryController` / `ImportAttemptCoordinator`(Target `.add` / `.replaceClip`) — 를 쓰며, 그 `priorConfirmed`는 D7a Rollback 뒤 R4 §3 `다시 시도` / `취소`이고 `completed`일 때만 Project · 선택 · History 하나가 함께 바뀐다(ADR-050 050-D D7b Editor 결정 1–3). Reorder · Delete · Undo · Redo는 이 문단대로 `commitInsideGate`를 쓴다.)
+
+**제한된 복구 계약(ADR-050 050-D D7a, 2026-10-05 Accepted — 내부 Rollback 실행기만 구현, 연결 없음):** Save 시도 전 실패 · 받아들인 취소와 Save 오류 뒤 `priorConfirmed`에서만 Operation 자신의 후보를 Rollback한다(Ready 파일은 원래 Workspace 경로로 되돌리고 정규화 출력은 제거하며, 덮어쓰기 · Symlink 추적 · 관계없는 Media 접근 없이 확인한다); 다른 결과는 파괴적 Rollback을 허용하지 않는다. 복원이나 정리가 실패하면 Retry를 막고 풀리지 않은 파일을 보존하며 정리가 성공한 것처럼 말하지 않는다. 같은 Set Retry는 확인된 정리 · 유효한 Source · 유효한 Target 뒤 새 Storage Work Set으로만 시작하며, 취소는 Save 호출 직전까지(그 사이 `await` 없음) 받는다. Target 무효화는 Gate 안 Save 전에 감지해 거부한다. 용량 재검사 연결과 부족 Presentation(050-C)은 2026-10-06 Accepted · 미구현이고, Startup Cleanup, 일반 Late Result는 미결이며, 이 계약은 현재 구현된 D8.5a P6 확인 전용 경로를 대체하지 않는다. (2026-10-05 갱신: 내부 Rollback 실행기 `ProjectMediaStore.rollBackAttempt(_:)`가 기록된 Record만 다루고 확인된 결과를 `verifiedClean` / `unresolved`로 돌려주도록 구현되었다; 어떤 흐름에도 연결되지 않았다.) (2026-10-06 갱신: 내부 단일 Attempt Coordinator `ImportAttemptCoordinator`가 이 계약과 050-C C1 / C2 / C3, D8.0 분류를 Attempt 하나에 적용한다 — Admission · C2 · Commit Gate Section과 Gate 밖 준비, Mutation 전 소유 Record, `await` 없는 마지막 취소 확인과 Save; 어떤 흐름에도 연결되지 않았다.) (2026-10-06 추가 갱신: 내부 `ImportRetryController`가 승인된 Retry 자격 분류로 같은 Set Retry를 조정하며 Retry Admission은 같은 지점에서 C1 대신 CR을 검사하고, 풀리지 않은 정리의 Workspace는 계속 소유한다; 연결 없음.) (2026-10-06 갱신: 이 계약은 이제 Select Clips(`f61e66b`)와 Editor Add / Replace에 연결되었고 두 흐름에서 D8.5a P6 확인 전용 경로를 대체한다 — ADR-050 050-D D7b.)
 
 ### Responsibilities
 
@@ -694,7 +710,7 @@ Rear Zoom은 동일한 Wide Camera의 1.0×–2.0×로 Clamp하며 다른 Lens�
 - Rear Camera 구성
 - Front Camera 구성
 - Microphone Input 구성
-- Camera / Microphone Authorization과 Recording Readiness 확인
+- Camera / Photos Add Authorization과 Recording Readiness 확인(Microphone은 Audio 포함 여부만 결정 — ADR-033)
 - Camera Switching
 - Rear Continuous Zoom
 - Preview 연결
@@ -710,7 +726,7 @@ MVP Camera Capability는 Rear 1× Wide, Front Camera, Rear Continuous Zoom과 Id
 
 0.5× Ultra Wide, Telephoto, 사용자 Lens Selector, Front Camera Zoom, Dual Camera와 Recording 중 Front / Rear Switching은 MVP Camera Capability에 포함하지 않는다.
 
-Camera 또는 Microphone Permission이 없거나 Required Capture Device가 unavailable하면 Typed Failure를 반환할 수 있어야 하며 부분적으로 Direct Recording을 시작하지 않는다.
+Camera Permission이 없거나 Required Capture Device가 unavailable하면 Typed Failure를 반환할 수 있어야 하며 부분적으로 Direct Recording을 시작하지 않는다(Microphone Permission이 없으면 무음으로 기록한다 — ADR-033).
 
 ---
 
@@ -825,9 +841,9 @@ Progress Ring은 실제 제한을 결정하는 Source가 아니라 사용자에�
 
 ## 32. Recording Progress
 
-UI Recording Progress는 Recording 시작 시점과 선택한 최대 Duration을 기준으로 계산한다.
+UI Recording Progress는 Capture Pipeline이 보고하는 실제 기록된 Media Time을 선택한 최대 Duration으로 나눈 값이다.
 
-Wall Clock 변경에 영향을 받지 않는 Monotonic Time을 사용한다.
+별도의 Wall Clock이나 UI Timer에 의존하지 않는다.
 
 Progress Animation과 실제 Recording Stop Policy를 분리한다.
 
@@ -863,11 +879,11 @@ Project Orientation은 영속적인 Project State이며 9:16 Portrait 또는 16:
 
 Device Orientation은 Recording Start Eligibility에 사용하는 일시적인 Physical State이며 UI Orientation, Video Connection Orientation과 Track Presentation Transform을 같은 값으로 취급하지 않는다.
 
-Portrait Project는 Portrait Posture에서, Landscape Project는 Landscape Left 또는 Landscape Right에서 새 Recording을 시작할 수 있다.
+Portrait Project는 Portrait Posture에서, Landscape Project는 Landscape Left 또는 Landscape Right에서 새 Recording을 시작할 수 있다. (V1 Capture는 Portrait만 제공하며 Landscape 부분은 Post-V1 복원 계획이다 — ADR-032.)
 
 Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 Orientation은 Recording Start에 충분한 Evidence가 아니다.
 
-Record Request는 Camera / Microphone Authorization과 Capability, Project Validity 및 Orientation Eligibility를 확인한 뒤 Media Writing을 시작해야 한다.
+Record Request는 Camera / Photos Add Authorization과 Capability, 저장 공간 및 Orientation Eligibility를 확인한 뒤 Media Writing을 시작해야 한다(Microphone과 Project Validity는 조건이 아니다 — ADR-033).
 
 Orientation이 유효하지 않으면 Committed Recording Operation, Recording Progress와 선택한 최대 Duration Timer를 시작하지 않는다.
 
@@ -879,7 +895,7 @@ ADR-033에 따라 `A Mellow V1 Camera clip is Portrait for its entire recording 
 
 Recording 종료 후 다음 Record Request 전에 Orientation Eligibility를 다시 확인한다.
 
-Landscape Left와 Landscape Right에서 생성된 Clip 모두 뒤집히거나 180° 잘못 회전되지 않도록 Capture Metadata, Connection Orientation과 Presentation Transform을 올바르게 정규화한다.
+Landscape Left와 Landscape Right에서 생성된 Clip 모두 뒤집히거나 180° 잘못 회전되지 않도록 Capture Metadata, Connection Orientation과 Presentation Transform을 올바르게 정규화한다. (Post-V1 복원 계획 — ADR-032.)
 
 정확한 Orientation Detection API, Threshold, Debounce와 Sensor-to-video Mapping은 구현 및 iPhone 12 검증 대상으로 남긴다.
 
@@ -911,7 +927,7 @@ Photos Library 전체에 대한 불필요한 Read Permission을 요구하지 않
 
 Import 과정에서 SwiftUI View가 직접 File Processing을 수행하지 않는다.
 
-`VideoImportService`가 Import Media를 처리한다.
+Import Media는 `Core/Projects/Import`의 `ImportSelectionPreflight` · `ImportAttemptCoordinator` · `ImportRetryController`와 `PhotosVideoSelector`가 처리하고 Feature Layer는 `ImportOperationPresenter`로 표시한다(`VideoImportService`라는 이름의 Type은 없다).
 
 ---
 
@@ -923,9 +939,9 @@ ADR-042에 따라 Photos에서 Import하는 원본 Video는 **전체 Duration**�
 
 범위 안의 원본 Video는 전체가 하나의 Clip이 되며 정확히 1.0초 / 5.0초와 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 허용되고 Camera Preset에 맞출 필요가 없다. 0.4초 / 0.8초 같은 1.0초 미만은 Below-minimum 거부, 5.0초 초과는 Above-maximum 거부, 0 이하 / 읽을 수 없음은 Invalid Media다. ~~Product 경계는 정확히 1.0초 / 5.0초이며 현재 구현의 1-frame Quantization 허용치 / 5초 Clamp는 구현 세부사항으로 Phase 6 Technical Gate에서 경계 비교 정책을 검증한다.~~ — **ADR-042 + ADR-045 §1 / §11로 해소:** Source Eligibility는 정확한 Rational(`MediaTime`) 비교로 `1.0 s ≤ source duration ≤ 5.0 s`(양 끝 포함)를 판정하고 Frame 기반 허용치를 적용하지 않는다. 현재 Phase 5 Validator의 1-frame 허용치 / 5초 Clamp는 Phase 6 Preflight로 대체될 기존 구현 동작이며 Product 규칙이 아니다. ADR-045 §7의 출력 Duration 허용 범위는 Normalization 출력 Validation 규칙으로 Source Eligibility와 별개다.
 
-구현 상태: 5.0초 초과 거부(`.tooLong`)는 Phase 5가 구현했다. 1.0초 미만 거부는 아직 구현되지 않았으며(`Phase5ReadyMediaValidator`는 `0 < d`만 검사) Phase 6 구현 요구사항이다.
+구현 상태: 5.0초 초과 거부(`.tooLong`)는 Phase 5가 구현했다. 1.0초 미만 거부는 아직 구현되지 않았으며(`Phase5ReadyMediaValidator`는 `0 < d`만 검사) Phase 6 구현 요구사항이다. — **구현 상태(2026-10-02):** 정확한 `1.0 s ≤ duration ≤ 5.0 s` 판정은 Phase 6 `ImportPreflightClassifier`(`efbcff9`)와 `ImportSelectionPreflight`(`c570d5b`) 구성요소에 구현되었으나 아직 Select Clips / Editor Add / Replace 흐름에 연결되지 않았으므로 현재 사용자 흐름은 여전히 `Phase5ReadyMediaValidator`를 사용한다. (2026-11-23 문서 대조: Production 세 경로는 2026-10-06부터 `ImportSelectionPreflight`를 사용하며(`f61e66b` · `a38817d`) `Phase5ReadyMediaValidator`는 Phase 6 서비스가 없는 Test 전용 구성에만 남아 있다.)
 
-System PhotosPicker는 Duration으로 항목을 미리 숨기지 못하므로 사용자가 5초 초과 Video를 탭할 수 있다. Mellow는 Broad Photos Read 권한 없이 선택 File을 전송받은 뒤 Metadata Validation에서 해당 항목을 거부하고(5.0초 초과: `requires import preparation(.tooLong)`, `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`; 1.0초 미만: Phase 6이 추가할 Below-minimum 결과, Copy는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.` — ADR-042 Revision 2) Materialize / Normalize / Persist / Append / Replace / Commit 어느 것도 하지 않는다. Select Clips / Add / Replace 세 경로가 같은 Validator를 사용한다(Phase 5 STEP 6 / 11 / 13 구현).
+System PhotosPicker는 Duration으로 항목을 미리 숨기지 못하므로 사용자가 5초 초과 Video를 탭할 수 있다. Mellow는 Broad Photos Read 권한 없이 선택 File을 전송받은 뒤 Metadata Validation에서 해당 항목을 거부하고(5.0초 초과: `requires import preparation(.tooLong)`, `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`; 1.0초 미만: Phase 6이 추가할 Below-minimum 결과, Copy는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.` — ADR-042 Revision 2) Materialize / Normalize / Persist / Append / Replace / Commit 어느 것도 하지 않는다. Select Clips / Add / Replace 세 경로가 같은 Validator를 사용한다(Phase 5 STEP 6 / 11 / 13 구현). (2026-11-23 문서 대조: 지금은 세 경로 모두 Phase 6 Preflight가 판정하며 5.0초 초과와 1.0초 미만 거부가 모두 Production에서 동작한다.)
 
 ---
 
@@ -984,16 +1000,16 @@ Final Working Media 등록 전 SDR 변환 결과, 30 fps 기준, 승인된 1080p
 
 ### Import Preparation Operation Lifecycle (ADR-042 Revision 4)
 
-Select Clips / Editor Add / Replace의 Photos Import는 다음 순서를 따른다(Phase 6 구현 요구; 정확한 Copy는 ADR-042 Revision 4 / DESIGN 15절).
+Select Clips / Editor Add / Replace의 Photos Import는 다음 순서를 따른다(2026-10-06 Production 연결 — `f61e66b` · `a38817d`; 정확한 Copy는 ADR-042 Revision 4 / DESIGN 15절).
 
 1. **Preflight 분류:** 선택 항목마다 전체 Source Duration Eligibility(ADR-042), Readable / Video / Protected, Source Container Eligibility(ADR-044: 신뢰성 있는 Media / Container Inspection — 실제 File Type / Brand — 으로 QuickTime Movie만 Container-eligible, MP4 / ISO BMFF / 기타 / Unknown은 Unsupported; 확장자만으로 판정 금지; H.264 / HEVC 모두 가능), Video Codec Family Eligibility(ADR-046: Format Description Media Subtype 기준 H.264 `avc1` / `avc3` 또는 HEVC `hvc1` / `hev1`만; ProRes / ProRes RAW / MJPEG / 기타 / Unknown은 Unsupported — Container 다음 · Orientation 이전, Codec Family는 Normalization 사유 아님), Presentation Orientation(ADR-043 Revision 1: `naturalSize`에 `preferredTransform`을 적용한 Presentation Geometry에서 `presentationHeight > presentationWidth`일 때만 Eligible; Landscape(`<`)와 Square(`==`)는 Non-portrait Presentation = V1 미지원; 자연 크기 1920×1080 + 90° Transform = Portrait, Mirroring은 Orientation을 바꾸지 않음; naturalSize 단독 판정 금지), Preflight에서 신뢰성 있게 판별되는 Malformed / Unreadable / Unsupported 여부를 검사하고 Portrait 항목에 대해 Phase-5-ready / Normalization-required를 판정한다. **ADR-048(2026-09-30):** Orientation 다음 · Normalization 사유 이전에 Working-raster Feasibility(ADR-047 알고리즘의 짝수 정렬 출력이 `outputHeight > outputWidth`여야 함; 예: 1080×1081 → 1080×1080은 거부)와 Audio Facts 신뢰성(Audio Track이 있으면 Format / Sample Rate / Channel을 신뢰성 있게 검사할 수 있어야 하고 Facts가 모순되지 않아야 함)을 검사하며 둘 다 기존 Invalid / Unsupported 범주다. Canonical 순서: Duration → Readable / Video / Protected → Container → Codec Family → Orientation → Working-raster Feasibility → Audio Facts → Normalization 사유(HDR → Frame Rate → Raster → Audio Transcode). **ADR-049(2026-10-01):** Inspector는 첫 번째 지원 Video Format Description에서 Encoded Raster · Clean-aperture 사각형(Encoded Sample 좌표의 원점과 크기) · Pixel Aspect Ratio · Full / Non-full Aperture 판정을 신뢰성 있게 수집하며(Clean-aperture Extension 부재 = Full; 표현 오차만 흡수하는 0.001 Sample 이하 허용 오차) Filename · 확장자 · Photos Metadata로 판정하지 않는다. Normalization 사유 다음에 Aperture / Tone-map 경로 호환성 단계를 둔다: 사유 없음 → Aperture와 무관하게 Fast-path Copy; 사유 있음 → Full Aperture는 ADR-045 §4 내장 Compositor 정규화, Non-full + 신뢰성 있는 SDR Rec.709(긍정적 709 / 709 / 709, HLG / PQ / Rec.2020 / Dolby Vision 없음; 10-bit여도 가능)는 Geometry 전용 정규화, Non-full + HDR / Wide-color / SDR 미증명 또는 신뢰할 수 없는 Aperture 증거는 기존 Invalid / Unsupported 범주 거부. 앞선 단계의 우선순위는 그대로이며 이 거부는 어떤 사유로도 뒤집히지 않는다. **ADR-049 Revision 1(2026-10-01):** 사유가 있는 항목은 경로 선택 전에 (1) 선택된 Video Track의 모든 관련 Video Format Description이 신뢰성 있는 Aperture 증거 · 같은 Full / Non-full 상태 · 하나의 Plan과 호환되는 Geometry, 그리고 Geometry 전용 경로에서는 Description마다 긍정적 SDR Rec.709 증명으로 합의해야 하고(첫 번째 Description만으로 판정하지 않음), (2) Preferred Transform이 Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 축 정렬 Scale로만 이루어진 가역 Mapping이어야 한다(Shear · 임의 각도 회전 · 비유한 · 비가역은 거부). 실패는 같은 기존 Invalid / Unsupported 범주이며, 사유 없는 Fast-path 항목은 Aperture / Transform / Description 수 때문에 새로 거부되지 않는다. 이 Transform 경계는 ADR-043 Orientation 판정과 별개의 질문이다.
 2. **제외 경계:** Duration-ineligible 항목, Non-portrait Presentation 항목, Preflight 판별 Invalid / Unsupported 항목(Unsupported Container 포함 · Working-raster Infeasible · 신뢰할 수 없거나 모순된 Audio Facts 포함(ADR-048); Normalization이 필요한 Non-full Clean Aperture의 HDR / Wide-color / SDR 미증명 Source 포함(ADR-049); 서로 독립적인 Preflight 분류)은 Per-item으로 제외되며 Remux / Container 변환 경로 없이 임시 / Project-owned Media를 만들지 않고 Workspace / Materialize / Normalize / Persist 어느 Transaction에도 들어가지 않는다. 남은 항목이 **Accepted Set**이고 Phase-5-ready와 Normalization-required 항목이 공존할 수 있다. Replace는 후보가 하나이며 Preflight 거부 시 기존 Clip / Media를 보존한다. (ADR-049 Revision 1: Normalization이 필요한 항목의 Description 불일치와 부적격 Normalization Transform도 같은 기존 Invalid / Unsupported 제외다.)
-3. **Storage Preflight:** Accepted Set의 Materialization / Normalization을 시작하기 전에 Estimated Required Space + Safety Reserve를 검사한다(62절). 부족하면 어떤 Media도 생성하지 않고 Project를 변경하지 않는다. Formula / Reserve / Free-space API / Race 처리는 Technical Gate다.
+3. **Storage Preflight:** Accepted Set의 Materialization / Normalization을 시작하기 전에 Estimated Required Space + Safety Reserve를 검사한다(62절). 부족하면 어떤 Media도 생성하지 않고 Project를 변경하지 않는다. Formula / Reserve / Free-space API / Race 처리는 Technical Gate다. (2026-11-23 문서 대조: Formula와 Reserve는 ADR-050 050-A / 050-B / 050-C로 승인 · 연결되었고 Free-space API · 신선도 · Race 처리만 미결이다 — ROADMAP Phase 6 "Pending Technical Gate".)
 4. **Preparation Operation:** Accepted Set에 Normalization-required 항목이 있으면 자동으로 하나의 취소 가능한 Preparation Operation을 시작하고(Feature Layer는 Blocking Sheet와 `current/total` Progress를 표시) Workspace 안에서 Materialize / Normalize한다. 전부 Phase-5-ready이면 기존 Copy 경로만 사용한다.
 5. **취소:** Cooperative Cancellation 요청 후 그 Operation이 만든 임시 / 부분 생성 파일을 모두 제거하고 Project / Clip Metadata를 변경하지 않는다(Replace 기존 Clip 보존). ADR-021의 Active Usage 원칙에 따라 실제 Release 이후 정리한다. 구체적 API는 Technical Gate다.
 6. **Runtime 실패 Rollback:** Accepted Set 중 하나라도 Preparation / Materialization / Normalization / Persist에 실패하면 Operation 전체가 실패다 — 성공한 부분 집합을 Commit하지 않고 임시 / 부분 파일을 제거하며 Project는 무변경(Select Clips 미생성)이다. Preflight Invalidity(Per-item 제외)와 Runtime 실패(Operation 전체 실패)는 구분되며 Runtime 실패를 Per-item 제외로 바꾸지 않는다. Relaunch를 넘는 Recovery 깊이 / Durable Operation Identity는 Technical Gate다.
 7. **Retry 범위:** Retry는 같은 Accepted Set Operation을 Live Operation / Session 안에서 Source Handle이 여전히 유효할 때만 다시 시도하며, Source 접근이 무효이면 Mutation 없이 안전하게 실패한다. Broad Photos 권한을 도입하지 않는다. Source-handle 유지 메커니즘은 Technical Gate다.
-8. **Commit:** 성공 시 Accepted Set 전체를 ADR-020 / ADR-037 계약으로 Atomic Commit한다(Materialize → Project State → Persist → Read-back). Replace는 완전 성공 시에만 Media / Metadata를 Atomic하게 교체한다.
+8. **Commit:** 성공 시 Accepted Set 전체를 ADR-020 / ADR-037 계약으로 Atomic Commit한다(Materialize → Project State → Persist → Read-back). Replace는 완전 성공 시에만 Media / Metadata를 Atomic하게 교체한다. — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다. (2026-11-23 문서 대조: 분류 규칙은 Select Clips(`56ebd68`) · Editor(`8e06ece`)와 Phase 6 경로(`f61e66b` · `a38817d`)에 연결되어 Production 동작이 되었다.)
 9. **안내 우선순위:** 완료된 Operation당 통합 제외 안내 최대 1회; 취소 / 실패가 우선하며 완료되지 않은 Operation에 제외 성공 안내를 표시하지 않는다.
 
 ### Technical Gate Before Phase 6 Normalization
@@ -1006,13 +1022,13 @@ Select Clips / Editor Add / Replace의 Photos Import는 다음 순서를 따른�
 - Low-resolution Source Upscaling Policy
 - 1080p-class Working Media의 정확한 Raster Dimension Rule
 
-이 Gate가 해결되기 전에는 실제 Normalization Pipeline 구현을 시작하지 않는다. — **ADR-045(2026-09-18):** Working Media Codec / Container / SDR Tagging / Raster Scale-down Rule / Tone-mapping 메커니즘은 확정되었다(Phase 6 Production 구현은 미완). — **ADR-047(2026-09-18):** Upscaling Policy(No Upscaling)와 Recovery 깊이(No Resume)도 확정되었다. Storage Formula / Reserve는 여전히 Pending.
+이 Gate가 해결되기 전에는 실제 Normalization Pipeline 구현을 시작하지 않는다. — **ADR-045(2026-09-18):** Working Media Codec / Container / SDR Tagging / Raster Scale-down Rule / Tone-mapping 메커니즘은 확정되었다(Phase 6 Production 구현은 미완 — **구현 상태(2026-10-02):** Normalization 구성요소는 Step 4A `75c2cb9` · Step 4B `da1f337`로 구현 · 검증되었고 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현). — **ADR-047(2026-09-18):** Upscaling Policy(No Upscaling)와 Recovery 깊이(No Resume)도 확정되었다. Storage Formula / Reserve는 여전히 Pending. (2026-11-23 문서 대조: Normalization은 사용자 Import 흐름에 연결되었고(`f61e66b` · `a38817d`) Storage Formula와 Reserve는 ADR-050으로 승인 · 연결되었다; 남은 미결은 Free-space API · 신선도 · Race 처리다.)
 
 **Canonical Raster Rule(ADR-045 + ADR-047):** Portrait Presentation Raster `(width, height)`에 대해 `scale = min(1.0, 1080 / width, 1920 / height)`, 출력은 `(width × scale, height × scale)`을 각 변 짝수로 내림한 크기다. Source를 절대 확대하지 않으며 Envelope 안의 Source는 Presentation 크기를 유지하고(720×1280 → 720×1280, 1080×1440 → 1080×1440, 1080×1920 → 1080×1920), 초과 Source만 비율을 보존하며 축소한다(2160×3840 → 1080×1920, 1620×2160 → 1080×1440). 짝수 정렬은 변당 최대 1 Pixel 제거이며 Upscale · Crop · Aspect-fill이 아니다. **Render Geometry(ADR-047 Revision 1, 2026-10-01):** Renderer는 Source Presentation Frame 전체를 계획된 정확한 짝수 Raster에 Render하며 Source Content를 Crop하지 않고 Padding · Letterbox · Pillarbox · 합성 테두리를 넣지 않는다. 짝수 정렬로 홀수 계산 변이 1 Pixel 줄어든 경우에만 가로 · 세로축을 독립적으로 Resample할 수 있으며(예: 1080×1919 → 1080×1918, 2160×3842 → 1078×1920), 이는 영향받는 변당 최대 1 출력 Pixel의 제한된 Parity Quantization일 뿐 일반 Stretch 정책이나 사용자 Fill / Fit / Stretch 옵션이 아니다. 최소 출력 크기는 없다. Classifier의 Raster 사유는 초과 Raster에만 적용되며 HDR / >30 fps 사유로 정규화되는 저해상도 Source는 크기를 유지한 채 정규화된다. **ADR-048(2026-09-30):** 짝수 정렬 결과가 엄격한 Portrait이 아닌 Source는 Plan 단계가 아니라 Preflight의 Working-raster Feasibility 단계에서 기존 Invalid / Unsupported 범주로 거부되며 Accepted Set과 `WorkingMediaPlanBuilder`에 도달하지 않는다(Crop / Pad / 늘리기 / 2 Pixel 여백 우회 없음, Non-portrait으로 재정의하지 않음). **ADR-049(2026-10-01):** ADR-047 Revision 1이 보존하는 Presentation Frame은 Clean-aperture Presentation 사각형이다. Non-full Aperture SDR Rec.709 Source의 Geometry 전용 경로는 Clean Aperture 전체를 이 계획 Raster에 매핑하며(Crop · Padding · 검은 테두리 · Aperture 밖 번짐 없음) Step 4A Raster 계산이 유일한 크기 권위다.
 
 **Interrupted-Normalization Recovery(ADR-047):** Normalization 도중 Process가 종료되면 재개하지 않는다(Checkpoint · Durable Resumable ID · Background Continuation 없음). Workspace UUID는 Ephemeral이며 Source 복사본과 모든 Normalization 출력은 Accepted Set 전체 준비 완료 + Durable Commit 경계 도달까지 Operation Workspace 소유다. Process 종료는 Append / Replace / Metadata 변경 / 부분 결과 노출을 만들지 않으며 Replace는 기존 Clip을 보존한다. 다음 시작의 STEP 12B Workspace Sweep이 버려진 Workspace와 부분 출력을 Idempotent하게 정리한다(Resumable Job Database 없음; Committed Media / Photos 원본 미삭제; Symlink / Containment 보호 유지). Phase 6 구현 요구: Normalizer의 중간 · 출력 파일은 Operation Workspace Directory 안에서만 생성하고 Materialize는 Accepted Set 전체 준비 뒤에만 시작한다. Foreground `취소`는 기존 Cancellation Token 경로로 즉시 정리하며, 시작 시 Sweep은 Process 종료의 Safety Net이다.
 
-**Import / Preflight / Normalization 경계(ADR-045 §11, ADR-046 §8):** `ImportSourceInspector`(AVURLAsset → Facts, Video Codec FourCC / Family 포함) → `ImportPreflightClassifier`(순수 `Sendable`, Duration → Readable / Video / Protected → 실제 Container Brand → **Video Codec Family(H.264 / HEVC만)** → Presentation Orientation → **Working-raster Feasibility → Audio Facts 신뢰성(ADR-048)** → Normalization 사유(HDR → Frame Rate → Raster → Audio Transcode)의 독립 Verdict) → Fast-path Copy 또는 `WorkingMediaNormalizer` → `SDRWorkingMediaContract`(Normalization 출력에만 적용; Fast-path Copy는 Phase-5-ready 규칙으로 검증) → Commit. Spike 코드를 Rename / Copy하지 않고 이 Abstraction으로 재구현한다. **ADR-049(2026-10-01):** 준비 경로는 의미가 구분되는 `fastPathCopy` / `normalizeBuiltInToneMap` / `normalizeSDRApertureGeometry` / 거부(기존 Invalid / Unsupported) 중 하나로 결정적으로 정해지며(코드 이름은 달라도 됨) Classifier와 Plan이 일치해야 하고 Step 3은 Eligible 후보만 유지하며 Step 4B는 Plan / Source 불일치를 거부한다. 두 정규화 경로의 출력 Validation은 동일하고 Remux 경로는 없다. 다섯 번째 제외 범주나 새 안내는 없다. 이 경로 구분은 승인된 계약이며 아직 구현되지 않았다. **ADR-049 Revision 1:** 두 Normalization Engine은 같은 Transform 경계를 공유한다 — 내장 경로는 유효한 축 정렬 Scale을 Bake하고(Scale이 1이 아니라는 이유로 거부하지 않음) Geometry 전용 경로는 그 Scale을 Clean Aperture Mapping의 일부로 Rendering하며 Tone-mapping을 하지 않는다. Runtime Normalizer는 Reader / Writer 전에 Description 합의와 Transform Eligibility를 다시 확인하고 불일치 시 안전하게 실패한다. 아직 구현되지 않았다.
+**Import / Preflight / Normalization 경계(ADR-045 §11, ADR-046 §8):** `ImportSourceInspector`(AVURLAsset → Facts, Video Codec FourCC / Family 포함) → `ImportPreflightClassifier`(순수 `Sendable`, Duration → Readable / Video / Protected → 실제 Container Brand → **Video Codec Family(H.264 / HEVC만)** → Presentation Orientation → **Working-raster Feasibility → Audio Facts 신뢰성(ADR-048)** → Normalization 사유(HDR → Frame Rate → Raster → Audio Transcode)의 독립 Verdict) → Fast-path Copy 또는 `WorkingMediaNormalizer` → `SDRWorkingMediaContract`(Normalization 출력에만 적용; Fast-path Copy는 Phase-5-ready 규칙으로 검증) → Commit. Spike 코드를 Rename / Copy하지 않고 이 Abstraction으로 재구현한다. **ADR-049(2026-10-01):** 준비 경로는 의미가 구분되는 `fastPathCopy` / `normalizeBuiltInToneMap` / `normalizeSDRApertureGeometry` / 거부(기존 Invalid / Unsupported) 중 하나로 결정적으로 정해지며(코드 이름은 달라도 됨) Classifier와 Plan이 일치해야 하고 Step 3은 Eligible 후보만 유지하며 Step 4B는 Plan / Source 불일치를 거부한다. 두 정규화 경로의 출력 Validation은 동일하고 Remux 경로는 없다. 다섯 번째 제외 범주나 새 안내는 없다. 이 경로 구분은 승인된 계약이며 아직 구현되지 않았다. **ADR-049 Revision 1:** 두 Normalization Engine은 같은 Transform 경계를 공유한다 — 내장 경로는 유효한 축 정렬 Scale을 Bake하고(Scale이 1이 아니라는 이유로 거부하지 않음) Geometry 전용 경로는 그 Scale을 Clean Aperture Mapping의 일부로 Rendering하며 Tone-mapping을 하지 않는다. Runtime Normalizer는 Reader / Writer 전에 Description 합의와 Transform Eligibility를 다시 확인하고 불일치 시 안전하게 실패한다. 아직 구현되지 않았다. — **구현 상태(2026-10-02):** 위 경로 구분, ADR-049 Revision 1의 Description 합의 · Transform 경계 · Runtime 재확인, ADR-048 Revision 1 / 2의 Cadence Grid · 정확한 출력 Validation은 Step 4B(`da1f337`)로 구현 · 검증되었다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인); 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현. (2026-10-05 갱신: Inspector는 ADR-050 050-A `S_audio`로 정규화 Passthrough와 같은 Track(`ImportAudioTrackSelection`, 정규화도 같은 함수를 쓴다)과 같은 읽기 범위의 압축 Sample 크기 합과 그 Track의 저장 Sample Data Byte를 함께 `audioPayload`로 기록하고(`S_audio` = 둘 중 큰 값, OA-4 명확화 2026-10-05; 하나라도 측정 불가 · 무효 = `.unavailable`, 취소 = 오류 전파), `ImportStorageEstimator.outputAudio(for:sourcePayload:)`가 계획의 Audio 전략을 Estimator 입력으로 바꾼다; 어떤 흐름에도 연결되지 않았다.) (2026-10-05 추가 갱신: `ImportStorageWorkSet`이 Accepted 항목과 실제 계획을 남은 작업이 드러나는 Estimator 입력으로 조합하고 작업별 Metadata(`ImportStorageOperation`)를 계산한다; 계산만이며 검사 경계에 연결되지 않았다.)
 
 **Tone-mapping 메커니즘(ADR-045 §4):** `AVAssetReaderVideoCompositionOutput` + `AVMutableVideoComposition`(colorPrimaries / TransferFunction / YCbCrMatrix = ITU_R_709_2, renderSize = Bounding Box, Layer Instruction으로 Transform Bake) → AVFoundation 내장 Compositor가 8-bit 420 Video-range Rec.709 Pixel Buffer를 제공 → `AVAssetWriterInput`(H.264 High, `AVVideoColorPropertiesKey` 709 / 709 / 709, Identity Transform) 기록; Audio는 AAC Passthrough. **ADR-048(2026-09-30):** Audio 없음 → 출력 Audio 없음(무음 합성 없음); AAC(`aac `) → Passthrough(Normalization 사유 아님); 알려진 non-AAC → `audioTranscode` 사유로 AAC-LC 48 kHz, Mono 96 kbps / 2채널 이상 Stereo 128 kbps(2채널 초과는 명시적 Stereo Downmix) 변환. Audio-only Remux 경로는 없으며 `audioTranscode`만 있는 항목도 출력 전체가 이 Working Media 계약을 만족한다. 이는 Export Audio 결정이 아니다. 공개 메타데이터는 출력 형식과 HLG / PQ / Rec.2020 / Dolby Vision / MDCV / CLLI / AVE 신호 제거를 증명하지만 Tone-curve 품질은 증명하지 못하므로 기기 A/B가 Acceptance Evidence다. AmbientViewingEnvironment 단독은 HDR 판별 신호가 아니다. **ADR-049(2026-10-01):** 이 내장 Compositor 경로는 Normalization이 필요한 Full-aperture Source에만 쓰며 V1의 유일한 승인 Tone-mapping 메커니즘으로 유지된다. Custom Compositor 앞의 Framework HDR Pre-conversion은 대체로 승인되지 않았다(동등한 Tone-curve · Dolby Vision 증거와 새 기기 A/B 없음). 2026-10-01 기기 Probe에서 내장 Compositor는 Full Aperture의 네 경계를 보존했지만, 중앙 소수 원점 홀수 Aperture의 먼 경계 Sample을 잃고 마지막 행을 검게 남겼으며 Offset Aperture에서는 Aperture 밖 Pixel을 경계에 섞었다. 그래서 Non-full Aperture Source는 신뢰성 있는 SDR Rec.709일 때만 Tone-mapping 없는 Geometry 전용 Rendering으로 정규화하고, 그 밖에는 Preflight에서 거부한다.
 
@@ -1022,7 +1038,7 @@ Select Clips / Editor Add / Replace의 Photos Import는 다음 순서를 따른�
 
 **원본 획득 불변조건(ADR-045 §5):** `PhotosPicker` `preferredItemEncoding`은 `.current`여야 하며(`.automatic`은 HEVC / HDR 원본 대신 H.264 Rec.709 호환 Transcode를 전달), Operation 후 Source Byte / mtime 불변을 확인한다.
 
-Variable Frame Rate 처리의 구체적인 Apple API 조합은 이 문서에서 강제하지 않으며(Metadata `minFrameDuration` 불일치는 VFR 증거가 아니다) 필요한 미결정 사항을 구현 전에 해결한다. **ADR-048(2026-09-30):** 출력 Frame Duration 유도는 확정되었다 — 유효한(수치이고 0보다 큰) `minFrameDuration` → `max(minFrameDuration, 1/30)`; 없으면 유한하고 0보다 큰 Nominal Frame Rate로 `max(1 / nominalFrameRate, 1/30)`; 둘 다 없으면 `1/30`. 이 Fallback은 새 Normalization 사유나 거부 사유가 아니며 어떤 출력도 30 fps를 초과하지 않는다. 구체적 API 조합과 Rational Timescale 선택은 여전히 구현 세부사항이다. **ADR-048 Revision 1(2026-10-01):** 정규화 출력 Video Sample Timing은 결정적인 Cadence Grid를 따른다 — `d = plan.outputFrameDuration`, Target `t_k = k × d`(`k = 0`부터, 정확한 Session 종료 `E`에 대해 `t_k < E`), 모든 Target에 정확히 한 Frame. 각 Target은 Presentation Time이 `t_k` 이하인 가장 최근 Rendering 결과 Frame(내장 경로는 승인된 AVFoundation Tone-mapping Composition, Geometry 전용 경로는 승인된 Geometry Renderer의 출력)을 쓰고, 새 Frame이 없으면 이전 Frame을 유지하며, 미래 Frame 선택 · 보간 · Blend · 움직임 합성은 없다; 첫 Target 이하에 Frame이 없으면 Typed 실패(검은 Lead-in 없음). Cadence Scheduler는 Renderer 출력과 Writer 사이의 순수 Timing 선택 단계이며 Tone Mapper나 Geometry Renderer가 아니다. Audio는 복제 · 보간 · 재타이밍하지 않고, Cadence Validator는 모든 인접 Video Presentation Time 차이가 정확히 `d`일 것을 계속 요구한다(`2d` 허용 없음). 근거: LunaTestphone에서 실제 iPhone HLG / Dolby Vision 촬영본의 `21/600` Source Interval에 대해 `AVAssetReaderVideoCompositionOutput`이 각 Sample을 다음 Grid 지점으로 올림하고 Grid 지점 하나를 내보내지 않음을 관찰했다(문서화된 API 보장으로 취급하지 않음). **ADR-048 Revision 2(2026-10-02):** 계획 Cadence(`d ≤` 30 fps), 실제 Sample Cadence(0 시작 정확한 Grid, 모든 인접 간격 정확히 `d`, 짧은 마지막 Sample 허용), 평균 / Metadata Rate(진단용, 짧은 마지막 Sample 때문에 30을 넘을 수 있음)를 구별한다. Output Validator는 빠진 Target · 중복 Timestamp · Grid 밖 Timestamp · `d`가 아닌 간격 · 미래 Frame 선택 · Duration 위반을 거부하고, 평균 / Metadata Rate만으로는 거부하지 않는다. 0 이하에 실제 Rendering Frame이 없는 Source(앞쪽 Empty Edit 등)는 Typed Runtime 정규화 실패이며 검은 Lead-in이나 미래 Frame 당김이 없다.
+Variable Frame Rate 처리의 구체적인 Apple API 조합은 이 문서에서 강제하지 않으며(Metadata `minFrameDuration` 불일치는 VFR 증거가 아니다) 필요한 미결정 사항을 구현 전에 해결한다. **ADR-048(2026-09-30):** 출력 Frame Duration 유도는 확정되었다 — 유효한(수치이고 0보다 큰) `minFrameDuration` → `max(minFrameDuration, 1/30)`; 없으면 유한하고 0보다 큰 Nominal Frame Rate로 `max(1 / nominalFrameRate, 1/30)`; 둘 다 없으면 `1/30`. 이 Fallback은 새 Normalization 사유나 거부 사유가 아니며 어떤 출력도 30 fps를 초과하지 않는다. 구체적 API 조합과 Rational Timescale 선택은 여전히 구현 세부사항이다. **ADR-048 Revision 1(2026-10-01):** 정규화 출력 Video Sample Timing은 결정적인 Cadence Grid를 따른다 — `d = plan.outputFrameDuration`, Target `t_k = k × d`(`k = 0`부터, 정확한 Session 종료 `E`에 대해 `t_k < E`), 모든 Target에 정확히 한 Frame. 각 Target은 Presentation Time이 `t_k` 이하인 가장 최근 Rendering 결과 Frame(내장 경로는 승인된 AVFoundation Tone-mapping Composition, Geometry 전용 경로는 승인된 Geometry Renderer의 출력)을 쓰고, 새 Frame이 없으면 이전 Frame을 유지하며, 미래 Frame 선택 · 보간 · Blend · 움직임 합성은 없다; 첫 Target 이하에 Frame이 없으면 Typed 실패(검은 Lead-in 없음). Cadence Scheduler는 Renderer 출력과 Writer 사이의 순수 Timing 선택 단계이며 Tone Mapper나 Geometry Renderer가 아니다. Audio는 복제 · 보간 · 재타이밍하지 않고, Cadence Validator는 모든 인접 Video Presentation Time 차이가 정확히 `d`일 것을 계속 요구한다(`2d` 허용 없음). 근거: iPhone 12 테스트 기기에서 실제 iPhone HLG / Dolby Vision 촬영본의 `21/600` Source Interval에 대해 `AVAssetReaderVideoCompositionOutput`이 각 Sample을 다음 Grid 지점으로 올림하고 Grid 지점 하나를 내보내지 않음을 관찰했다(문서화된 API 보장으로 취급하지 않음). **ADR-048 Revision 2(2026-10-02):** 계획 Cadence(`d ≤` 30 fps), 실제 Sample Cadence(0 시작 정확한 Grid, 모든 인접 간격 정확히 `d`, 짧은 마지막 Sample 허용), 평균 / Metadata Rate(진단용, 짧은 마지막 Sample 때문에 30을 넘을 수 있음)를 구별한다. Output Validator는 빠진 Target · 중복 Timestamp · Grid 밖 Timestamp · `d`가 아닌 간격 · 미래 Frame 선택 · Duration 위반을 거부하고, 평균 / Metadata Rate만으로는 거부하지 않는다. 0 이하에 실제 Rendering Frame이 없는 Source(앞쪽 Empty Edit 등)는 Typed Runtime 정규화 실패이며 검은 Lead-in이나 미래 Frame 당김이 없다.
 
 Working Media Codec / Container는 Phase 9의 Export Codec / Container와 별개로 결정할 수 있으며 자동으로 동일하게 설정하지 않는다.
 
@@ -1563,7 +1579,7 @@ Thumbnail 생성이 Source Media를 Release하기 전에는 해당 File을 Physi
 
 ### Phase 5 STEP 8 Implementation — Editor Clip Thumbnails
 
-`Core/Thumbnails/ClipThumbnailService.swift`가 위 계약의 첫 Production 구현이며 현재는 Project Editor Ordered Strip만 소비한다.
+`Core/Thumbnails/ClipThumbnailService.swift`가 위 계약의 첫 Production 구현이며 Project Editor Ordered Strip과 Projects 화면의 Representative Visual이 소비한다.
 
 - **Source:** Project-owned Committed Media만 사용한다. `VlogClip.mediaRelativePath`를 `ProjectMediaStore`의 Read-only `ProjectMediaURLResolving.committedMediaURL(for:)`로 해석하며, 이 Resolver는 Standardized URL이 Mellow Root 안에 있는지와 File 존재를 확인할 뿐 Directory 생성·이동·삭제를 하지 않는다. Photos / PHAsset, Camera Staging, `lastRecordingThumbnail`, Picker 임시 URL은 Editor Thumbnail Source가 아니다.
 - **Identity:** `ClipThumbnailRequest` = Project ID + Clip ID + `mediaRelativePath` + effective `trimStart` / `trimDuration` + Pixel Budget(`ClipThumbnailPixelSize`, Point 크기 × Display Scale). Array Index는 Identity가 아니다.
@@ -1575,7 +1591,7 @@ Thumbnail 생성이 Source Media를 Release하기 전에는 해당 File을 Physi
 - **STEP 13 Derived Availability (ADR-040):** `Core/Projects/ClipAvailability.swift` — `ClipAvailability`(`.available` / `.unavailable(.mediaMissing | .unresolvablePath)`), `ClipAvailabilityChecking`, Production `CommittedMediaAvailabilityChecker`(같은 Read-only Resolver Wrapper; Resolver의 문서화된 `mediaMissing` / `pathEscapesRoot`만 Unavailable, 그 밖의 오류는 Available로 보존). `ProjectEditorModel`이 `availabilityByClipID`를 소유하고 `loadThumbnails` 앞에서 `refreshAvailability()`로 Active Clip 전부를 재파생한다(Generation + Identity / Path Guard). Presentation은 파생 우선: Unavailable이면 `.mediaUnavailable`, 아니면 기존 Thumbnail 상태. 알려진 Unavailable Clip은 Thumbnail 요청 대상에서 빠지고 늦은 결과는 `applyThumbnailResult`에서 버려진다. 영속 Field / Schema 변경 없음.
 - **Ownership:** Service = Resolution / Generation / Cache, `ProjectEditorModel` = Per-clip Presentation State + Request Identity + Selection(Canonical), View = Loading / Image / Placeholder Rendering.
 - **STEP 14 Representative Thumbnail Infrastructure + Projects-surface Presentation (ADR-034 §7, ADR-041, 2026-09-17):** `Features/Home/ProjectRepresentativeModel.swift`가 저장 Project의 파생 Representative State(`ProjectRepresentativeState`: `.noProject` / `.project(id, thumbnail?)`)를 소유한다. 선택 규칙은 기존 Domain Policy `RepresentativeThumbnailSource.clipID(in:isUsable:)`(현재 논리 순서의 첫 Active Clip)이고 Usability는 STEP 13 `ClipAvailabilityChecking`(논리 순서로 묻고 첫 Available에서 중단)이다 — Pending / Deleted Clip은 후보가 아니고 Unavailable Clip은 이 선택에서만 건너뛰며 Project는 절대 변형하지 않는다. Thumbnail은 같은 `ClipThumbnailProviding`(Project-owned Committed Media, Midpoint Frame, Cache / Coalescing)을 Projects Visual Pixel Budget(80 × 80pt × 3)으로 요청한다. **Stale-result Protection:** 결과는 도착 시점의 `currentRequest`(Project + Clip Identity + Media Path + Trim Range + Pixel Budget)와 정확히 일치할 때만 발행되고, 매 Refresh가 Repository에서 그 Request를 다시 파생하므로 Reorder / Delete / Undo / Redo / Replace / Availability 변화 / Safe Atomic Replacement / Project 삭제 뒤의 늦은 결과는 Identity로 거부된다(Index 아님). Request Identity는 현재 모델링된 Effective Edit State(Trim Range)를 포함하며 Phase 7이 Framing / Edit Revision을 실제로 도입할 때 같은 Request 경계를 확장한다(Index Key 없음). Refresh Generation은 선택 발행만 보호한다. Refresh Trigger는 App 시작, Scene Active, Editor Route가 없는 Navigation 변경(Projects / Recent / Root 복귀)이며 Timer / Polling은 없고 Project Read는 `ProjectLifecycleOperationGate` 뒤에서 일어난다. 소비자는 Projects 화면 Visual(`ProjectsEntryView(representativeImage:)`)뿐이며 Camera Content Slot은 ADR-041에 따라 소비하지 않는다. 영속 Field / Schema 변경 없음; Thumbnail 실패는 Placeholder일 뿐 Availability / Project를 바꾸지 않는다. DEBUG Seam: `-uiTestRepresentativeDiagnostics`.
-- **Physical Evidence (2026-09-15, LunaTestphone iPhone 12):** 실제 저장 Project(2 Clip)에서 Project-owned Media Thumbnail이 즉시 표시되었고 Before / After Data-container Audit에서 SwiftData History(`ATRANSACTION` 9 → 9, `ACHANGE` 23 → 23)와 Project-owned Media가 변하지 않았다 — Thumbnail 생성과 Selection은 Read-only다.
+- **Physical Evidence (2026-09-15, iPhone 12 테스트 기기):** 실제 저장 Project(2 Clip)에서 Project-owned Media Thumbnail이 즉시 표시되었고 Before / After Data-container Audit에서 SwiftData History(`ATRANSACTION` 9 → 9, `ACHANGE` 23 → 23)와 Project-owned Media가 변하지 않았다 — Thumbnail 생성과 Selection은 Read-only다.
 
 ---
 
@@ -1596,7 +1612,7 @@ Trim Handle 또는 Framing Drag처럼 매우 자주 발생하는 변경을 매 F
 
 Interaction 동안 Temporary State를 사용하고 Interaction 종료 시 Persistence에 반영한다.
 
-Phase 5 STEP 9 Reorder 구현 Note: `ProjectEditorModel`이 Committed Order(`project`, Repository가 마지막으로 확인한 값), Drag 중 Temporary Preview Order(`previewOrder`, Clip ID 배열)와 Lifted Clip Identity(`draggingClipID`)를 소유한다. View는 Repository / Domain을 직접 만지지 않고 `beginReorder` / `previewReorder` / `commitReorder` / `cancelReorder`와 `moveClipEarlier` / `moveClipLater`만 호출하며, 두 경로 모두 하나의 `reorder(clipID:toIndex:)`로 수렴한다 — `VlogProject.reorderClip`(sortOrder 0…n-1 정규화) → 동일 순서면 무기록 → `repository.update` → `repository.project(id:)` Read-back 비교 → 실패 / 불일치 시 이전 Committed Project 복귀 + Recoverable Message. `update`의 Clip Reconciliation은 Incoming 집합에 없는 Clip만 삭제하므로 같은 Clip 집합인 Reorder에서는 어떤 Row도 삭제 / 재생성되지 않는다(Test로 고정). Commit은 Main Actor 동기 실행이라 겹치지 않으며 `isCommittingReorder`가 재진입 Commit을 추가로 거부한다.
+Phase 5 STEP 9 Reorder 구현 Note: `ProjectEditorModel`이 Committed Order(`project`, Repository가 마지막으로 확인한 값), Drag 중 Temporary Preview Order(`previewOrder`, Clip ID 배열)와 Lifted Clip Identity(`draggingClipID`)를 소유한다. View는 Repository / Domain을 직접 만지지 않고 `beginReorder` / `previewReorder` / `commitReorder` / `cancelReorder`와 `moveClipEarlier` / `moveClipLater`만 호출하며, 두 경로 모두 하나의 `reorder(clipID:toIndex:)`로 수렴한다 — `VlogProject.reorderClip`(sortOrder 0…n-1 정규화) → 동일 순서면 무기록 → `repository.update` → `repository.project(id:)` Read-back 비교 → 실패 / 불일치 시 이전 Committed Project 복귀 + Recoverable Message. `update`의 Clip Reconciliation은 Incoming 집합에 없는 Clip만 삭제하므로 같은 Clip 집합인 Reorder에서는 어떤 Row도 삭제 / 재생성되지 않는다(Test로 고정). Commit은 Main Actor 동기 실행이라 겹치지 않으며 `isCommittingReorder`가 재진입 Commit을 추가로 거부한다. (2026-11-23 문서 대조: 끝의 두 문장은 Superseded다 — `update`는 Clip을 삭제하지 않으며(STEP 10 Contract) 모든 Editor Commit은 Lifecycle Gate 안의 비동기 Commit을 쓰고 재진입은 `isCommittingMutation`이 막는다(ADR-050 D8.5c, `8e06ece`).)
 
 ---
 
@@ -1700,7 +1716,7 @@ Photos Video Import를 Replacement Source로 사용하는 경우에도 Photos �
 
 Replacement Commit이 성공하기 전에는 기존 Unavailable Placeholder와 다른 Project Metadata를 유지한다.
 
-Cancellation, Validation Failure, Storage Failure, Import Failure, Recording Failure 또는 Interruption은 Placeholder, Healthy Clip과 Project를 손상시키지 않으며 Partial Replacement Media는 ADR-020의 Recovery Classification을 따른다.
+Cancellation, Validation Failure, Storage Failure, Import Failure 또는 Interruption은 Placeholder, Healthy Clip과 Project를 손상시키지 않으며 Partial Replacement Media는 ADR-020의 Recovery Classification을 따른다.
 
 Successful Replacement는 User-visible Timeline Position을 복구하고 Unrelated Clip Reorder를 되돌리지 않는다.
 
@@ -1712,15 +1728,17 @@ Replacement가 Same Clip Identity를 유지할지 또는 새 Clip Identity와 Sl
 
 ### Phase 5 STEP 12B Implementation — Startup Orphan Media + Workspace Recovery (ADR-039 Implementation Note)
 
+**OD-12 최소 빈 Store 보호(2026-10-06):** 첫 Gate Section이 Project Row와 Canonical Project Directory를 함께 읽고, Row 0개(읽기 성공) + Directory ≥ 1이면 그 Pass의 Orphan Directory 제거와 참조 없는 Media 제거를 둘 다 건너뛴다; Row 읽기 실패도 모름으로 같은 처리다. Workspace Sweep은 바뀌지 않는다. Store Identity · 부분 손실 보호가 아니다. 이것은 D7a 미해결 후보의 Process 수명 한정 보존(Process 종료 뒤 기존 Cleanup이 회수 가능)과 다른 장치다.
+
 `Core/Projects/ProjectStartupRecoveryCoordinator.swift`가 위 Reconciliation Contract 중 "Media + Missing Committed Metadata + No Recoverable Operation → Confirmed Orphan"과 "Confirmed Disposable Artifacts(버려진 Workspace)"의 첫 Production 구현이다. Phase-5 Composition / Add는 Durable Operation Identity를 갖지 않으므로(Repository Row 자체가 Commit) Recoverable Operation은 정의상 존재하지 않고, 남은 판정은 Committed Metadata 참조 여부와 Confirmed Ownership뿐이다.
 
 - **Trigger:** App 시작 Maintenance Task 하나(`AppEnvironment.scheduleStartupMaintenance`): Workspace Sweep → STEP 12A `reconcileAll()` → Orphan Recovery. Camera Prewarm / Staging Recovery와 독립이며 어떤 Editor 이벤트도 Scan을 촉발하지 않는다.
-- **Enumeration:** `Projects/`, `Projects/<P>/Media/`, `ProjectWorkspace/`의 직속 자식만(`contentsOfDirectory` + `attributesOfItem`으로 Type / Symlink 판정, Recursive Enumerator 없음). `CaptureStaging`, `tmp`, Documents, Photos, Container의 나머지는 열거하지 않는다.
+- **Enumeration:** `Projects/`, `Projects/<P>/Media/`, `ProjectWorkspace/`의 직속 자식만(`contentsOfDirectory` + `attributesOfItem`으로 Type / Symlink 판정, Recursive Enumerator 없음). `CaptureStaging`, `tmp`, Documents, Photos, Container의 나머지는 열거하지 않는다. 예외(ADR-050 050-E 좁은 회수 정책, 2026-11-23): 시작 시 `tmp/ProjectMediaTransfer`의 직속 자식 가운데 이전 Process가 남긴 Mellow 소유 Transfer File(일반 File, `<Canonical UUID>.<확장자>`, 이 Process가 등록하지 않은 이름)만 회수하며 그 밖의 항목과 `tmp`의 나머지는 건드리지 않는다.
 - **Classification(`ProjectMediaLayout`):** Canonical UUID Round-trip, 정확한 Component, 소문자 `mov`, 기대 Type, Non-symlink, Root Containment. 그 외는 `noncanonical(reason:)`로 보존 + Log.
 - **Orphan Media(존재하는 Project):** Gate 안에서 Live Session이면 Skip → Project 재로드 → `Media/` 직속 Canonical `<UUID>.mov` 각각에 대해 삭제 직전 재로드 후 `durableClips`의 ID 집합 / Path 집합 둘 다에 없을 때만 `removeCommittedMedia`(12A와 같은 Primitive, Metadata Finalize 없음). Pending Clip Media는 참조로 보존된다(12A 소유).
 - **Orphan Project Directory(Row 없음):** Canonical Directory + Non-symlink + Gate + 삭제 직전 `project(id:) == nil` 재확인 + Live Session 없음 → `removeOrphanProjectDirectory`로 **Directory 전체** 제거(ADR-039 Note 결정 A; Future Ledger Caveat 기록).
 - **Workspace:** `liveWorkspaceIDs`(Actor 내부, `beginWorkspace` 등록 / `discard` `defer` 해제)에 없는 Canonical `ProjectWorkspace/<UUID>/`만 `removeAbandonedWorkspace`로 제거, Age Threshold 없음. Live ID는 `noncanonical(reason: "live")`로 보고되어 어떤 Caller도 고려하지 않는다.
-- **Serialization:** 모든 Section이 `ProjectLifecycleOperationGate`를 잡는다(Editor Load / Composition과 FIFO). Editor Add는 Gate를 잡지 않지만 Live Session Skip이 보호한다.
+- **Serialization:** 모든 Section이 `ProjectLifecycleOperationGate`를 잡는다(Editor Load / Composition과 FIFO). Editor Add는 Gate를 잡지 않지만 Live Session Skip이 보호한다. (2026-10-02 갱신: Editor Add / Replace의 Target 재확인 · Materialize · Commit과 Home Project 삭제도 이제 같은 Gate를 잡는다 — 아래 "Lifecycle Gate 적용 범위".)
 - **Failure / Idempotency / Crash:** 후보별 격리, Metadata 무변경, Missing = 성공, 두 번째 실행 무작업; Crash의 어떤 부분 상태도 다음 실행의 같은 Predicate로 수렴한다.
 - **Report / Log:** `ProjectStartupRecoveryReport`(Test / DEBUG), `MellowLog.app` `Recovery …` 이벤트(8-char Prefix, 절대 경로 없음).
 
@@ -1800,7 +1818,7 @@ Cancellation 요청이나 UI에서 사라진 사실은 실제 Reference Release�
 `Core/Projects/ProjectMediaCleanupCoordinator.swift`가 위 안전 조건의 첫 Production 구현이며 `Project.deletedClips`(Durable Pending)만 다룬다. Row 없는 파일 / Project 없는 Directory / 버려진 Workspace의 Scan(ADR-020 Confirmed Orphan Contract)은 **STEP 12B로 명시적으로 유보**되어 아직 구현하지 않았다.
 
 - **Boundaries:** Live Editor Session(= `AppRouter.path`에 `.projectEditor(P)` 존재) 동안 P의 Pending Clip은 절대 물리 정리하지 않는다. Trigger는 두 개뿐이다 — (A) `AppRouter.path`의 `didSet`이 Editor Route 제거를 감지하면 `onProjectEditorRouteRemoved(P)` → `scheduleReconcile(projectID:)`(Fire-and-forget Task, Back은 Disk IO를 기다리지 않음; Sheet / PhotosPicker는 Path를 바꾸지 않으므로 발화하지 않음); (B) `AppEnvironment.init` 마지막의 `scheduleReconcileAll()`(Persistence 준비 뒤, Camera Prewarm과 무관). `ProjectEditorModel`과 View `onDisappear`는 Cleanup을 전혀 모른다.
-- **Serialization:** `ProjectLifecycleOperationGate`(Main-Actor FIFO Hand-off Async Lock, Suspension을 가로질러 유지, Boolean Flag 아님)를 Cleanup Pass, `ProjectCompositionCoordinator.compose`(Validate → Materialize → Persist → Promote → A 제거 전체 구간), `ProjectEditorDestination`의 Project Load가 공유한다. Editor Load는 Gate를 기다린 뒤에만 `repository.project(id:)`를 읽으므로 "파일은 지웠고 Row는 아직 Pending"인 중간 Snapshot을 읽어 Autosave로 되살리는 Resurrection Race가 없다(결정적 Race Test로 증명). Route가 이미 Stack에 있으므로 대기 중 새 Pass는 시작되지 않는다. Camera Recording과 Editor Add는 Gate를 잡지 않는다.
+- **Serialization:** `ProjectLifecycleOperationGate`(Main-Actor FIFO Hand-off Async Lock, Suspension을 가로질러 유지, Boolean Flag 아님)를 Cleanup Pass, `ProjectCompositionCoordinator.compose`(Validate → Materialize → Persist → Promote → A 제거 전체 구간; 2026-10-05 갱신: Validate는 Gate 밖, Gate 안은 Prior 읽기 → Materialize → 단일 Save → 관측 · 분류 → 확인된 A Media 제거 — D8.5b), `ProjectEditorDestination`의 Project Load가 공유한다. Editor Load는 Gate를 기다린 뒤에만 `repository.project(id:)`를 읽으므로 "파일은 지웠고 Row는 아직 Pending"인 중간 Snapshot을 읽어 Autosave로 되살리는 Resurrection Race가 없다(결정적 Race Test로 증명). Route가 이미 Stack에 있으므로 대기 중 새 Pass는 시작되지 않는다. Camera Recording과 Editor Add는 Gate를 잡지 않는다. (2026-10-02 갱신: Editor Add / Replace와 Home Project 삭제는 이제 Gate를 잡는다 — "Lifecycle Gate 적용 범위".)
 - **Per-Clip Pipeline(Gate 안):** Live Session 확인 → Project 재로드 → Pending 각각에 대해 (1) Canonical Path 완전 일치(`ProjectMediaStore.committedMediaPath(projectID:clipID:)` = `Projects/<pid>/Media/<cid>.mov`; 불일치는 `nonCanonicalPath`로 Preserve + Log, Store를 호출조차 하지 않음) → (2) `ProjectMediaConsumerGating.awaitIdle(for:timeout:)`(Bounded, 기본 3초; Timeout은 `consumerBusy` Defer) → (3) `ProjectMediaStore.removeCommittedMedia(_:projectID:clipID:)`(Canonical 완전 일치만, Root 밖 / Workspace / Staging / Photos 도달 불가, Missing = Success, 잔존 시 Throw) → (4) Coordinator가 다시 `fileExists == false` 검증 → (5) Repository 재조회 후 여전히 Pending인 경우에만 `finalizeDeletedClip`. 이미 없는 Row는 Idempotent 성공, Active Row(파일 유무 무관)는 절대 Finalize하지 않는다. File 없음은 Crash Recovery(`alreadyAbsent`)로 Finalize 진행, Finalize 실패는 Row Pending + File 없음으로 남아 다음 Pass가 Finalize한다. 한 Clip의 실패는 다른 Clip을 막거나 되돌리지 않는다.
 - **Consumer Gate:** `ClipThumbnailService.awaitIdle(for:timeout:)`는 기존 In-flight Map만 관찰(20ms Poll)하며 Request Ordering / Task Group / Cache를 바꾸지 않는다. Ready Cached Thumbnail은 Consumer가 아니다. DEBUG Fake Provider는 Media를 읽지 않으므로 Idle Fallback을 쓴다. 이후 Playback / Export Reader는 같은 Protocol로 참여해야 한다.
 - **Maintenance Semantics:** `VlogProject.finalizeDeletedClip(id:)`와 두 Repository 구현 모두 `updatedAt`을 바꾸지 않는다(InMemory / SwiftData Test). `recentProjects()`가 Predicate / Limit 없는 전체 Durable Project 열거이므로 `reconcileAll()`은 이를 재사용한다.
@@ -1824,7 +1842,7 @@ Project가 Logical Deleted 상태가 되면 그 Project의 Clip Undo도 유효�
 
 ### Undo and Process Termination
 
-Undo Window 중 App Process가 종료되어도 사용자-visible Undo Opportunity를 다음 실행까지 유지하지 않는다.
+Undo / Redo History는 Editor Session-local이며(ADR-038) Editor를 떠나거나 App Process가 종료되면 사용자-visible Undo를 다음 실행까지 유지하지 않는다.
 
 재실행 시 남아 있는 Pending Deletion은 Logical Deletion이 확정된 것으로 Reconciliation하며 Pending 상태를 이유로 Clip을 임의로 다시 표시하지 않는다.
 
@@ -1870,6 +1888,20 @@ Confirmation으로 Delete가 확정되면 해당 Project는 즉시 신규 Commit
 
 영속적인 Logical Deletion을 확립하기 전에 Metadata 제거 또는 파괴적 Media Cleanup으로 진행하지 않는다.
 
+V1 Projects 화면 삭제의 적용(ADR-036 Revision 1, 2026-11-23): 삭제는 화면이 Idle일 때만 시작되므로 그 Project의 Active Producer / Consumer가 없고, 전체가 공유 `ProjectLifecycleOperationGate` 한 구간 안에서 실행되어 신규 Commit과 겹치지 않는다.
+
+순서는 확인 → Gate 안 Target 재확인(현재 저장 Project가 확인한 ID인지) → 그 ID에 한정된 영속 삭제 표식 기록 → Repository `deleteProject` → Row 부재의 Fresh-read 확인 → `Projects/<ID>/` 제거 → 표식 제거다.
+
+Row 부재를 확인하지 못하면 Media를 지우지 않으며, Media 제거가 끝나지 못하면 표식이 남아 다음 실행의 Startup Maintenance가 Row 부재를 다시 확인한 뒤 그 Directory만 회수한다(Row가 0개여도 동작; 표식이 없는 Directory에 대한 OD-12 보호는 그대로).
+
+ADR-021과의 대응(2026-11-24 정리): ADR-021이 "영속적인 Logical Deleted / Invalid Commit Target을 먼저 확립"하도록 한 목적은 삭제와 겹치는 Producer / Consumer의 늦은 Commit을 막고, Media 정리가 실패해도 삭제된 Project가 다시 나타나지 않게 하며, 재실행 뒤에도 삭제 상태와 남은 정리를 판정할 수 있게 하는 것이다.
+
+V1 Projects 화면 삭제에서는 Idle 조건과 Lifecycle Gate가 겹치는 작업을 없애므로 별도의 중간 상태가 필요 없고, **Project Row 삭제의 Commit 자체가 영속적인 삭제 확립 시점**이다: 그 뒤에는 Project가 다시 나타나지 않으며(Startup Recovery는 Row를 만들지 않는다) Media는 그 뒤에만 지워지고, 남은 정리는 삭제 표식으로 재실행 뒤에 판정 · 재시도된다.
+
+삭제 표식은 남은 정리를 판정하기 위한 기록이지 삭제 확립이 아니다 — Row가 남아 있으면 버려진다.
+
+따라서 확인 뒤 Row 삭제가 Commit되기 전에 App이 종료되면 삭제는 확립되지 않은 것이며 다음 실행에서 Project가 그대로 남는다; 이는 ADR-021에서 Logical Deleted가 영속되기 전에 종료된 경우와 같은 결과이고, 확립된 삭제가 되돌아가는 경우는 없다.
+
 Project Metadata 삭제와 Media File 삭제를 하나의 Filesystem / Database Atomic Transaction으로 가정하지 않는다.
 
 Metadata를 정리하더라도 삭제 상태와 Deferred Cleanup을 재실행 후 판정하는 데 필요한 정보는 유지할 수 있어야 한다.
@@ -1908,9 +1940,13 @@ Stale Result는 폐기하고 Operation-owned Temporary Media는 Recovery Classif
 
 Recording이 종료되어도 Media Commit Lifecycle이 완료되지 않았다면 Finalization Commit 직전에 Project Validity를 다시 확인한다.
 
-Project Delete가 확정된 뒤에는 Logical Invalid Target 상태를 우선 적용하여 Clip Metadata Commit과 Project 재생성을 금지한다.
+Project Delete가 확정된 뒤에는 Logical Invalid Target 상태를 우선 적용하여 Clip Metadata Commit과 Project 재생성을 금지한다. 단, V1 Phase 6 Media Import는 이 Invalid Target 우선 전환을 따로 수행하지 않고 아래 문단의 Gate 순서(ADR-050 050-D D6 "OD-7 Option A")를 따르며, Import가 Commit Section을 이미 잡은 뒤 확정된 삭제는 그 Save가 끝난 뒤에 적용된다.
 
-Import / Normalization / Materialization 도중 Project Delete가 발생해도 가능한 작업에 Cancellation을 요청하고 Late Result의 Metadata Commit을 차단한다.
+Import / Normalization / Materialization 도중 Project Delete나 Replacement가 발생하면 V1 Phase 6 Media Import(Select Clips · Editor Add · Editor Replace)는 별도의 Invalid Target 전환이나 능동 Cancellation을 요청하지 않고 공유 `ProjectLifecycleOperationGate` 직렬화와 Gate 안 Target 재확인으로 Late Result의 Metadata Commit과 Project 재생성을 차단한다(ADR-050 050-D D6 "OD-7 Option A", 2026-11-19; 원래 Project Row의 부재가 Target 무효의 증거다).
+
+Commit 전에는 Import가 다음 Target 확인에서 원래 Project 부재를 확인하면 Materialize 전에 멈추고, Import가 Commit Section을 잡은 뒤 확정된 삭제는 그 Save가 끝난 뒤에 적용되며, 대체 Project는 이전 Import의 Clip을 받지 않는다.
+
+지원되는 UI 흐름이 Import 도중 삭제나 대체를 가능하게 하면 능동 Cancellation을 다시 검토하며, Import가 아닌 작업의 일반 Late Result 정책은 이 문단으로 정해지지 않는다.
 
 Operation-owned Staging / Final / Working Media는 ADR-020 Recovery Classification 이후 60절의 Deletion Safety 조건을 만족할 때만 정리한다.
 
@@ -1932,9 +1968,9 @@ Deferred Cleanup과 실패한 Project Cleanup을 반복해도 다른 Draft를 �
 
 ## 62. Storage Monitoring
 
-`StorageMonitor`는 ADR-024에 따라 Recording, Photos Import / Normalization과 Export 각각의 Operation-aware Storage Preflight를 지원한다.
+`StorageMonitor`는 ADR-024에 따라 Recording, Photos Import / Normalization과 Export 각각의 Operation-aware Storage Preflight를 지원한다. (2026-11-23 문서 대조: `StorageMonitor`라는 Type은 없다 — Recording은 `RecordingPolicy`의 200 MiB 최소 Usable Capacity 검사를, Import는 `ImportCopyAdmission` / `ImportAttemptBoundaryChecker`(ADR-050)를 쓰며 Export는 미구현이다.)
 
-Phase 5 Select-Clips Project Bootstrap Materialization은 `VolumeProjectStorageGate`(Project Media Volume의 Usable Capacity 기준)를 사용하며 승인된 Safety Reserve는 100 MiB(104,857,600 bytes, `ProjectCompositionPolicy.materializationSafetyReserveBytes`)다. Primary Preflight는 첫 Mellow 소유 복사 직전 파일마다 `실제 incoming bytes + Reserve`를 현재 Capacity와 비교하고(System Provider 임시 표현은 계산하지 않음), 이후 Adopt / 승격이 같은 Volume Rename이므로 Commit 직전의 최종 Guard는 추가 Allocation 0 + Reserve만 검사한다(ROADMAP Phase 5 "Project Materialization Storage Technical Gate" 참조). 이 값은 Recording / Import / Export Reserve와 별개다.
+Phase 5 Select-Clips Project Bootstrap Materialization은 `VolumeProjectStorageGate`(Project Media Volume의 Usable Capacity 기준)를 사용하며 승인된 Safety Reserve는 100 MiB(104,857,600 bytes, `ProjectCompositionPolicy.materializationSafetyReserveBytes`)다. Primary Preflight는 첫 Mellow 소유 복사 직전 파일마다 `실제 incoming bytes + Reserve`를 현재 Capacity와 비교하고(System Provider 임시 표현은 계산하지 않음), 이후 Adopt / 승격이 같은 Volume Rename이므로 Commit 직전의 최종 Guard는 추가 Allocation 0 + Reserve만 검사한다(ROADMAP Phase 5 "Project Materialization Storage Technical Gate" 참조). 이 값은 Recording / Import / Export Reserve와 별개다. (2026-10-06 갱신: 이 Phase 5 Admission은 ADR-050 050-C C0 / C0a로 개정이 Accepted되었다 — Transfer · Mellow Root Volume별로 Source Logical Byte + 256 MiB Import Reserve, 크기 · 용량 불명 = Fail-closed; C1 / C2 / C3 / CR이 Import 경로의 이후 검사다(내부 경계 검사기 `ImportAttemptBoundaryChecker`만 구현). 연결은 미구현이며(2026-10-06: C0 / C0a는 아래 추가 갱신대로 구현) 현재 코드는 위 계약을 쓴다; Commit 직전 최종 Guard의 퇴역 시점은 명시되지 않았다.) (2026-10-06 추가 갱신: Primary Pre-copy 검사는 이제 ADR-050 050-C C0(Transfer Volume, Source + 256 MiB Import Reserve, Fail-closed)이고 Adopt의 Copy Fallback에는 C0a(Mellow Root Volume)가 더해졌다; Commit 직전 최종 Guard는 위 100 MiB 그대로다.) (2026-10-06 갱신: Production Select Clips와 Editor Add / Replace는 Phase 6 경로로 전환되어 Commit 직전 100 MiB 최종 Guard를 더 이상 쓰지 않으며 C1 / C2 / C3 / CR이 이후 검사다; 이 Guard는 Phase 6 서비스가 없는 Test 전용 구성과 STEP 12B 충돌 UI Test Seam에만 남는다.)
 
 ### Core Requirement
 
@@ -1956,11 +1992,11 @@ Estimate 조정을 이유로 승인된 Media Quality 변경, User Media 자동 C
 
 ### Operation-specific Estimates
 
-Recording Estimate는 승인된 최대 5초 Capture Profile이 생성할 Media, Staging / Finalization Overhead, Transactional Commit과 Safety Reserve를 고려한다.
+Recording Estimate는 승인된 최대 5초 Capture Profile이 생성할 Media, Staging / Finalization Overhead, Transactional Commit과 Safety Reserve를 고려한다. — V1 Capture는 이 Estimate 대신 고정 규칙을 쓴다(ADR-024 Clarification 2026-11-24): Recording File 생성 전 Staging Volume의 Available Capacity가 200 MiB 이상이어야 하며 정확히 200 MiB는 통과하고 미만이거나 읽을 수 없으면 차단한다(`RecordingPolicy`); Import의 256 MiB Reserve는 별개 정책이다.
 
 Import Estimate는 5초 이하 전체 Source의 Operation-owned Storage, System PhotosPicker가 Photos Read 권한 없이 전송하는 전체 File의 Transient 복사본, Staging, Normalization Intermediate / Output, Project-owned Working Media, Recovery-safe Overlap과 Safety Reserve를 고려한다(ADR-042).
 
-Picker Transient 복사본은 Operation Lifetime의 Peak에만 포함되고 Commit 이후 보관하지 않으며 Import Estimate는 ADR-022의 Source / Working Media 계약을 따른다.
+Picker Transient 복사본은 Operation Lifetime의 Peak에만 포함되고 Commit 이후 보관하지 않으며 Import Estimate는 ADR-022의 Source / Working Media 계약을 따른다. 여기의 "Picker Transient 복사본"의 정의는 ADR-050 050-C "OC-5 Option A"(2026-11-23)를 따른다(Mellow 소유 Transfer 복사본).
 
 Export Estimate는 현재 Immutable Export Snapshot의 Project Duration과 State, 승인된 Export Profile, Temporary Export Output, Final Local Export Artifact, Photos Save / Share Handoff까지 보존할 Local Artifact와 Safety Reserve를 고려한다.
 
@@ -2028,9 +2064,11 @@ All-or-nothing: 선택 항목 중 하나라도 `invalid` 또는 `requiresImportP
 
 Phase 6 소유 준비(4K → 1080p, HDR → SDR, Frame-rate Normalization, Portrait Source의 Transform Bake; Long-source Segment는 ADR-042로, Non-portrait(Landscape / Square) Source는 ADR-043 Revision 1로 제외)는 이 계약에 포함되지 않으며 Camera Recording은 계속 Photos에만 저장되고 어떤 Project에도 자동으로 붙지 않는다.
 
-Phase 5 STEP 13 Implementation — Replace Transaction (ADR-040): `ProjectEditorModel.replaceSelectedClip()`은 Add와 같은 Acquisition 경로(`acquireClips` — Workspace → Selector Session `selectionLimit: 1` → `prepareClips` Validate / Materialize)를 공유하고 `acquisitionMode = .replace(clipID)`로 Add와 하나의 Transaction State를 쓴다(진행 중 Add / Delete / Reorder / Undo / Redo / 두 번째 Replace 거부, Picker 1개). 반환 Source가 정확히 1개가 아니면 실패다. `VlogProject.replaceClip(id:with:)`(B → `deleteClip` 규칙으로 Pending, D를 B의 Index에 삽입, `sortOrder` 정규화)를 적용해 `commitEdit(.replace)`(Persist 1회 + Read-back, Selection D)로 커밋하며, 실패 시 D 파일만 `discard`한다. Undo / Redo는 일반 `commitHistory` 경로(D는 Pending 유지, B / D Identity 교대)이고, Media Lifetime은 Pending Retention + STEP 12A(Final: B Metadata Finalize / Undone: D 파일 삭제 + Finalize) + STEP 12B(Commit 전 Crash로 남은 D 파일 회수)로 완결된다 — 새 Cleanup 경로 없음. 하나의 `EditorPhotosPickerHost`가 `PhotosVideoSelector.maxSelectionCount`(Session별, Resolve 시 nil)로 Add / Replace를 구분한다. DEBUG Seam: `-uiTestUnavailableClips=<positions>`(Fake Checker), `-uiTestRemoveActiveClipMedia=<clipUUID>`(Active Clip 하나의 Canonical 파일만 제거하는 실기기 Fixture Primitive, Metadata 불변).
+Phase 5 STEP 13 Implementation — Replace Transaction (ADR-040): `ProjectEditorModel.replaceSelectedClip()`은 Add와 같은 Acquisition 경로(`acquireClips` — Workspace → Selector Session `selectionLimit: 1` → `prepareClips` Validate / Materialize)를 공유하고 `acquisitionMode = .replace(clipID)`로 Add와 하나의 Transaction State를 쓴다(진행 중 Add / Delete / Reorder / Undo / Redo / 두 번째 Replace 거부, Picker 1개). 반환 Source가 정확히 1개가 아니면 실패다. `VlogProject.replaceClip(id:with:)`(B → `deleteClip` 규칙으로 Pending, D를 B의 Index에 삽입, `sortOrder` 정규화)를 적용해 `commitEdit(.replace)`(Persist 1회 + Read-back, Selection D)로 커밋하며, 실패 시 D 파일만 `discard`한다. (2026-10-02 갱신: Save 시도 뒤의 실패에서는 새 파일을 지우지 않고 보존한다 — ADR-050 050-D D8.0 "Save 뒤 Media 보존 수리"; Save 시도 전 실패만 기존대로 정리한다.) Undo / Redo는 일반 `commitHistory` 경로(D는 Pending 유지, B / D Identity 교대)이고, Media Lifetime은 Pending Retention + STEP 12A(Final: B Metadata Finalize / Undone: D 파일 삭제 + Finalize) + STEP 12B(Commit 전 Crash로 남은 D 파일 회수)로 완결된다 — 새 Cleanup 경로 없음. 하나의 `EditorPhotosPickerHost`가 `PhotosVideoSelector.maxSelectionCount`(Session별, Resolve 시 nil)로 Add / Replace를 구분한다. DEBUG Seam: `-uiTestUnavailableClips=<positions>`(Fake Checker), `-uiTestRemoveActiveClipMedia=<clipUUID>`(Active Clip 하나의 Canonical 파일만 제거하는 실기기 Fixture Primitive, Metadata 불변).
 
-Phase 5 STEP 11 Implementation: Add Transaction은 `ProjectEditorModel.addClips()`가 소유하는 하나의 직렬화된 Editor Mutation이다(`isAddingClips` 동안 Reorder / Delete / Undo / Redo / 두 번째 Picker 거부). 순서: Workspace → Editor 전용 `PhotosVideoSelector`(Session-isolated Cancel, Per-file Pre-copy Admission) → `ProjectClipAppendCoordinator.prepareClips(for:sources:)`(Reserve Guard → Validate ALL → Materialize ALL into `Projects/<현재 pid>/Media/<cid>.mov`, 실패 시 이 Operation의 파일만 `removeMedia`) → `VlogProject.appendClips` → `commitEdit(.add)`(Persist 1회 + Read-back) → Workspace 폐기. Persist 실패는 이전 State / Selection 복귀 + 새 파일 제거(기존 Media 불변, Pending Deletion 생성 없음). **History-retained Media Lifetime:** Undo Add는 새 Clip을 Pending-deleted(Inactive, Durable, 위치 Anchor 기록)로 유지하고 파일을 지우지 않으며 Redo Add는 같은 Row / 파일을 Active로 되돌린다; Session 종료 후 남은 Undone-Add Clip은 재표시되지 않고 Durable Pending으로 남아 STEP 12 Physical Cleanup의 대상이다(`finalizeDeletedClip` 미호출).
+Phase 5 STEP 11 Implementation: Add Transaction은 `ProjectEditorModel.addClips()`가 소유하는 하나의 직렬화된 Editor Mutation이다(`isAddingClips` 동안 Reorder / Delete / Undo / Redo / 두 번째 Picker 거부). 순서: Workspace → Editor 전용 `PhotosVideoSelector`(Session-isolated Cancel, Per-file Pre-copy Admission) → `ProjectClipAppendCoordinator.prepareClips(for:sources:)`(Reserve Guard → Validate ALL → Materialize ALL into `Projects/<현재 pid>/Media/<cid>.mov`, 실패 시 이 Operation의 파일만 `removeMedia`) → `VlogProject.appendClips` → `commitEdit(.add)`(Persist 1회 + Read-back) → Workspace 폐기. Persist 실패는 이전 State / Selection 복귀 + 새 파일 제거(기존 Media 불변, Pending Deletion 생성 없음). (2026-10-02 갱신: Save 시도 뒤의 실패에서는 새 파일을 지우지 않고 보존한다 — ADR-050 050-D D8.0 "Save 뒤 Media 보존 수리"; Save 시도 전 실패만 기존대로 정리한다.) **History-retained Media Lifetime:** Undo Add는 새 Clip을 Pending-deleted(Inactive, Durable, 위치 Anchor 기록)로 유지하고 파일을 지우지 않으며 Redo Add는 같은 Row / 파일을 Active로 되돌린다; Session 종료 후 남은 Undone-Add Clip은 재표시되지 않고 Durable Pending으로 남아 STEP 12 Physical Cleanup의 대상이다(`finalizeDeletedClip` 미호출).
+
+Phase 6 Editor Add / Replace Implementation(2026-10-06, Needs Device Test): 위 Validate-All / 첫 Non-ready 전체 거부 · `prepareClips` · 최종 Guard 경로는 Production에서 더 이상 쓰이지 않는다. `ProjectEditorModel`은 Route Identity와 `ImportOperationActivity` 등록을 Picker 전에 잡고, Workspace → 같은 Selector Session(C0 / C0a) → `ImportSelectionPreflight`(Add 여러 항목은 Per-item 제외, Replace와 한 항목은 Single-candidate) → 제외 복사본 제거 → `ImportRetryController`(공유 `ImportOperationPresenter`의 Sheet · Retry · 취소)로 진행하며, 선택부터 종결 처리까지(Retry 대기 포함) 변경 · 선택 · Drag · Back을 막고 `completed` 전까지 마지막으로 확인된 Timeline을 보인다. Add는 Accepted Set 순서, Replace는 ADR-040 Identity · 같은 Index · Pending-deleted 규칙을 따르며 Undo / Redo · Pending Retention · STEP 12A / 12B Media Lifetime은 위와 같다. Editor Route 제거는 Picker에서 아직 전송되지 않은 Session을 취소로 끝내고, 제거된 Route에서는 늦은 Picker 결과로 Attempt를 시작하지 않으며, 진행 중 Attempt는 취소하지 않는다; 기존 Editor 종료 정리는 해당 Import가 끝난 뒤 Gate를 잡지 않은 대기 후에 예약된다(ADR-050 050-D D7b Editor 결정 3).
 
 ---
 
@@ -2038,14 +2076,14 @@ Phase 5 STEP 11 Implementation: Add Transaction은 `ProjectEditorModel.addClips(
 
 Permission Logic을 SwiftUI View마다 반복 구현하지 않는다.
 
-`PermissionService`가 다음 권한 상태를 관리한다.
+`PermissionService`가 다음 권한 상태를 관리한다. (2026-11-23 문서 대조: `PermissionService`라는 Type은 없다 — 권한 상태는 Camera(`CameraCaptureService`), Microphone(`MicrophoneAuthorizationProviding`), Photos Add(`PhotosLibrarySaving`) 경계가 각각 제공한다.)
 
 - Camera(필수)
 - Microphone(선택, ADR-033)
 - Photos Add(Direct Camera Save용, 가장 좁은 Add-to-library 권한)
 - Photos Save / Import 관련 권한은 각 Owning Phase의 계약을 따른다
 
-`OnboardingStateStore`(또는 동등한 영속 저장 단위)가 앱 수준에서 First-Run Onboarding 완료 상태를 관리한다.
+`OnboardingStateStore`(또는 동등한 영속 저장 단위)가 앱 수준에서 First-Run Onboarding 완료 상태를 관리한다. (2026-11-23 문서 대조: 구현은 App-level UserDefaults Flag와 Version이다.)
 
 Onboarding은 실제 권한 자체를 시작하는 단계가 아니라 사용자 동의/예상 동작 설명 단계이다. ADR-033에 따라 첫 실행은 `Camera → Microphone → Photos Add` 순서로 각 Capability를 설명한 뒤 한 번에 하나씩 시스템 요청하며 iOS 권한 Sheet를 동시에 띄우지 않고 Location은 요청하지 않는다.
 
@@ -2057,7 +2095,7 @@ Camera 또는 Photos Add Permission이 Denied / Restricted이면 Capture Pipelin
 
 Microphone은 선택 권한이다. Denied / Restricted이면 무음 Video Recording을 허용하고 `mic.slash` 상태를 표시하며 Control Tap은 `.notDetermined` → 요청, `.denied` → Settings, `.restricted` → 설명, `.authorized` → 일반 상태로 동작한다. 이전의 "Video-only Fallback 없음" 규칙은 ADR-033으로 대체되었다.
 
-Camera 권한이 이미 허용되어 있으면 Onboarding은 사용자 동의 상태 저장만 완료하고 ADR-032의 Portrait Camera로 즉시 진행할 수 있다.
+Onboarding은 완료 기록이 없고 Camera, Microphone, Photos Add 가운데 하나라도 아직 결정되지 않은 경우에 표시하며 세 권한이 모두 결정되어 있으면 사용자 동의 상태 저장만 완료하고 ADR-032의 Portrait Camera로 즉시 진행한다(ADR-033).
 
 Camera 권한이 허용된 상태에서는 Splash / Onboarding 단계에서 Camera Capture Service 준비를 사전 구성할 수 있으나 실제 미리보기 및 캡처는 Camera 화면 진입 시점에서만 시작해야 한다.
 
@@ -2470,7 +2508,7 @@ Third-party Dependency 도입 전 이유를 `DECISIONS.md`에 기록한다.
 - Portrait Project Output은 1080 × 1920을 사용한다.
 - Landscape Project Output은 1920 × 1080을 사용한다.
 - 기본 Frame Rate는 30 fps다.
-- Mellow Camera는 MVP에서 1080p 30 fps를 기본으로 촬영한다. Capture 출력은 QuickTime `.mov` · H.264 · SDR로 고정되며 Session 구성 시 H.264를 명시 요청하고 불가 시 안전 실패한다(HEVC / ProRes Fallback 없음, ADR-046; 현재 구현은 Default Codec 의존 — Phase 6 Task 29b).
+- Mellow Camera는 MVP에서 1080p 30 fps를 기본으로 촬영한다. Capture 출력은 QuickTime `.mov` · H.264 · SDR로 고정되며 Session 구성 시 H.264를 명시 요청하고 불가 시 안전 실패한다(HEVC / ProRes Fallback 없음, ADR-046; Phase 6 Task 29b로 구현 — `bfc4451`).
 - MVP에서 720p Export를 제공하지 않는다.
 - MVP에서 4K Export를 제공하지 않는다.
 - MVP에서 60 fps Export를 제공하지 않는다.
@@ -2589,7 +2627,7 @@ Front Camera Preview와 Committed Direct-recorded Front Clip의 Preview / Editin
 
 ### Recording Readiness and Interruption
 
-Camera / Microphone Permission, Required Device, Session Configuration, Project Validity와 Orientation Eligibility를 모두 확인하기 전에는 Direct Recording을 시작하지 않는다.
+Camera / Photos Add Permission, Required Device, Session Configuration, 저장 공간과 Orientation Eligibility를 모두 확인하기 전에는 Direct Recording을 시작하지 않으며 Microphone은 Audio 포함 여부만 결정한다(ADR-033).
 
 Interruption은 Successful Completion이 아니며 Media 결과는 ADR-020 / ADR-021의 Validation, Recovery, Project Validity와 Late Result 계약을 따른다.
 
@@ -2667,7 +2705,7 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 - Front Camera Zoom — Out of MVP by ADR-023.
 - Front Camera 저장 영상의 Mirror Policy — Resolved by ADR-023: Preview와 Direct-recorded Result 모두 Mirrored Appearance 유지.
 - Camera / Microphone Permission의 Direct Recording 동작 — ADR-023의 "둘 다 필요"는 ADR-033으로 대체: Camera + Photos Add 필요, Microphone 선택(거부 시 무음 Recording).
-- 정확한 Orientation Detection API / Threshold / Debounce — Pending.
+- 정확한 Orientation Detection API / Threshold / Debounce — Pending. (구현됨: UIDevice Orientation과 150 ms 안정화 — 구현 세부사항.)
 - Minimum Valid Clip Duration — Direct Capture는 Resolved by ADR-033(1.0초); Imported Photos Source는 Resolved by ADR-042(1.0초).
 - Recording Interruption에서 Valid Partial Clip의 최종 처리 — Resolved by ADR-033.
 - Recording Error / Interruption Haptic — Pending.
@@ -2694,10 +2732,10 @@ HDR / Dolby Vision Source 허용, SDR Working Media / Preview / Export 방향은
 - non-AAC Source Audio와 Working Media Audio 설정 — Resolved by ADR-048(2026-09-30): AAC Passthrough, 알려진 non-AAC → `audioTranscode` / AAC-LC 48 kHz Mono 96 kbps · Stereo 128 kbps, 알 수 없거나 모순된 Audio Facts → Preflight 거부.
 - 짝수 정렬 후 Portrait이 아닌 Working Raster — Resolved by ADR-048(2026-09-30): Preflight Working-raster Feasibility 단계에서 기존 Invalid / Unsupported 범주로 거부.
 - `minFrameDuration` 부재 시 출력 Cadence — Resolved by ADR-048(2026-09-30): Nominal Frame Rate Fallback, 둘 다 없으면 30 fps.
-- Source Frame Timing이 출력 Grid와 맞지 않을 때의 정규화 Video Sample Timing — Resolved by ADR-048 Revision 1(2026-10-01): 결정적 Cadence Grid(`t_k = k × outputFrameDuration`, `t_k < E`)와 가장 최근 Rendering Frame의 Hold, 엄격한 Cadence Validator 유지. Production 구현은 미완.
-- 정규화 출력 Cadence의 검증 기준과 앞쪽 빈 Video 구간 — Resolved by ADR-048 Revision 2(2026-10-02): 정확한 Presentation-time Grid가 권위 있는 증거, 평균 / Metadata Rate는 진단용; 0 이하 실제 Frame 부재는 Typed Runtime 실패. Production 구현은 미완.
-- Non-full Clean Aperture Source의 정규화 / Tone-mapping 경로 — Resolved by ADR-049(2026-10-01): 사유 없음 → Fast Path; Full Aperture → 내장 Compositor; Non-full SDR Rec.709 → Geometry 전용; Non-full HDR / Wide-color / SDR 미증명 → Preflight 거부(기존 범주, 새 안내 없음). Production 구현은 미완.
-- 여러 Video Format Description의 합의와 Normalization Transform Eligibility — Resolved by ADR-049 Revision 1(2026-10-01): 사유가 있는 항목만 모든 관련 Description의 합의와 축 정렬 Transform(Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 축 정렬 Scale)을 요구, 실패 시 기존 Invalid / Unsupported 범주로 거부; Fast Path 불변. Production 구현은 미완.
+- Source Frame Timing이 출력 Grid와 맞지 않을 때의 정규화 Video Sample Timing — Resolved by ADR-048 Revision 1(2026-10-01): 결정적 Cadence Grid(`t_k = k × outputFrameDuration`, `t_k < E`)와 가장 최근 Rendering Frame의 Hold, 엄격한 Cadence Validator 유지. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
+- 정규화 출력 Cadence의 검증 기준과 앞쪽 빈 Video 구간 — Resolved by ADR-048 Revision 2(2026-10-02): 정확한 Presentation-time Grid가 권위 있는 증거, 평균 / Metadata Rate는 진단용; 0 이하 실제 Frame 부재는 Typed Runtime 실패. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
+- Non-full Clean Aperture Source의 정규화 / Tone-mapping 경로 — Resolved by ADR-049(2026-10-01): 사유 없음 → Fast Path; Full Aperture → 내장 Compositor; Non-full SDR Rec.709 → Geometry 전용; Non-full HDR / Wide-color / SDR 미증명 → Preflight 거부(기존 범주, 새 안내 없음). ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
+- 여러 Video Format Description의 합의와 Normalization Transform Eligibility — Resolved by ADR-049 Revision 1(2026-10-01): 사유가 있는 항목만 모든 관련 Description의 합의와 축 정렬 Transform(Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 축 정렬 Scale)을 요구, 실패 시 기존 Invalid / Unsupported 범주로 거부; Fast Path 불변. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
 
 Working Media Codec / Container, SDR Profile / Tagging, Upscaling과 Raster Dimension Rule은 ADR-045 / ADR-047로 확정되었으며 Export Codec / Container와 별개로 결정한다.
 
@@ -2728,7 +2766,7 @@ Preview Optimization은 Full Vlog의 Mandatory Pre-render를 의미하지 않으
 - Operation-aware Storage Preflight와 Fixed Global Threshold 미사용 — Resolved by ADR-024.
 - Recording / Import / Export별 Estimated Peak Additional Storage + Safety Reserve — High-level Policy Resolved by ADR-024.
 - 정확한 Safety Reserve Bytes — Pending, 관련 Owning Phase Gate.
-- Recording Estimate Formula, Capture Codec / Bitrate 상수와 Finalization Overhead — Pending, Before Phase 4.
+- Recording Estimate Formula, Capture Codec / Bitrate 상수와 Finalization Overhead — Pending, Before Phase 4. — Resolved for V1 by ADR-024 Clarification(2026-11-24): 최소 200 MiB Available Capacity 규칙.
 - Import Estimate Formula와 Temporary / Recovery-safe Overlap Multiplier — Pending, Before Phase 6.
 - Export Snapshot 기반 Estimate Formula와 Temporary Multiplier — Pending, Before Phase 9.
 - Storage Warning Threshold와 Low-storage UI Presentation — Pending, Owning UX Gate.

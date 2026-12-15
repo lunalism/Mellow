@@ -15,6 +15,254 @@ final class MellowUITests: XCTestCase {
         cameraTestApp(["-uiTestLegacyRecentProjects"] + arguments)
     }
 
+    // MARK: - App languages (ADR-051)
+
+    private struct LanguageCopy {
+        let code: String, locale: String
+        let record: String, stop: String, switchCamera: String, projects: String, duration: String, durationValue: String
+        let saveTitle: String, retained: String, denied: String, openSettings: String, ok: String
+        let projectsTitle: String, start: String, load: String, headline: String, more: String, deleteProject: String
+        let deleteTitle: String, deleteMessage: String, cancel: String, delete: String
+        let editorTitle: String, undo: String, redo: String, addClips: String, deleteClip: String, clipPrefix: String, positionMarker: String
+    }
+
+    private static let korean = LanguageCopy(
+        code: "ko", locale: "ko_KR",
+        record: "촬영", stop: "촬영 중지", switchCamera: "카메라 전환", projects: "프로젝트", duration: "길이", durationValue: "3초",
+        saveTitle: "클립을 저장하지 못했어요", retained: "촬영한 영상은 Mellow에 보관했어요. 다음에 앱을 실행하면 사진 앱에 다시 저장해 볼게요.",
+        denied: "설정에서 Mellow가 사진 보관함에 추가할 수 있도록 허용해주세요.", openSettings: "설정 열기", ok: "확인",
+        projectsTitle: "프로젝트", start: "새 프로젝트 시작", load: "기존 프로젝트 불러오기", headline: "이어서 만들래요?", more: "더 보기",
+        deleteProject: "프로젝트 삭제", deleteTitle: "프로젝트를 삭제할까요?",
+        deleteMessage: "이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.", cancel: "취소", delete: "삭제",
+        editorTitle: "프로젝트", undo: "실행 취소", redo: "다시 실행", addClips: "클립 추가", deleteClip: "클립 삭제", clipPrefix: "클립 ", positionMarker: "번째")
+
+    private static let english = LanguageCopy(
+        code: "en", locale: "en_US",
+        record: "Record", stop: "Stop recording", switchCamera: "Switch camera", projects: "Projects", duration: "Duration", durationValue: "3 seconds",
+        saveTitle: "Couldn’t save clip", retained: "Mellow kept this clip and will try to save it to Photos the next time the app starts.",
+        denied: "Allow Mellow to add to your Photos library in Settings.", openSettings: "Open Settings", ok: "OK",
+        projectsTitle: "Projects", start: "Start New Project", load: "Load Existing Project", headline: "Pick up where you left off?", more: "More",
+        deleteProject: "Delete Project", deleteTitle: "Delete this project?",
+        deleteMessage: "This project and its videos saved in Mellow will be deleted. The original videos in Photos stay as they are.", cancel: "Cancel", delete: "Delete",
+        editorTitle: "Project", undo: "Undo", redo: "Redo", addClips: "Add Clips", deleteClip: "Delete Clip", clipPrefix: "Clip ", positionMarker: " of ")
+
+    /// The real catalog lookup (`-uiTestLocalizedCopy`) in one app language.
+    @MainActor
+    private func languageApp(_ copy: LanguageCopy, _ arguments: [String]) -> XCUIApplication {
+        cameraTestApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(\(copy.code))", "-AppleLocale", copy.locale] + arguments)
+    }
+
+    /// Every visible text and button label on the current screen is in the launch language: no Hangul in English,
+    /// no English words in Korean (product names aside).
+    @MainActor
+    private func assertNoLanguageLeak(_ app: XCUIApplication, _ copy: LanguageCopy, screen: String) {
+        // `projectsEntryIntent` is the Debug-only UI-test probe of `-uiTestProjectsEntry` (an internal token, never app copy).
+        let labels = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex)
+            .filter { $0.identifier != "projectsEntryIntent" }
+            .flatMap { [$0.label, ($0.value as? String) ?? ""] }
+        XCTAssertFalse(labels.filter { !$0.isEmpty }.isEmpty, "\(screen): nothing rendered")
+        for label in labels where !label.isEmpty {
+            if copy.code == "en" {
+                XCTAssertNil(label.range(of: "[\u{AC00}-\u{D7A3}]", options: .regularExpression), "\(screen): Korean leaked into English: \(label)")
+            } else {
+                var stripped = label
+                for allowed in ["Mellow", "Vlog", "iPhone"] { stripped = stripped.replacingOccurrences(of: allowed, with: "") }
+                XCTAssertNil(stripped.range(of: "[A-Za-z]{2,}", options: .regularExpression), "\(screen): English leaked into Korean: \(label)")
+            }
+        }
+    }
+
+    @MainActor
+    private func verifyCameraAndSaveFailure(_ copy: LanguageCopy) throws {
+        // Camera + the retained-clip save failure.
+        var app = languageApp(copy, ["-photosSaveFails"])
+        launchToCamera(app)
+        waitUntilRecordReady(app, recordLabel: copy.record)
+        let shutter = app.buttons["cameraShutter"]
+        XCTAssertEqual(shutter.label, copy.record)
+        XCTAssertEqual(app.buttons["cameraSwitch"].label, copy.switchCamera)
+        XCTAssertEqual(app.buttons["projects"].label, copy.projects)
+        let picker = app.descendants(matching: .any)["durationPicker"]
+        XCTAssertEqual(picker.label, copy.duration)
+        XCTAssertEqual(picker.value as? String, copy.durationValue)
+        assertNoLanguageLeak(app, copy, screen: "Camera")
+        add(named(app.screenshot(), "Camera \(copy.code)"))
+
+        shutter.tap()
+        let recording = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", copy.stop), object: shutter)
+        XCTAssertEqual(XCTWaiter.wait(for: [recording], timeout: 3), .completed)
+        sleep(2)
+        shutter.tap()
+        XCTAssertTrue(app.buttons["dismissRecordingFailure"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["cameraMessageTitle"].label, copy.saveTitle)
+        XCTAssertTrue(app.staticTexts[copy.retained].exists)
+        XCTAssertEqual(app.buttons["dismissRecordingFailure"].label, copy.ok)
+        XCTAssertFalse(app.buttons["openSettings"].exists, "the retained-clip failure offers no Settings action")
+        assertNoLanguageLeak(app, copy, screen: "Save failure")
+        add(named(app.screenshot(), "Save failure \(copy.code)"))
+        app.terminate()
+
+        // The permission-denied case stays distinct, with its Settings action.
+        app = languageApp(copy, ["-photosAddDenied", "-uiTestSkipOnboarding"])
+        launchToCamera(app)
+        waitUntilRecordReady(app, recordLabel: copy.record)
+        app.buttons["cameraShutter"].tap()
+        XCTAssertTrue(app.buttons["openSettings"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["openSettings"].label, copy.openSettings)
+        XCTAssertEqual(app.staticTexts["cameraMessageTitle"].label, copy.saveTitle)
+        XCTAssertTrue(app.staticTexts[copy.denied].exists)
+        XCTAssertFalse(app.staticTexts[copy.retained].exists)
+        XCTAssertEqual(app.buttons["dismissRecordingFailure"].label, copy.ok)
+        assertNoLanguageLeak(app, copy, screen: "Photos denied")
+        app.terminate()
+    }
+
+    @MainActor
+    private func verifyProjectsAndEditor(_ copy: LanguageCopy) throws {
+        let app = languageApp(copy, ["-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars[copy.projectsTitle].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["startNewProject"].label, copy.start)
+        XCTAssertEqual(app.buttons["loadExistingProject"].label, copy.load)
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, copy.headline)
+        let menu = app.buttons["projectsMoreMenu"]
+        XCTAssertEqual(menu.label, copy.more)
+        assertNoLanguageLeak(app, copy, screen: "Projects")
+        add(named(app.screenshot(), "Projects \(copy.code)"))
+
+        menu.tap()
+        let delete = app.buttons[copy.deleteProject]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        let alert = app.alerts[copy.deleteTitle]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        XCTAssertTrue(alert.staticTexts[copy.deleteMessage].exists)
+        XCTAssertTrue(alert.buttons[copy.delete].exists)
+        alert.buttons[copy.cancel].tap()
+        XCTAssertFalse(alert.waitForExistence(timeout: 1))
+
+        app.buttons["loadExistingProject"].tap()
+        XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars[copy.editorTitle].exists)
+        XCTAssertEqual(app.buttons["editorUndo"].label, copy.undo)
+        XCTAssertEqual(app.buttons["editorRedo"].label, copy.redo)
+        XCTAssertEqual(app.buttons["addClips"].label, copy.addClips)
+        XCTAssertEqual(app.buttons["deleteSelectedClip"].label, copy.deleteClip)
+        let clip = app.descendants(matching: .any)["editorClip-1"]
+        XCTAssertTrue(clip.waitForExistence(timeout: 5))
+        XCTAssertTrue(clip.label.hasPrefix(copy.clipPrefix), clip.label)
+        let position = app.descendants(matching: .any)["selectedClipPosition"]
+        XCTAssertTrue(position.label.contains(copy.positionMarker), position.label)
+        assertNoLanguageLeak(app, copy, screen: "Editor")
+        add(named(app.screenshot(), "Editor \(copy.code)"))
+        app.terminate()
+    }
+
+    private func named(_ screenshot: XCUIScreenshot, _ name: String) -> XCTAttachment {
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        return attachment
+    }
+
+    @MainActor
+    func testKoreanAppLanguageAcrossCameraProjectsAndEditor() throws {
+        try verifyCameraAndSaveFailure(Self.korean)
+        try verifyProjectsAndEditor(Self.korean)
+    }
+
+    @MainActor
+    func testEnglishAppLanguageAcrossCameraProjectsAndEditor() throws {
+        try verifyCameraAndSaveFailure(Self.english)
+        try verifyProjectsAndEditor(Self.english)
+    }
+
+    /// ADR-051 on the Phase 6 preparation sheet, through the production catalog lookup: title, message, `취소` / `Cancel`,
+    /// the progress element's label and value, and the second item's position, in Korean and in English.
+    /// These are the accessibility values the app exposes to XCUITest — not a recording of VoiceOver speech.
+    @MainActor
+    func testPreparationSheetInBothAppLanguages() throws {
+        let expected: [(LanguageCopy, title: String, message: String, cancel: String, progress: String, first: String, second: String)] = [
+            (Self.korean, "영상을 준비하고 있어요", "잠시만 기다려주세요.", "취소", "준비 진행률", "2개 중 1번째", "2개 중 2번째"),
+            (Self.english, "Preparing your videos", "Just a moment.", "Cancel", "Preparation progress", "1 of 2", "2 of 2"),
+        ]
+        for (copy, title, message, cancelLabel, progressLabel, first, second) in expected {
+            let app = languageApp(copy, ["-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestProjectsEntry",
+                                         "-uiTestMediaSelection=mixed", "-uiTestNormalizerDelay=4000"])
+            app.launch()
+            XCTAssertTrue(app.navigationBars[copy.projectsTitle].waitForExistence(timeout: 5))
+            app.buttons["startNewProject"].tap()
+            let sheet = app.descendants(matching: .any)["preparationSheet"]
+            XCTAssertTrue(sheet.waitForExistence(timeout: 60), copy.code)
+            XCTAssertTrue(app.staticTexts[title].exists, copy.code)
+            XCTAssertTrue(app.staticTexts[message].exists, copy.code)
+            let cancel = app.buttons["cancelPreparation"]
+            XCTAssertEqual(cancel.label, cancelLabel, copy.code)
+            let bar = app.descendants(matching: .any)["preparationProgress"]
+            XCTAssertEqual(bar.label, progressLabel, copy.code)
+            let position = app.staticTexts["preparationPosition"]
+            XCTAssertTrue([first, second].contains(position.label), "\(copy.code): \(position.label)")
+
+            let onSecond = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", second), object: position)
+            XCTAssertEqual(XCTWaiter.wait(for: [onSecond], timeout: 20), .completed, "\(copy.code): second item position, last \(position.label)")
+            let value = try XCTUnwrap(bar.value as? String, copy.code)
+            XCTAssertNotNil(value.range(of: "^[0-9]{1,3}%$", options: .regularExpression), "\(copy.code): progress value \(value)")
+            XCTAssertGreaterThanOrEqual(Int(value.dropLast()) ?? -1, 50, "\(copy.code): the second item starts at half")
+            print("L10N-SHEET \(copy.code) title=\(title) cancel=\(cancel.label) progressLabel=\(bar.label) progressValue=\(value) position=\(position.label)")
+            assertNoLanguageLeak(app, copy, screen: "Preparation sheet")
+            add(named(app.screenshot(), "Preparation sheet \(copy.code)"))
+            cancel.tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 15), copy.code)
+            app.terminate()
+        }
+    }
+
+    /// ADR-042 R4 §4 on the simulator: the initial insufficient-storage alert of Projects → Select Clips, raised by the
+    /// production C1 refusal path (`-uiTestImportCapacityShortage=c1:1` makes the first C1 check read 0 usable bytes — a
+    /// simulated capacity-check outcome, never real disk pressure). Korean app language through the production catalog
+    /// lookup. Preparation never starts, one `확인` dismisses, nothing is created.
+    @MainActor
+    func testSelectClipsInitialStorageShortageAlertPassesTheAccessibilityAudit() throws {
+        let app = languageApp(Self.korean, ["-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestProjectsEntry",
+                                            "-uiTestMediaSelection=normalized", "-uiTestImportCapacityShortage=c1:1"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let alert = app.alerts["저장 공간이 부족해요"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 60), "the R4 §4 alert never appeared:\n\(app.debugDescription)")
+        XCTAssertTrue(alert.staticTexts["영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요."].exists)
+        XCTAssertEqual(alert.buttons.count, 1, "a single confirmation action; no Retry, no Settings")
+        XCTAssertEqual(alert.buttons.firstMatch.label, "확인")
+        XCTAssertFalse(app.descendants(matching: .any)["preparationSheet"].exists, "preparation never started")
+        try auditAndCapture(app, name: "Select Clips Initial Storage Shortage (ko)")
+        alert.buttons["확인"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.alerts.firstMatch.exists, "no second message")
+        XCTAssertFalse(app.otherElements["projectEditor"].exists, "no Project was created")
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "아직 프로젝트가 없어요")
+    }
+
+    @MainActor
+    func testOnboardingInBothAppLanguages() throws {
+        for (copy, title, allow, start) in [(Self.korean, "시작하기 전에", "허용", "Mellow 시작하기"), (Self.english, "Before you start", "Allow", "Start Mellow")] {
+            let app = languageApp(copy, ["-cameraNotDetermined", "-micNotDetermined", "-photosAddNotDetermined", "-uiTestResetOnboarding"])
+            app.launch()
+            XCTAssertTrue(app.staticTexts["permissionOnboardingTitle"].waitForExistence(timeout: 3))
+            XCTAssertEqual(app.staticTexts["permissionOnboardingTitle"].label, title)
+            XCTAssertEqual(app.buttons["permissionAllow-camera"].label, allow)
+            app.buttons["permissionAllow-camera"].tap()
+            XCTAssertTrue(app.buttons["permissionAllow-microphone"].waitForExistence(timeout: 3))
+            app.buttons["permissionAllow-microphone"].tap()
+            XCTAssertTrue(app.buttons["permissionAllow-photos"].waitForExistence(timeout: 3))
+            app.buttons["permissionAllow-photos"].tap()
+            XCTAssertTrue(app.buttons["startMellow"].waitForExistence(timeout: 3))
+            XCTAssertEqual(app.buttons["startMellow"].label, start)
+            assertNoLanguageLeak(app, copy, screen: "Onboarding")
+            add(named(app.screenshot(), "Onboarding \(copy.code)"))
+            app.terminate()
+        }
+    }
+
     // MARK: - Root flow
 
     @MainActor
@@ -185,7 +433,7 @@ final class MellowUITests: XCTestCase {
 
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.otherElements["projectEditorPreview"].exists)
-        XCTAssertTrue(app.staticTexts["projectTotalDuration"].exists)
+        XCTAssertFalse(app.staticTexts["projectTotalDuration"].exists, "the dock no longer repeats the total duration")
 
         // Three ordered clip items appear.
         let clip1 = app.buttons["editorClip-1"]
@@ -199,10 +447,18 @@ final class MellowUITests: XCTestCase {
         XCTAssertEqual(clip1.value as? String, "Selected")
         XCTAssertEqual(clip2.value as? String, "Not selected")
 
-        // Selecting another clip changes selection.
+        let position = app.staticTexts["selectedClipPosition"]
+        expectLabel(position, "3개 중 1번째")
+
+        // Selecting another clip changes selection, and the one-based position with it.
         clip2.tap()
         XCTAssertEqual(clip2.value as? String, "Selected")
         XCTAssertEqual(clip1.value as? String, "Not selected")
+        expectLabel(position, "3개 중 2번째")
+        clip3.tap()
+        expectLabel(position, "3개 중 3번째")
+        // The elapsed / total duration stays beside the scrubber.
+        previewValue(app.sliders["previewScrubber"], "5.0s / 6.0s")
 
         try auditAndCapture(app, name: "Project Editor Shell")
 
@@ -212,6 +468,219 @@ final class MellowUITests: XCTestCase {
 
         // Clean up the seeded project so it does not leak into other tests' shared container.
         removeProjects(in: app)
+    }
+
+    // MARK: - ADR-052 Editor preview (synthetic composition of the seeded timeline: 2.0 s, 3.0 s, 1.0 s)
+
+    @MainActor
+    func testEditorPreviewPlaysSeeksAndFollowsTheSelection() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let play = app.buttons["previewPlayPause"]
+        let scrubber = app.sliders["previewScrubber"]
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        XCTAssertTrue(scrubber.waitForExistence(timeout: 3))
+        XCTAssertEqual(play.label, "재생")
+        previewValue(scrubber, "0.0s / 6.0s")
+        XCTAssertFalse(app.staticTexts["previewNotice"].exists, "a healthy project has no notice")
+        XCTAssertGreaterThanOrEqual(play.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
+
+        // Selecting a Clip moves to its start.
+        let clips = (1...3).map { app.buttons["editorClip-\($0)"] }
+        clips[2].tap()
+        previewValue(scrubber, "5.0s / 6.0s")
+
+        // Play to the end (the last 1 s Clip): the position reaches the end and the control returns to Play.
+        play.tap()
+        previewValue(scrubber, "6.0s / 6.0s", timeout: 6)
+        previewLabel(play, "재생")
+
+        // From the first Clip, playback crosses the 2.0 s boundary and the selection follows it.
+        clips[0].tap()
+        previewValue(scrubber, "0.0s / 6.0s")
+        play.tap()
+        let followed = NSPredicate(format: "value == %@", "Selected")
+        expectation(for: followed, evaluatedWith: clips[1])
+        waitForExpectations(timeout: 6)
+        play.tap()
+        previewLabel(play, "재생")
+        XCTAssertEqual(clips[0].value as? String, "Not selected")
+        try auditAndCapture(app, name: "editor-preview-transport")
+
+        // Clean up the seeded project so it does not leak into other tests' shared container.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// Nine Clips (2 s, 3 s, 1 s repeating; 18 s, Clip 5 starts at 8 s) overflow the strip: a completed scrub and playback
+    /// both centre the active Clip, clamped at the content edges; scrubbing a playing preview to zero resumes it from there.
+    @MainActor
+    func testEditorPreviewTimelineFollowsScrubAndPlayback() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor", "-uiTestSeedEditorClips=9"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let strip = app.descendants(matching: .any)["clipThumbnailStrip"].firstMatch
+        let scrubber = app.sliders["previewScrubber"]
+        let play = app.buttons["previewPlayPause"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 3))
+        previewEnabled(play)
+        let clips = (1...9).map { app.buttons["editorClip-\($0)"] }
+        func fullyShown(_ clip: XCUIElement) -> Bool {
+            clip.frame.minX >= strip.frame.minX - 1 && clip.frame.maxX <= strip.frame.maxX + 1
+        }
+        func centred(_ clip: XCUIElement) -> Bool { abs(clip.frame.midX - strip.frame.midX) <= 2 }
+        /// The strip's 8 pt trailing padding after the last cell.
+        func atTrailingEdge() -> Bool { abs(clips[8].frame.maxX + 8 - strip.frame.maxX) <= 2 }
+        func atLeadingEdge() -> Bool { abs(clips[0].frame.minX - strip.frame.minX) <= 1 }
+        func eventually(_ message: String, timeout: TimeInterval = 3, _ condition: @escaping () -> Bool) {
+            let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: timeout)
+            XCTAssertEqual(result, .completed, message)
+        }
+        XCTAssertFalse(fullyShown(clips[8]), "the last Clip starts out of view")
+
+        // A completed scrub near the end selects and reveals the last Clip.
+        scrubber.adjust(toNormalizedSliderPosition: 0.97)
+        let selected = NSPredicate(format: "value == %@", "Selected")
+        expectation(for: selected, evaluatedWith: clips[8])
+        waitForExpectations(timeout: 4)
+        eventually("the last Clip is shown at the trailing edge, with no empty space after it") { fullyShown(clips[8]) && atTrailingEdge() }
+
+        // Back to the start: the strip returns to its leading edge.
+        scrubber.adjust(toNormalizedSliderPosition: 0)
+        expectation(for: selected, evaluatedWith: clips[0])
+        waitForExpectations(timeout: 4)
+        eventually("the first Clip is at the leading edge") { atLeadingEdge() }
+
+        // A middle Clip is centred.
+        let startOfFifth = 8.0 / 18.0 + 0.01
+        scrubber.adjust(toNormalizedSliderPosition: startOfFifth)
+        expectation(for: selected, evaluatedWith: clips[4])
+        waitForExpectations(timeout: 4)
+        eventually("Clip 5 is centred in the strip") { centred(clips[4]) }
+        expectLabel(app.staticTexts["selectedClipPosition"], "9개 중 5번째", "the dock position follows the scrub")
+
+        // Playback: the selection and the centred viewport follow into the next Clips.
+        play.tap()
+        expectation(for: selected, evaluatedWith: clips[6])
+        waitForExpectations(timeout: 8)
+        eventually("Clip 7 is centred, or the strip is clamped at its trailing edge") { centred(clips[6]) || (atTrailingEdge() && fullyShown(clips[6])) }
+        XCTAssertTrue(["9개 중 7번째", "9개 중 8번째"].contains(app.staticTexts["selectedClipPosition"].label), "the dock position follows playback")
+
+        // Scrub the playing preview to exactly zero: it stays playing and resumes from the first Clip. (XCUITest
+        // waits for the playing app to idle after the drag, so playback may already be a few seconds further —
+        // still within Clips 1–3, which keep the strip at its leading edge.)
+        scrubber.adjust(toNormalizedSliderPosition: 0)
+        XCTAssertEqual(play.label, "일시정지", "the playback intent survives the scrub")
+        func shownSeconds() -> Double? {
+            (scrubber.value as? String).flatMap { Double($0.prefix { $0 != "s" }) }
+        }
+        let early = (0..<3).map { NSPredicate(format: "value == %@", "Selected").evaluate(with: clips[$0]) }
+        XCTAssertTrue(early.contains(true), "the selection went back to the start")
+        let resumedAt = shownSeconds() ?? -1
+        XCTAssertLessThan(resumedAt, 6, "the position went back to the start")
+        eventually("playback resumes from there", timeout: 4) { (shownSeconds() ?? 0) > resumedAt }
+        eventually("Clips 1–3 keep the strip at its leading edge") { atLeadingEdge() }
+        play.tap()
+        previewLabel(play, "재생")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// Sync-trace run (DEBUG `-previewSyncTrace`): plays the nine-Clip project through once so the app records
+    /// boundary, selection, render and follow-scroll timing in its own tmp trace. The trace is evaluated outside
+    /// the test (latency report); the test itself only checks that playback crossed every Clip.
+    @MainActor
+    func testEditorPreviewSyncTracePlaythrough() throws {
+        // `TEST_RUNNER_PREVIEW_SYNC_MODE=baseline|updateLink|presentation` compares the sync variants on one fixture.
+        let mode = ProcessInfo.processInfo.environment["PREVIEW_SYNC_MODE"].map { ["-previewSyncMode=\($0)"] } ?? []
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor", "-uiTestSeedEditorClips=9", "-previewSyncTrace"] + mode)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let play = app.buttons["previewPlayPause"]
+        previewEnabled(play)
+        // Geometry for the screen-recording analysis (points).
+        for id in ["projectEditorPreview", "selectedClipPosition", "clipThumbnailStrip"] {
+            let frame = app.descendants(matching: .any)[id].firstMatch.frame
+            print("SYNC_GEOMETRY \(id) \(frame.minX) \(frame.minY) \(frame.width) \(frame.height) \(app.frame.width)")
+        }
+        play.tap()
+        previewValue(app.sliders["previewScrubber"], "18.0s / 18.0s", timeout: 30)
+        expectLabel(app.staticTexts["selectedClipPosition"], "9개 중 9번째")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// The device validation project's exact durations (1/600 s): each Clip label is rounded on its own (they add up to 32.6 s),
+    /// the project total is the exact 32.462 s rounded once — 32.5 s, which is what the transport shows.
+    @MainActor
+    func testProjectTotalIsTheExactDurationNotTheSumOfRoundedClipLabels() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor",
+                                   "-uiTestSeedEditorDurations600=2260,2399,1800,2399,2260,1800,2399,2260,1900"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let labels = ["3.8s", "4.0s", "3.0s", "4.0s", "3.8s", "3.0s", "4.0s", "3.8s", "3.2s"]
+        assertClipDurations(app, labels)
+        let summed = labels.compactMap { Double($0.dropLast()) }.reduce(0, +)
+        XCTAssertEqual(String(format: "%.1fs", summed), "32.6s", "the individually rounded labels add up to 32.6 s")
+        assertProjectTotal(app, "32.5s", "the exact 32.462 s rounded once")
+        expectLabel(app.staticTexts["selectedClipPosition"], "9개 중 1번째")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testEditorPreviewWithAnUnavailableClipPlaysOnlyTheSelectedHealthyClip() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor", "-uiTestUnavailableClips=1"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let notice = app.staticTexts["previewNotice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 3))
+        XCTAssertEqual(notice.label, "사용할 수 없는 클립이 있어 전체 재생은 할 수 없어요.")
+        let play = app.buttons["previewPlayPause"]
+        // Clip 1 (selected) is the unavailable one: its shell shows and nothing can play.
+        XCTAssertTrue(app.otherElements["unavailableClipShell"].waitForExistence(timeout: 3))
+        XCTAssertFalse(play.isEnabled)
+        // A healthy Clip plays on its own.
+        app.buttons["editorClip-2"].tap()
+        let scrubber = app.sliders["previewScrubber"]
+        previewValue(scrubber, "0.0s / 3.0s")
+        previewEnabled(play)
+        play.tap()
+        previewLabel(play, "일시정지")
+        play.tap()
+        previewLabel(play, "재생")
+        XCTAssertTrue(notice.exists, "the full preview stays blocked")
+        try auditAndCapture(app, name: "editor-preview-blocked")
+
+        // Clean up the seeded project so it does not leak into other tests' shared container.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    private func previewValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = 4, file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "value == %@", value)
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
+        XCTAssertEqual(result, .completed, "value \(String(describing: element.value)) != \(value)", file: file, line: line)
+    }
+
+    private func previewLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 4, file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "label == %@", label)
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
+        XCTAssertEqual(result, .completed, "label \(element.label) != \(label)", file: file, line: line)
+    }
+
+    private func previewEnabled(_ element: XCUIElement, timeout: TimeInterval = 4, file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "isEnabled == true")
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
+        XCTAssertEqual(result, .completed, "not enabled", file: file, line: line)
     }
 
     // MARK: - Phase 5 STEP 8: immersive Editor + bottom timeline (deterministic fixture thumbnails)
@@ -247,16 +716,24 @@ final class MellowUITests: XCTestCase {
                              "a short project is leading-aligned, not centred")
         // Compact dock (~100 pt) directly below the full-height preview canvas, near the bottom.
         XCTAssertEqual(dock.frame.height, 100, accuracy: 6, "compact dock")
-        XCTAssertGreaterThanOrEqual(dock.frame.minY, preview.frame.maxY - 1)
-        XCTAssertLessThan(dock.frame.minY - preview.frame.maxY, 14, "preview and dock read as one editor")
+        // ADR-052: the transport row sits between the canvas and the dock; together they read as one editor.
+        let transport = app.otherElements["previewTransport"]
+        XCTAssertTrue(transport.exists)
+        XCTAssertGreaterThanOrEqual(transport.frame.minY, preview.frame.maxY - 1)
+        XCTAssertGreaterThanOrEqual(dock.frame.minY, transport.frame.maxY - 1)
+        XCTAssertLessThan(dock.frame.minY - preview.frame.maxY, 14 + 44 + 8, "preview, transport and dock read as one editor")
         XCTAssertGreaterThan(dock.frame.maxY, app.frame.height * 0.85)
         // The preview canvas owns almost everything between the navigation bar and the dock.
         XCTAssertGreaterThan(preview.frame.height, app.frame.height * 0.6)
         XCTAssertGreaterThan(preview.frame.width, app.frame.width * 0.95, "no card inset")
         XCTAssertFalse(app.staticTexts["Timeline"].exists, "no Timeline heading")
-        XCTAssertGreaterThan(app.staticTexts["projectTotalDuration"].frame.minX, dock.frame.midX, "quiet trailing total")
-        XCTAssertTrue(app.staticTexts["projectTotalDuration"].exists)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        let position = app.staticTexts["selectedClipPosition"]
+        XCTAssertTrue(position.exists)
+        XCTAssertGreaterThan(position.frame.minX, dock.frame.midX, "quiet trailing clip position")
+        let trash = app.buttons["deleteSelectedClip"]
+        XCTAssertEqual(position.frame.maxX, trash.frame.maxX, accuracy: 1, "trailing-aligned with the Delete control below it")
+        XCTAssertLessThan(position.frame.maxY, trash.frame.minY + 1, "above the Delete control")
+        assertProjectTotal(app, "6.0s")
 
         XCTAssertEqual(clips[0].value as? String, "Selected")
         XCTAssertEqual(clips[1].value as? String, "Not selected")
@@ -292,7 +769,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertLessThan(clip2.frame.minX, clip3.frame.minX)
         XCTAssertEqual(clip2.frame.width, clip1.frame.width, accuracy: 1, "same geometry as a healthy cell")
         XCTAssertEqual(clip1.value as? String, "Selected", "a failed thumbnail never changes selection")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s", "the clip keeps its slot and its duration")
+        assertClipDurations(app, ["2.0s", "3.0s", "1.0s"], "the clip keeps its slot and its duration")
         clip2.tap()
         XCTAssertEqual(clip2.value as? String, "Selected")
         clip1.tap()
@@ -314,7 +791,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 2))
         expectLabel(first, "Clip 1 of 9, 2.0s")
         XCTAssertEqual(first.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 18.0s")
+        assertProjectTotal(app, "18.0s")
         try auditAndCapture(app, name: "editor-timeline-v4-many-clips")
 
         // The last cell is off-screen until the timeline is scrolled; scrolling never reorders.
@@ -393,7 +870,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertLessThan(clip1.frame.minX, clip2.frame.minX)
         clip3.tap()
         XCTAssertEqual(clip3.value as? String, "Selected")
-        XCTAssertTrue(app.staticTexts["projectTotalDuration"].exists)
+        expectLabel(app.staticTexts["selectedClipPosition"], "3개 중 3번째")
         try auditAndCapture(app, name: "editor-timeline-v4-xxxl")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -414,7 +891,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(clip3.waitForExistence(timeout: 2))
         expectLabel(clip1, "Clip 1 of 3, 2.0s")
         expectLabel(clip3, "Clip 3 of 3, 1.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         try auditAndCapture(app, name: "editor-reorder-idle")
 
         // A short tap only selects — it never lifts or moves a clip.
@@ -433,7 +910,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertEqual(clip1.value as? String, "Selected", "selection follows the dragged clip")
         XCTAssertEqual(clip2.value as? String, "Not selected")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, selected clip 1")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s", "reorder never changes the total")
+        assertProjectTotal(app, "6.0s", "reorder never changes the total")
         // Exact V4.1 geometry after the drop: no lingering lift.
         XCTAssertEqual(clip1.frame.width, 44, accuracy: 3)
         XCTAssertEqual(clip1.frame.height, 78, accuracy: 3)
@@ -454,7 +931,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(relaunched.buttons["editorClip-1"], "Clip 1 of 3, 1.0s")
         expectLabel(relaunched.buttons["editorClip-2"], "Clip 2 of 3, 2.0s")
         expectLabel(relaunched.buttons["editorClip-3"], "Clip 3 of 3, 3.0s")
-        XCTAssertEqual(relaunched.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(relaunched, "6.0s")
 
         // A second reorder after reopen: drag the (now) first clip after the last one → A B C again.
         let end = relaunched.buttons["editorClip-3"].coordinate(withNormalizedOffset: CGVector(dx: 1.1, dy: 0.5))
@@ -483,7 +960,9 @@ final class MellowUITests: XCTestCase {
         expectLabel(app.buttons["editorClip-3"], "Clip 3 of 3, 3.0s")
         XCTAssertEqual(app.buttons["editorClip-2"].value as? String, "Not selected")
         XCTAssertEqual(app.otherElements["editorDock"].frame.height, 100, accuracy: 6, "dock is stable while dragging")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        // The lifted cell is not an accessibility element, so the total is read from the preview transport.
+        let total = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ENDSWITH %@", " / 6.0s"), object: app.sliders["previewScrubber"])
+        XCTAssertEqual(XCTWaiter.wait(for: [total], timeout: 3), .completed, "total \(String(describing: app.sliders["previewScrubber"].value))")
         capture(app, name: "editor-reorder-dragging")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -504,7 +983,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 2))
         XCTAssertTrue(strip.exists)
         expectLabel(first, "Clip 1 of 9, 2.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 18.0s")
+        assertProjectTotal(app, "18.0s")
         XCTAssertFalse(app.buttons["editorClip-9"].exists && app.buttons["editorClip-9"].isHittable, "the last cell starts off-screen")
 
         // Hold the lifted clip inside the trailing edge band long enough for auto-scroll to reach
@@ -520,7 +999,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(app.buttons["editorClip-8"], "Clip 8 of 9, 1.0s")
         XCTAssertEqual(last.value as? String, "Selected", "selection follows the dragged clip")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, selected clip 9")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 18.0s")
+        assertProjectTotal(app, "18.0s")
         XCTAssertEqual(app.otherElements["editorDock"].frame.height, 100, accuracy: 6, "no layout collapse")
         XCTAssertEqual(last.frame.height, 78, accuracy: 3)
         try auditAndCapture(app, name: "editor-reorder-many-clips")
@@ -589,7 +1068,7 @@ final class MellowUITests: XCTestCase {
         redo.tap()
         expectLabel(clip1, "Clip 1 of 3, 1.0s")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
@@ -616,7 +1095,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip2, "Clip 2 of 2, 1.0s")
         XCTAssertFalse(clip3.exists)
         XCTAssertEqual(clip2.value as? String, "Selected", "selection falls to the clip now at that position")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
         XCTAssertFalse(app.buttons["undoDeleteClip"].exists, "no snackbar")
         XCTAssertFalse(app.staticTexts["deletedClipMessage"].exists)
@@ -628,14 +1107,14 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip2, "Clip 2 of 3, 3.0s")
         expectLabel(clip3, "Clip 3 of 3, 1.0s")
         XCTAssertEqual(clip2.value as? String, "Selected", "undoing the Delete re-selects the restored clip")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertFalse(undo.isEnabled); XCTAssertTrue(redo.isEnabled)
 
         redo.tap()
         expectLabel(clip2, "Clip 2 of 2, 1.0s")
         XCTAssertFalse(clip3.exists)
         XCTAssertEqual(clip2.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
 
         // G (same process): leave the Editor and reopen it through Load Existing Project.
@@ -649,7 +1128,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(relaunched.buttons["editorClip-1"], "Clip 1 of 2, 2.0s")
         expectLabel(relaunched.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
         XCTAssertFalse(relaunched.buttons["editorClip-3"].exists, "the deletion persisted; the clip does not come back")
-        XCTAssertEqual(relaunched.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(relaunched, "3.0s")
         XCTAssertFalse(relaunched.buttons["editorUndo"].isEnabled, "history is session-local")
         XCTAssertFalse(relaunched.buttons["editorRedo"].isEnabled)
         try auditAndCapture(relaunched, name: "editor-history-reopened")
@@ -724,7 +1203,8 @@ final class MellowUITests: XCTestCase {
         delete.tap()
         let empty = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clip1)
         XCTAssertEqual(XCTWaiter.wait(for: [empty], timeout: 3), .completed)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(app, "0.0s")
+        expectLabel(app.staticTexts["selectedClipPosition"], "클립 없음", "an empty project shows 0 / 0")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, no clip selected")
         XCTAssertFalse(delete.isEnabled)
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
@@ -735,13 +1215,13 @@ final class MellowUITests: XCTestCase {
         undo.tap()
         expectLabel(clip1, "Clip 1 of 1, 2.0s")
         XCTAssertEqual(clip1.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 2.0s")
+        assertProjectTotal(app, "2.0s")
         XCTAssertTrue(delete.isEnabled)
         XCTAssertTrue(redo.isEnabled)
 
         redo.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clip1)], timeout: 3), .completed)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(app, "0.0s")
         XCTAssertTrue(undo.isEnabled)
         undo.tap()
         expectLabel(clip1, "Clip 1 of 1, 2.0s")
@@ -763,16 +1243,122 @@ final class MellowUITests: XCTestCase {
         clip2.tap()
         app.buttons["deleteSelectedClip"].tap()
 
-        XCTAssertTrue(app.alerts["클립을 삭제하지 못했어요."].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.alerts.staticTexts["다시 시도해주세요."].exists)
+        XCTAssertTrue(app.alerts["변경사항을 저장하지 못했어요"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.alerts.staticTexts["프로젝트에 변경사항이 저장되지 않았어요."].exists)
         app.alerts.buttons["확인"].tap()
         expectLabel(clip2, "Clip 2 of 3, 3.0s")
         XCTAssertTrue(app.buttons["editorClip-3"].exists, "nothing was hidden")
         XCTAssertEqual(clip2.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "a failed edit is not history")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// ADR-050 050-D D8.5a P2: a save that landed but cannot be confirmed locks the Editor behind the
+    /// exact U1 copy; the one action leaves the Editor (reopen with empty history is covered by unit tests).
+    /// Simulator store only (`-uiTestSeedEditorProject`), unreadable post-save observation injected.
+    @MainActor
+    func testEditorUnverifiedSaveLocksAndReturnsToTheScreenBelow() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestEditorSaveUnverified"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["editorClip-2"].tap()
+        app.buttons["deleteSelectedClip"].tap()
+
+        XCTAssertTrue(app.alerts["저장 확인이 필요해요"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.staticTexts["변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요."].exists)
+        let leave = app.alerts.buttons["프로젝트 화면으로"].firstMatch
+        XCTAssertTrue(leave.exists)
+        XCTAssertFalse(app.alerts.buttons["확인"].exists, "no dismiss-and-stay action: the only way out is back")
+        try auditAndCapture(app, name: "editor-reconciliation-required")
+        leave.tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5), "the Editor was left for the screen below")
+        XCTAssertFalse(app.otherElements["projectEditor"].exists)
+        removeProjects(in: app)
+    }
+
+    /// D8.5c in-flight rule: while an edit waits for the shared lifecycle gate (held by a DEBUG seam for
+    /// 8 s, released on its own), the Back button is gone and the interactive edge swipe does not leave the
+    /// Editor; the last confirmed timeline stays visible; once the edit completes, Back returns.
+    /// Simulator store only (`-uiTestSeedEditorProject`).
+    @MainActor
+    func testEditorBackIsUnavailableOnlyWhileAnEditIsInFlight() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestEditorGateHold=8000"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.exists)
+        let backLabel = back.label
+        XCTAssertNotEqual(backLabel, "실행 취소", "element 0 is the system Back button")
+
+        app.buttons["editorClip-2"].tap()
+        app.buttons["deleteSelectedClip"].tap()
+        // Queued behind the held gate: Back hidden, nothing published yet.
+        XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForNonExistence(timeout: 2), "Back unavailable while in flight")
+        XCTAssertTrue(app.buttons["editorClip-3"].exists, "the last confirmed timeline stays visible")
+        // The interactive back gesture does not leave the Editor either.
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.otherElements["projectEditor"].exists, "edge swipe did not pop the Editor")
+
+        // Processing ends: the delete completes and navigation returns.
+        XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForExistence(timeout: 15), "Back restored after processing")
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForNonExistence(timeout: 2), "the confirmed delete is now shown")
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled)
+        app.navigationBars.buttons[backLabel].tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// D8.5c amendment (owner decision 2026-10-07): a dropped Clip stays in the slot where it was released
+    /// while its save waits for the shared gate (held by the DEBUG seam for 8 s) — no snap-back to the last
+    /// confirmed order — with Back hidden and Undo unavailable (nothing published, no history yet). Once the
+    /// save completes, the same order remains and Undo becomes available. Simulator store only.
+    @MainActor
+    func testEditorDroppedClipStaysInPlaceWhileItsSaveIsPending() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestEditorGateHold=8000"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let clip1 = app.buttons["editorClip-1"], clip2 = app.buttons["editorClip-2"], clip3 = app.buttons["editorClip-3"]
+        XCTAssertTrue(clip3.waitForExistence(timeout: 2))
+        expectLabel(clip1, "Clip 1 of 3, 2.0s")
+        expectLabel(clip3, "Clip 3 of 3, 1.0s")
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        let backLabel = back.label
+        XCTAssertNotEqual(backLabel, "실행 취소", "element 0 is the system Back button")
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "no history yet")
+
+        // Long press the 1.0s clip, drag it before the first clip, release.
+        let target = clip1.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5))
+        clip3.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.7, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.3)
+
+        // Pending: Back hidden (the edit is in flight) AND the dropped order is what the timeline shows.
+        XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForNonExistence(timeout: 2), "the save is pending")
+        for sample in 0..<3 {
+            XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForNonExistence(timeout: 0.5), "still pending at sample \(sample)")
+            XCTAssertEqual(clip1.label, "Clip 1 of 3, 1.0s", "sample \(sample): the dropped clip stays where it was released")
+            XCTAssertEqual(clip2.label, "Clip 2 of 3, 2.0s", "sample \(sample)")
+            XCTAssertEqual(clip3.label, "Clip 3 of 3, 3.0s", "sample \(sample)")
+            XCTAssertEqual(clip1.value as? String, "Selected", "sample \(sample): selection follows the dropped clip")
+            XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "sample \(sample): no history before the outcome")
+            XCTAssertLessThan(clip1.frame.minX, clip2.frame.minX)
+            if sample == 0 { try auditAndCapture(app, name: "editor-reorder-pending-hold") }
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+
+        // Completed: the same order remains, navigation and Undo return.
+        XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForExistence(timeout: 15), "Back restored after the save")
+        XCTAssertEqual(clip1.label, "Clip 1 of 3, 1.0s", "adopted without a move")
+        XCTAssertEqual(clip2.label, "Clip 2 of 3, 2.0s")
+        XCTAssertEqual(clip3.label, "Clip 3 of 3, 3.0s")
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled, "the reorder entered the history on completed")
+        app.navigationBars.buttons[backLabel].tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
         removeProjects(in: app)
     }
@@ -781,6 +1367,83 @@ final class MellowUITests: XCTestCase {
 
     private func addArguments(_ mode: String, extra: [String] = []) -> [String] {
         Self.editorArguments + ["-uiTestEditorAddSelection=\(mode)"] + extra
+    }
+
+    /// Phase 6 Editor Add (2026-10-06): a mixed selection (ready + two normalized) shows the Blocking
+    /// Preparation Sheet over the last confirmed timeline with Back hidden, then appends all three in
+    /// Accepted Set order as ONE history entry.
+    @MainActor
+    func testEditorAddPreparationSheetThenOneHistoryEntry() throws {
+        let app = legacyRecentApp(addArguments("mixed", extra: ["-uiTestNormalizerDelay=2500"]))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        let sheet = app.descendants(matching: .any)["preparationSheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["영상을 준비하고 있어요"].exists)
+        XCTAssertTrue(app.staticTexts["preparationPosition"].exists, "two normalization items show a position")
+        XCTAssertTrue(["2개 중 1번째", "2개 중 2번째"].contains(app.staticTexts["preparationPosition"].label),
+                      "`1/2` is read as a sentence, never as a raw slash: \(app.staticTexts["preparationPosition"].label)")
+        // Background isolation (device walkthrough 2026-11-19 found touch exploration reaching these): while the sheet
+        // is up, no Editor control or clip below it is an accessibility element at all — not merely un-hittable.
+        let background = ["addClips", "editorClip-1", "editorClip-3", "deleteSelectedClip", "projectEditorPreview", "selectedClipPosition"]
+        let exposed = background.filter { app.descendants(matching: .any)[$0].exists }
+        XCTAssertEqual(exposed, [], "Editor elements reachable under the preparation sheet:\n\(app.debugDescription)")
+        XCTAssertFalse(app.buttons["editorClip-4"].exists, "the last confirmed timeline stays until completed")
+        XCTAssertEqual(app.navigationBars.firstMatch.buttons.matching(NSPredicate(format: "label == %@", "Back")).count, 0, "Back hidden")
+        try auditAndCapture(app, name: "Editor Preparation Sheet")
+        XCTAssertTrue(app.buttons["editorClip-6"].waitForExistence(timeout: 30))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertEqual(app.buttons["editorClip-4"].value as? String, "Selected", "first added clip is selected")
+        app.buttons["editorUndo"].tap()
+        XCTAssertTrue(app.buttons["editorClip-4"].waitForNonExistence(timeout: 5), "one Undo removes the whole Add")
+        XCTAssertTrue(app.buttons["editorClip-3"].exists)
+    }
+
+    /// The Editor content is not rendered under the Preparation Sheet (background isolation), so the timeline strip is
+    /// rebuilt afterwards: it must come back at the scroll offset it had, not at the leading edge.
+    @MainActor
+    func testEditorTimelineScrollOffsetSurvivesPreparationSheet() throws {
+        let app = legacyRecentApp(addArguments("normalized", extra: ["-uiTestSeedEditorClips=9", "-uiTestNormalizerDelay=6000"]))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let strip = app.scrollViews["clipThumbnailStrip"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 3))
+        strip.swipeLeft(velocity: .fast)
+        strip.swipeLeft(velocity: .fast)
+        let last = app.buttons["editorClip-9"]
+        XCTAssertTrue(last.waitForExistence(timeout: 2))
+        let before = last.frame.minX
+        XCTAssertLessThan(before, strip.frame.maxX, "precondition: the end of the timeline is scrolled into view")
+        app.buttons["addClips"].tap()
+        let sheet = app.descendants(matching: .any)["preparationSheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["editorClip-9"].exists, "not reachable under the sheet")
+        app.buttons["cancelPreparation"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(last.waitForExistence(timeout: 3))
+        XCTAssertEqual(last.frame.minX, before, accuracy: 2, "the timeline returns where it was")
+    }
+
+    /// Phase 6 Editor Add: `취소` on the sheet closes silently and changes nothing.
+    @MainActor
+    func testEditorAddPreparationCancelChangesNothing() throws {
+        let app = legacyRecentApp(addArguments("normalized", extra: ["-uiTestNormalizerDelay=6000"]))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        let sheet = app.descendants(matching: .any)["preparationSheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["preparationPosition"].exists, "a single item shows no position")
+        app.buttons["cancelPreparation"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), "a successful cancel is silent")
+        XCTAssertFalse(app.buttons["editorClip-4"].exists)
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "no history")
+        XCTAssertTrue(app.buttons["addClips"].isEnabled)
     }
 
     /// A + B: `+` appends the fixture clip (2.0s) after the seeded A B C, selects it, updates Total and
@@ -802,7 +1465,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip1, "Clip 1 of 4, 2.0s")
         expectLabel(clip3, "Clip 3 of 4, 1.0s")
         XCTAssertEqual(clip4.value as? String, "Selected", "first added clip is selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 8.0s")
+        assertProjectTotal(app, "8.0s")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled); XCTAssertTrue(add.isEnabled)
         try auditAndCapture(app, name: "editor-add-clip-appended")
 
@@ -811,14 +1474,14 @@ final class MellowUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 3), .completed)
         expectLabel(clip3, "Clip 3 of 3, 1.0s")
         XCTAssertEqual(clip1.value as? String, "Selected", "pre-Add selection restored")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertFalse(undo.isEnabled); XCTAssertTrue(redo.isEnabled)
 
         redo.tap()
         XCTAssertTrue(clip4.waitForExistence(timeout: 3))
         expectLabel(clip4, "Clip 4 of 4, 2.0s")
         XCTAssertEqual(clip4.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 8.0s")
+        assertProjectTotal(app, "8.0s")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -843,12 +1506,12 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip4, "Clip 4 of 5, 2.0s")
         expectLabel(clip5, "Clip 5 of 5, 3.0s")
         XCTAssertEqual(clip4.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 11.0s")
+        assertProjectTotal(app, "11.0s")
 
         undo.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clip4)], timeout: 3), .completed, "one Undo removes both")
         XCTAssertFalse(clip5.exists)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertTrue(redo.isEnabled)
         redo.tap()
         XCTAssertTrue(clip5.waitForExistence(timeout: 3), "one Redo returns both")
@@ -877,7 +1540,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(relaunched.buttons["editorClip-1"], "Clip 1 of 2, 2.0s")
         expectLabel(relaunched.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
         XCTAssertFalse(relaunched.buttons["editorClip-3"].exists, "undone-Add clips do not reappear")
-        XCTAssertEqual(relaunched.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(relaunched, "3.0s")
         XCTAssertFalse(relaunched.buttons["editorUndo"].isEnabled); XCTAssertFalse(relaunched.buttons["editorRedo"].isEnabled)
         XCTAssertTrue(relaunched.buttons["addClips"].isEnabled)
 
@@ -898,7 +1561,7 @@ final class MellowUITests: XCTestCase {
         cancel.buttons["addClips"].tap()
         XCTAssertFalse(cancel.buttons["editorClip-4"].waitForExistence(timeout: 2))
         XCTAssertEqual(cancel.buttons["editorClip-2"].value as? String, "Selected", "selection unchanged")
-        XCTAssertEqual(cancel.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(cancel, "6.0s")
         XCTAssertFalse(cancel.buttons["editorUndo"].isEnabled, "no history")
         XCTAssertFalse(cancel.alerts.firstMatch.exists, "cancel is silent")
         XCTAssertTrue(cancel.buttons["addClips"].isEnabled, "ready for the next attempt")
@@ -913,7 +1576,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(tooLong.alerts.staticTexts["5초 이하의 영상을 선택해주세요."].exists)
         tooLong.alerts.buttons["확인"].tap()
         XCTAssertFalse(tooLong.buttons["editorClip-4"].exists)
-        XCTAssertEqual(tooLong.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(tooLong, "6.0s")
         XCTAssertFalse(tooLong.buttons["editorUndo"].isEnabled)
         try auditAndCapture(tooLong, name: "editor-add-not-ready")
 
@@ -974,7 +1637,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(clip4.waitForExistence(timeout: 3))
         redo.tap()                                                  // B C D
         expectLabel(clip1, "Clip 1 of 3, 3.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         try auditAndCapture(app, name: "editor-add-chronological")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -993,20 +1656,20 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(clip1.waitForExistence(timeout: 2))
         delete.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clip1)], timeout: 3), .completed)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(app, "0.0s")
         XCTAssertTrue(add.isEnabled, "an empty Project still accepts clips")
 
         add.tap()
         XCTAssertTrue(clip1.waitForExistence(timeout: 10))
         expectLabel(clip1, "Clip 1 of 1, 2.0s")
         XCTAssertEqual(clip1.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 2.0s")
+        assertProjectTotal(app, "2.0s")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, selected clip 1")
         try auditAndCapture(app, name: "editor-add-into-empty")
 
         undo.tap()                                                  // empty again (the added clip)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clip1)], timeout: 3), .completed)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(app, "0.0s")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, no clip selected")
         redo.tap()
         XCTAssertTrue(clip1.waitForExistence(timeout: 3))
@@ -1094,7 +1757,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(app.buttons["editorClip-1"], "Clip 1 of 2, 2.0s")
         expectLabel(app.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
         XCTAssertFalse(app.buttons["editorClip-3"].exists, "the deleted clip stays gone")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
         XCTAssertFalse(app.buttons["editorUndo"].isEnabled); XCTAssertFalse(app.buttons["editorRedo"].isEnabled)
         try auditAndCapture(app, name: "cleanup-reopened-after-delete")
 
@@ -1130,7 +1793,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         expectLabel(app.buttons["editorClip-3"], "Clip 3 of 3, 1.0s")
         XCTAssertFalse(clip4.exists)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertFalse(undo.isEnabled); XCTAssertFalse(app.buttons["editorRedo"].isEnabled)
         XCTAssertTrue(add.isEnabled)
 
@@ -1193,7 +1856,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         expectLabel(app.buttons["editorClip-1"], "Clip 1 of 3, 2.0s")
         expectLabel(app.buttons["editorClip-3"], "Clip 3 of 3, 1.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertProjectTotal(app, "6.0s")
         XCTAssertFalse(app.buttons["editorUndo"].isEnabled)
         leaveEditorToProjects(app)
     }
@@ -1409,6 +2072,33 @@ final class MellowUITests: XCTestCase {
         backToCamera(in: app)
     }
 
+    /// D8.5a P5 / D8.5b: a failed saved-Project lookup is "unknown" — approved copy, creating and opening
+    /// unavailable, an explicit `다시 불러오기` — and a successful reload restores the normal screen. Simulator
+    /// store only (`-uiTestProjectsEntry` starts from an emptied store); one injected lookup failure.
+    @MainActor
+    func testProjectsScreenUnknownLookupBlocksActionsUntilExplicitReload() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestProjectsLookupFailures=1"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "프로젝트를 불러오지 못했어요")
+        XCTAssertEqual(app.staticTexts["projectsEntrySupporting"].label, "저장된 프로젝트를 확인할 수 없어요. 다시 불러와주세요.")
+        let startNew = app.buttons["startNewProject"]
+        XCTAssertTrue(startNew.exists)
+        XCTAssertFalse(startNew.isEnabled, "creation disabled while unknown")
+        XCTAssertFalse(app.buttons["loadExistingProject"].exists, "opening unavailable while unknown")
+        let reload = app.buttons["reloadProjects"]
+        XCTAssertTrue(reload.exists)
+        XCTAssertEqual(reload.label, "다시 불러오기")
+        XCTAssertTrue(reload.isEnabled)
+        try auditAndCapture(app, name: "Projects Screen Unknown Lookup")
+
+        reload.tap()
+        XCTAssertTrue(app.buttons["loadExistingProject"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "아직 프로젝트가 없어요", "successful empty load")
+        XCTAssertFalse(app.buttons["reloadProjects"].exists)
+        XCTAssertTrue(app.buttons["startNewProject"].isEnabled, "actions restored after a successful load")
+    }
+
     @MainActor
     func testProjectsScreenLoadExistingOpensSavedProjectEditorDirectly() throws {
         let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
@@ -1448,6 +2138,59 @@ final class MellowUITests: XCTestCase {
         openProjects(in: app)
         XCTAssertEqual(projectButtons(in: app).count, 1, "loading deletes nothing")
         removeProjects(in: app)
+    }
+
+    /// ADR-036 Revision 1: `프로젝트 삭제` in the `더 보기` menu — cancel keeps the Project, confirm deletes it, and
+    /// a relaunch through the production route shows no saved Project.
+    @MainActor
+    func testProjectDeletionMenuCancelConfirmAndRelaunch() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        let menu = app.buttons["projectsMoreMenu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 3))
+        XCTAssertEqual(menu.label, "더 보기")
+        XCTAssertTrue(app.buttons["startNewProject"].exists, "the two primary choices are unchanged")
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled)
+
+        // Cancel: nothing changes.
+        menu.tap()
+        let delete = app.buttons["프로젝트 삭제"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        let alert = app.alerts["프로젝트를 삭제할까요?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        XCTAssertTrue(alert.staticTexts["이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요."].exists)
+        XCTAssertTrue(alert.buttons["삭제"].exists)
+        alert.buttons["취소"].tap()
+        XCTAssertFalse(alert.waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled)
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "이어서 만들래요?")
+
+        // Confirm: the screen shows the actual state — no saved Project, loading disabled, no menu.
+        menu.tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["삭제"].tap()
+        let noProject = NSPredicate(format: "label == %@", "아직 프로젝트가 없어요")
+        expectation(for: noProject, evaluatedWith: app.staticTexts["projectsEntryHeadline"])
+        waitForExpectations(timeout: 5)
+        XCTAssertFalse(app.buttons["loadExistingProject"].isEnabled)
+        XCTAssertTrue(app.buttons["startNewProject"].isEnabled)
+        XCTAssertFalse(menu.exists, "no saved Project → no menu")
+        XCTAssertEqual(app.alerts.count, 0, "a confirmed deletion shows no further alert")
+        app.terminate()
+
+        // Relaunch without seeding, through the production Projects route: still no saved Project.
+        let relaunched = cameraTestApp(["-uiTestSkipOnboarding"])
+        relaunched.launch()
+        XCTAssertTrue(relaunched.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        relaunched.buttons["projects"].tap()
+        XCTAssertTrue(relaunched.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        XCTAssertEqual(relaunched.staticTexts["projectsEntryHeadline"].label, "아직 프로젝트가 없어요")
+        XCTAssertFalse(relaunched.buttons["loadExistingProject"].isEnabled)
+        XCTAssertFalse(relaunched.buttons["projectsMoreMenu"].exists)
     }
 
     @MainActor
@@ -1527,7 +2270,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip1, "Clip 1 of 3, 2.0s")
         expectLabel(clip2, "Clip 2 of 3, 3.0s, unavailable")
         expectLabel(clip3, "Clip 3 of 3, 1.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s", "Total includes the unavailable clip")
+        assertClipDurations(app, ["2.0s", "3.0s", "1.0s"], "the unavailable clip keeps its duration")
         XCTAssertEqual(clip2.frame.width, 44, accuracy: 1); XCTAssertEqual(clip2.frame.height, 78, accuracy: 1, "V4.1 geometry unchanged")
         XCTAssertLessThan(clip1.frame.maxX, clip2.frame.minX); XCTAssertLessThan(clip2.frame.maxX, clip3.frame.minX)
         XCTAssertFalse(app.alerts.firstMatch.exists, "no alert on open")
@@ -1572,7 +2315,7 @@ final class MellowUITests: XCTestCase {
         cancel.buttons["replaceSelectedClip"].tap()
         expectLabel(cancel.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
         XCTAssertEqual(cancel.buttons["editorClip-2"].value as? String, "Selected", "selection unchanged")
-        XCTAssertEqual(cancel.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(cancel, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(cancel.buttons["editorUndo"].isEnabled, "no history")
         XCTAssertFalse(cancel.alerts.firstMatch.exists, "cancel is silent")
         expectUnavailableShell(cancel, present: true, "after cancel")
@@ -1589,7 +2332,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(tooLong.alerts.staticTexts["5초 이하의 영상을 선택해주세요."].exists)
         tooLong.alerts.buttons["확인"].tap()
         expectLabel(tooLong.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
-        XCTAssertEqual(tooLong.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(tooLong, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(tooLong.buttons["editorUndo"].isEnabled)
         expectUnavailableShell(tooLong, present: true, "after non-ready")
 
@@ -1616,7 +2359,7 @@ final class MellowUITests: XCTestCase {
         expectLabelEventually(clip2, "Clip 2 of 3, 2.0s", timeout: 10, "replacement occupies the same position with its own duration")
         expectLabel(clip1, "Clip 1 of 3, 2.0s"); expectLabel(clip3, "Clip 3 of 3, 1.0s")
         XCTAssertEqual(clip2.value as? String, "Selected", "the new clip is selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 5.0s", "Total uses the replacement's duration")
+        assertProjectTotal(app, "5.0s", "Total uses the replacement's duration")
         expectUnavailableShell(app, present: false, "after Replace")
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, selected clip 2")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
@@ -1626,14 +2369,14 @@ final class MellowUITests: XCTestCase {
         undo.tap()
         expectLabel(clip2, "Clip 2 of 3, 3.0s, unavailable")
         XCTAssertEqual(clip2.value as? String, "Selected", "Undo re-selects the unavailable clip")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(app, ["2.0s", "3.0s", "1.0s"])
         expectUnavailableShell(app, present: true, "after Undo")
         XCTAssertFalse(undo.isEnabled); XCTAssertTrue(redo.isEnabled)
 
         redo.tap()
         expectLabel(clip2, "Clip 2 of 3, 2.0s")
         XCTAssertEqual(clip2.value as? String, "Selected")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 5.0s")
+        assertProjectTotal(app, "5.0s")
         expectUnavailableShell(app, present: false, "after Redo")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled)
 
@@ -1657,7 +2400,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(clip1, "Clip 1 of 3, 3.0s, unavailable")
         expectLabel(clip2, "Clip 2 of 3, 2.0s")
         XCTAssertEqual(clip1.value as? String, "Selected", "selection follows the moved clip")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(app, ["3.0s", "2.0s", "1.0s"])
         expectUnavailableShell(app, present: true, "moved clip still unavailable")
         XCTAssertTrue(undo.isEnabled)
         undo.tap()
@@ -1668,17 +2411,17 @@ final class MellowUITests: XCTestCase {
         delete.tap()                                              // A C
         expectLabel(clip2, "Clip 2 of 2, 1.0s")
         XCTAssertFalse(clip3.exists)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
         expectUnavailableShell(app, present: false, "healthy clip selected after Delete")
         XCTAssertTrue(undo.isEnabled); XCTAssertFalse(redo.isEnabled, "new edit clears Redo")
         undo.tap()
         expectLabel(clip2, "Clip 2 of 3, 3.0s, unavailable")
         XCTAssertEqual(clip2.value as? String, "Selected", "restored clip re-selected, still unavailable")
         expectUnavailableShell(app, present: true, "after Undo Delete")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(app, ["2.0s", "3.0s", "1.0s"])
         redo.tap()
         expectLabel(clip2, "Clip 2 of 2, 1.0s")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
@@ -1697,7 +2440,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(two.buttons["editorClip-1"], "Clip 1 of 3, 2.0s, unavailable")
         expectLabel(two.buttons["editorClip-2"], "Clip 2 of 3, 3.0s")
         expectLabel(two.buttons["editorClip-3"], "Clip 3 of 3, 1.0s, unavailable")
-        XCTAssertEqual(two.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(two, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(two.alerts.firstMatch.exists, "no modal barrage")
         expectUnavailableShell(two, present: true, "clip 1 selected by default")
         two.buttons["editorClip-2"].tap()
@@ -1716,7 +2459,7 @@ final class MellowUITests: XCTestCase {
         expectLabel(all.buttons["editorClip-1"], "Clip 1 of 3, 2.0s, unavailable")
         expectLabel(all.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
         expectLabel(all.buttons["editorClip-3"], "Clip 3 of 3, 1.0s, unavailable")
-        XCTAssertEqual(all.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(all, ["2.0s", "3.0s", "1.0s"])
         XCTAssertEqual(all.buttons["editorClip-1"].value as? String, "Selected")
         expectUnavailableShell(all, present: true, "all unavailable")
         XCTAssertTrue(all.buttons["replaceSelectedClip"].isEnabled); XCTAssertTrue(all.buttons["deleteSelectedClip"].isEnabled)
@@ -1725,7 +2468,7 @@ final class MellowUITests: XCTestCase {
         // Deleting everything reaches the ordinary valid empty state; the Project is not auto-deleted.
         for _ in 0..<3 { all.buttons["deleteSelectedClip"].tap() }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: all.buttons["editorClip-1"])], timeout: 3), .completed)
-        XCTAssertEqual(all.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(all, "0.0s")
         expectUnavailableShell(all, present: false, "empty Project")
         XCTAssertEqual(all.otherElements["projectEditorPreview"].label, "Preview, no clip selected")
 
@@ -1771,17 +2514,17 @@ final class MellowUITests: XCTestCase {
         clip1.tap()
         delete.tap()                                                                         // D C
         expectLabel(clip1, "Clip 1 of 2, 2.0s"); expectLabel(clip2, "Clip 2 of 2, 1.0s"); XCTAssertFalse(clip3.exists)
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
         undo.tap()
         expectLabel(clip1, "Clip 1 of 3, 2.0s"); expectLabel(clip2, "Clip 2 of 3, 2.0s")     // A D C
         undo.tap()
         expectLabel(clip2, "Clip 2 of 3, 3.0s, unavailable"); expectUnavailableShell(app, present: true, "A B C")
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(app, ["2.0s", "3.0s", "1.0s"])
         redo.tap()
         expectLabel(clip2, "Clip 2 of 3, 2.0s")                                              // A D C
         redo.tap()
         expectLabel(clip1, "Clip 1 of 2, 2.0s"); XCTAssertFalse(clip3.exists)                // D C
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 3.0s")
+        assertProjectTotal(app, "3.0s")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
@@ -1812,7 +2555,7 @@ final class MellowUITests: XCTestCase {
         expectUnavailableShell(final, present: false, "replacement is healthy after reopen")
         final.buttons["editorClip-2"].tap()
         expectUnavailableShell(final, present: false, "still healthy when selected")
-        XCTAssertEqual(final.staticTexts["projectTotalDuration"].label, "Total duration 5.0s")
+        assertProjectTotal(final, "5.0s")
         XCTAssertFalse(final.buttons["editorUndo"].isEnabled); XCTAssertFalse(final.buttons["editorRedo"].isEnabled)
         try auditAndCapture(final, name: "editor-replace-reopened-final")
         leaveEditorToProjects(final)
@@ -1836,7 +2579,7 @@ final class MellowUITests: XCTestCase {
         openSavedProjectEditor(undone)
         XCTAssertTrue(undone.buttons["editorClip-3"].waitForExistence(timeout: 2))
         expectLabel(undone.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
-        XCTAssertEqual(undone.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(undone, ["2.0s", "3.0s", "1.0s"])
         undone.buttons["editorClip-2"].tap()
         expectUnavailableShell(undone, present: true, "unavailable again after reopen")
         XCTAssertFalse(undone.buttons["editorUndo"].isEnabled); XCTAssertFalse(undone.buttons["editorRedo"].isEnabled)
@@ -1845,8 +2588,9 @@ final class MellowUITests: XCTestCase {
     }
 
     /// Q: a persistence failure during Replace rolls everything back (unavailable clip, selection,
-    /// Total, no history) behind the generic Replace alert; more than one returned source is also a
-    /// failure with the same rollback.
+    /// Total, no history); more than one returned source is a failure with the same rollback behind the
+    /// generic Replace alert. Phase 6 (2026-10-06): a confirmed prior state after a failed save is verified
+    /// rollback + the R4 §3 `다시 시도` / `취소` decision (D7a), no longer the Phase 5 P6 acknowledgement.
     @MainActor
     func testEditorReplaceFailureRollsBackWithoutHistory() throws {
         let save = legacyRecentApp(unavailableArguments("2", mode: "ready", extra: ["-uiTestEditorSaveFailure"]))
@@ -1855,12 +2599,14 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(save.buttons["editorClip-3"].waitForExistence(timeout: 2))
         save.buttons["editorClip-2"].tap()
         save.buttons["replaceSelectedClip"].tap()
-        XCTAssertTrue(save.alerts["클립을 교체하지 못했어요"].waitForExistence(timeout: 10))
-        XCTAssertTrue(save.alerts.staticTexts["다시 시도해주세요. 프로젝트는 그대로 있어요."].exists)
-        save.alerts.buttons["확인"].tap()
+        XCTAssertTrue(save.alerts["영상을 준비하지 못했어요"].waitForExistence(timeout: 10))
+        XCTAssertTrue(save.alerts.staticTexts["프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요."].exists)
+        XCTAssertTrue(save.alerts.buttons["다시 시도"].exists)
+        save.alerts.buttons["취소"].tap()
+        XCTAssertTrue(save.alerts.firstMatch.waitForNonExistence(timeout: 5))
         expectLabel(save.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
         XCTAssertEqual(save.buttons["editorClip-2"].value as? String, "Selected")
-        XCTAssertEqual(save.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(save, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(save.buttons["editorUndo"].isEnabled, "no history")
         expectUnavailableShell(save, present: true, "after rollback")
         XCTAssertTrue(save.buttons["replaceSelectedClip"].isEnabled)
@@ -1877,7 +2623,7 @@ final class MellowUITests: XCTestCase {
         two.alerts.buttons["확인"].tap()
         expectLabel(two.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
         XCTAssertFalse(two.buttons["editorClip-4"].exists, "nothing appended either")
-        XCTAssertEqual(two.staticTexts["projectTotalDuration"].label, "Total duration 6.0s")
+        assertClipDurations(two, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(two.buttons["editorUndo"].isEnabled)
 
         two.navigationBars.buttons.element(boundBy: 0).tap()
@@ -1948,7 +2694,7 @@ final class MellowUITests: XCTestCase {
         app.buttons["loadExistingProject"].tap()
         XCTAssertTrue(app.buttons["editorClip-2"].waitForExistence(timeout: 5))
         app.buttons["deleteSelectedClip"].tap(); app.buttons["deleteSelectedClip"].tap()
-        XCTAssertEqual(app.staticTexts["projectTotalDuration"].label, "Total duration 0.0s")
+        assertProjectTotal(app, "0.0s")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 3))
         expectRepresentative(app, clip: "none", thumbnail: "placeholder", "0-clip Project shows the placeholder")
@@ -2265,6 +3011,145 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
         // Exactly one saved Project persists: A was retired only after B was committed.
         assertPersistedProjectCountAfterRelaunch(1)
+    }
+
+    // MARK: - Phase 6 Select Clips: Preparation Sheet, Retry, notices (simulator fixtures; never the real picker)
+
+    @MainActor
+    func testSelectClipsPreparationSheetShowsProgressThenOpensEditor() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=mixed", "-uiTestNormalizerDelay=2500"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let sheet = app.descendants(matching: .any)["preparationSheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["영상을 준비하고 있어요"].exists)
+        XCTAssertTrue(app.staticTexts["잠시만 기다려주세요."].exists)
+        XCTAssertTrue(app.staticTexts["preparationPosition"].exists, "two normalization items show a position")
+        XCTAssertTrue(app.buttons["cancelPreparation"].exists)
+        XCTAssertEqual(app.navigationBars["프로젝트"].buttons.count, 0, "Back is unavailable while preparing")
+        let background = ["startNewProject", "loadExistingProject", "projectsEntryHeadline", "projectsEntrySupporting"]
+        let exposed = background.filter { app.descendants(matching: .any)[$0].exists }
+        XCTAssertEqual(exposed, [], "Projects elements reachable under the preparation sheet:\n\(app.debugDescription)")
+        try auditAndCapture(app, name: "Select Clips Preparation Sheet")
+        // Ready + two normalized items → one Project with three clips, opened after the sheet closes.
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        assertPersistedProjectCountAfterRelaunch(1)
+    }
+
+    @MainActor
+    func testSelectClipsPreparationCancelReturnsWithoutProject() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=normalized", "-uiTestNormalizerDelay=6000"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["preparationSheet"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["preparationPosition"].exists, "a single item shows no position")
+        app.buttons["cancelPreparation"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["preparationSheet"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), "a successful cancel is silent")
+        XCTAssertFalse(app.buttons["loadExistingProject"].isEnabled, "nothing was created")
+        XCTAssertTrue(app.buttons["startNewProject"].isEnabled)
+        assertPersistedProjectCountAfterRelaunch(0)
+    }
+
+    @MainActor
+    func testSelectClipsPreparationFailureOffersRetryThenSucceeds() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=normalized", "-uiTestNormalizerFailures=1"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let alert = app.alerts["영상을 준비하지 못했어요"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 20))
+        XCTAssertTrue(alert.staticTexts["프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요."].exists)
+        XCTAssertTrue(alert.buttons["취소"].exists)
+        try auditAndCapture(app, name: "Select Clips Preparation Failure")
+        alert.buttons["다시 시도"].tap()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 30))
+        assertPersistedProjectCountAfterRelaunch(1)
+    }
+
+    /// DESIGN R4 Accessibility under the largest accessibility text size, in both appearances on Projects and in the
+    /// (always dark) Editor: the sheet's title, message, progress element and a ≥ 44 pt hittable `취소` stay on screen
+    /// and the sheet passes the audit; `취소` still cancels.
+    @MainActor
+    func testPreparationSheetAtAccessibilityTextSizeInBothAppearances() throws {
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        func assertSheet(_ app: XCUIApplication, _ name: String) throws {
+            let sheet = app.descendants(matching: .any)["preparationSheet"]
+            // 60 s: the pre-attempt stage (fixture transfer + preflight) intermittently exceeds 20 s on the simulator,
+            // also on the unchanged baseline; that delay is tracked separately and is not an accessibility property.
+            guard sheet.waitForExistence(timeout: 60) else {
+                capture(app, name: "\(name) — sheet missing")
+                XCTFail("\(name): preparation sheet never appeared")
+                return
+            }
+            XCTAssertTrue(app.staticTexts["영상을 준비하고 있어요"].exists, name)
+            XCTAssertTrue(app.staticTexts["잠시만 기다려주세요."].exists, name)
+            let bar = app.descendants(matching: .any)["preparationProgress"]
+            XCTAssertTrue(bar.exists, name)
+            XCTAssertEqual(bar.label, "준비 진행률", name)
+            let cancel = app.buttons["cancelPreparation"]
+            let hittable = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: cancel)
+            if XCTWaiter.wait(for: [hittable], timeout: 5) != .completed {
+                XCTFail("\(name): 취소 not hittable at the largest text size; frame \(cancel.frame)\n\(app.debugDescription)")
+            }
+            XCTAssertGreaterThanOrEqual(cancel.frame.height, 44, name)
+            XCTAssertGreaterThanOrEqual(cancel.frame.width, 44, name)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(cancel.frame), "\(name): 취소 not clipped off screen")
+            try auditAndCapture(app, name: name)
+            cancel.tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), name)
+        }
+        for appearance in ["light", "dark"] {
+            let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=normalized",
+                                       "-uiTestNormalizerDelay=8000", "-uiTestAppearance=\(appearance)"] + largest)
+            app.launch()
+            XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+            app.buttons["startNewProject"].tap()
+            try assertSheet(app, "Projects Preparation Sheet AX-XXXL \(appearance)")
+            app.terminate()
+        }
+        let editor = legacyRecentApp(addArguments("normalized", extra: ["-uiTestNormalizerDelay=8000"] + largest))
+        editor.launch()
+        XCTAssertTrue(editor.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(editor.buttons["addClips"].waitForExistence(timeout: 2))
+        editor.buttons["addClips"].tap()
+        try assertSheet(editor, "Editor Preparation Sheet AX-XXXL")
+        XCTAssertFalse(editor.buttons["editorClip-4"].exists, "cancel changed nothing")
+    }
+
+    @MainActor
+    func testSelectClipsExclusionNoticeFollowsSuccess() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=shortAndReady"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let notice = app.alerts["짧은 영상이 제외되었어요"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 20))
+        XCTAssertTrue(notice.staticTexts["1초 미만의 영상은 추가할 수 없어요."].exists)
+        try auditAndCapture(app, name: "Select Clips Exclusion Notice")
+        notice.buttons["확인"].tap()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["editorClip-1"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["editorClip-2"].exists, "the short item was excluded")
+        assertPersistedProjectCountAfterRelaunch(1)
+    }
+
+    @MainActor
+    func testSelectClipsSingleShortItemIsRejected() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=short"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let alert = app.alerts["영상이 너무 짧아요"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 20))
+        XCTAssertTrue(alert.staticTexts["1초 이상의 영상을 선택해주세요."].exists)
+        alert.buttons["확인"].tap()
+        XCTAssertFalse(app.buttons["loadExistingProject"].isEnabled)
+        assertPersistedProjectCountAfterRelaunch(0)
     }
 
     /// Relaunches without any seeding / clearing argument and counts what the persisted store holds,
@@ -2740,6 +3625,41 @@ final class MellowUITests: XCTestCase {
     /// Thumbnail state is part of the cell label ("…, loading" / "…, thumbnail unavailable"), so
     /// waiting for the exact label proves the asynchronous state settled.
     @MainActor
+    /// The project's total duration. Source of truth: the preview transport's `elapsed / total`, formatted once
+    /// from the exact project duration. Individually rounded Clip labels need not add up to it (on the
+    /// device validation project its nine labels sum to 32.6 s, the exact 32.462 s shows as 32.5 s), so they are never summed.
+    /// The transport shows the whole project only while it is playable; with an unavailable Clip the total is
+    /// not on screen, and `assertClipDurations` checks the Clips one by one instead.
+    private func assertProjectTotal(_ app: XCUIApplication, _ expected: String, _ note: String = "",
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let cells = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editorClip-'")).allElementsBoundByIndex
+        if cells.contains(where: { $0.label.contains("unavailable") }) {
+            XCTFail("the project total is not shown while an unavailable Clip blocks the full preview — assert the Clip durations \(note)",
+                    file: file, line: line)
+            return
+        }
+        let scrubber = app.sliders["previewScrubber"]
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ENDSWITH %@", " / \(expected)"), object: scrubber)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 3), .completed,
+                       "project total is \(String(describing: scrubber.value)) instead of … / \(expected) \(note)", file: file, line: line)
+    }
+
+    /// Each Clip's own displayed duration, in timeline order (`Clip i of n, 2.0s[, unavailable]`).
+    private func assertClipDurations(_ app: XCUIApplication, _ expected: [String], _ note: String = "",
+                                     file: StaticString = #filePath, line: UInt = #line) {
+        func durations() -> [String] {
+            (1...max(1, expected.count + 1)).compactMap { index -> String? in
+                let cell = app.buttons["editorClip-\(index)"]
+                guard cell.exists else { return nil }
+                let parts = cell.label.components(separatedBy: ", ")
+                return parts.count >= 2 ? parts[1] : nil
+            }
+        }
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in durations() == expected }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 3), .completed, "Clip durations \(durations()) instead of \(expected) \(note)",
+                       file: file, line: line)
+    }
+
     private func expectLabel(_ element: XCUIElement, _ expected: String, _ note: String = "") {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", expected), object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 3), .completed,
@@ -2800,9 +3720,9 @@ final class MellowUITests: XCTestCase {
     }
 
     @MainActor
-    private func waitUntilRecordReady(_ app: XCUIApplication) {
+    private func waitUntilRecordReady(_ app: XCUIApplication, recordLabel: String = "Record") {
         let shutter = app.buttons["cameraShutter"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND label == 'Record'"), object: shutter)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND label == %@", recordLabel), object: shutter)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 6), .completed, "camera did not become ready to record")
     }
 

@@ -32,7 +32,7 @@ struct CameraDurationSelector: View {
         HStack(spacing: 0) {
             ForEach(CameraDuration.allCases, id: \.rawValue) { duration in
                 let isSelected = duration == selected
-                Text("\(duration.rawValue)s")
+                Text(L("%llds", duration.rawValue))
                     .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.black : Color.white)
@@ -70,9 +70,9 @@ struct CameraDurationSelector: View {
         // Modest Dynamic Type only: numeric camera parameters must not wrap or break the row.
         .dynamicTypeSize(.small ... .xLarge)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Duration")
+        .accessibilityLabel(L("Duration"))
         .accessibilityValue(selected.accessibilityValueText)
-        .accessibilityHint("Maximum clip length. Swipe up or down to adjust.")
+        .accessibilityHint(L("Maximum clip length. Swipe up or down to adjust."))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: select(selected.advanced(by: 1))
@@ -105,9 +105,9 @@ struct CameraFlipButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!enabled)
-        .accessibilityLabel("Switch camera")
-        .accessibilityValue(position == .front ? "Front camera" : "Rear camera")
-        .accessibilityHint("Switches between front and rear camera")
+        .accessibilityLabel(L("Switch camera"))
+        .accessibilityValue(position == .front ? L("Front camera") : L("Rear camera"))
+        .accessibilityHint(L("Switches between front and rear camera"))
         .accessibilityIdentifier("cameraSwitch")
     }
 }
@@ -163,9 +163,9 @@ struct CameraShutter: View {
         }
         .buttonStyle(.plain).disabled(!enabled)
         .accessibilityIdentifier("cameraShutter")
-        .accessibilityLabel(isRecording ? "Stop recording" : "Record")
-        .accessibilityValue(isRecording ? "\(Int((progress * 100).rounded())) percent" : "")
-        .accessibilityHint(isRecording ? "Stops the clip; clips shorter than one second are discarded" : "Records a clip up to the selected duration")
+        .accessibilityLabel(isRecording ? L("Stop recording") : L("Record"))
+        .accessibilityValue(isRecording ? L("%lld percent", Int((progress * 100).rounded())) : "")
+        .accessibilityHint(isRecording ? L("Stops the clip; clips shorter than one second are discarded") : L("Records a clip up to the selected duration"))
     }
 }
 
@@ -185,24 +185,24 @@ struct CameraMicrophoneControl: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!enabled)
-        .accessibilityLabel("Microphone off")
+        .accessibilityLabel(L("Microphone off"))
         .accessibilityValue(value)
         .accessibilityHint(hint)
         .accessibilityIdentifier("microphoneMuted")
     }
     private var value: String {
         switch authorization {
-        case .notDetermined: return "Not yet allowed"
-        case .denied: return "Not allowed"
-        case .restricted: return "Unavailable"
-        case .authorized: return "On"
+        case .notDetermined: return L("Not yet allowed")
+        case .denied: return L("Not allowed")
+        case .restricted: return L("Unavailable")
+        case .authorized: return L("On")
         }
     }
     private var hint: String {
         switch authorization {
-        case .notDetermined: return "Allows the microphone so clips include sound"
-        case .denied: return "Opens Settings to allow the microphone"
-        case .restricted: return "Clips are recorded without sound"
+        case .notDetermined: return L("Allows the microphone so clips include sound")
+        case .denied: return L("Opens Settings to allow the microphone")
+        case .restricted: return L("Clips are recorded without sound")
         case .authorized: return ""
         }
     }
@@ -252,12 +252,12 @@ struct CameraContentSlot: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("projectContent")
             .accessibilityLabel(accessibilityLabelText)
-            .accessibilityHint("Clip review is not available yet")
+            .accessibilityHint(L("Clip review is not available yet"))
     }
 
     private var accessibilityLabelText: String {
-        if thumbnail != nil { return "Last recording preview" }
-        return clipCount == 0 ? "Project content, empty" : "Project content, \(clipCount) clips"
+        if thumbnail != nil { return L("Last recording preview") }
+        return clipCount == 0 ? L("Project content, empty") : L("Project content, %lld clips", clipCount)
     }
 }
 
@@ -275,8 +275,8 @@ struct CameraProjectsButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Projects")
-        .accessibilityHint("Opens your saved vlogs")
+        .accessibilityLabel(L("Projects"))
+        .accessibilityHint(L("Opens your saved vlogs"))
         .accessibilityIdentifier("projects")
     }
 }

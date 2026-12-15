@@ -65,7 +65,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         try repository.create(loaded)
         let selector = FakeProjectMediaSelector(script: script)
         let appender = ProjectClipAppendCoordinator(mediaStore: store, validator: Phase5ReadyMediaValidator(inspector: AVAssetProjectMediaInspector()), storage: FakeProjectStorageGate(verdict: storage))
-        let acquisition = EditorClipAcquisition(mediaStore: store, mediaSelector: selector, storageGate: FakeProjectStorageGate(verdict: storage), appender: appender)
+        let acquisition = EditorClipAcquisition(mediaStore: store, mediaSelector: selector, storageGate: FakeProjectStorageGate(verdict: storage), appender: appender, lifecycle: ProjectLifecycleOperationGate())
         let model = ProjectEditorModel(project: loaded, repository: repository, thumbnails: provider, acquisition: acquisition,
                                        availability: availability ?? CommittedMediaAvailabilityChecker(resolver: store))
         return Harness(repository: repository, selector: selector, provider: provider, model: model, ids: loaded.clips.map(\.id))
@@ -157,7 +157,8 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let h = try await makeEditor()
         await h.model.loadThumbnails(displayScale: 2)
         let requests = await h.provider.requests
-        XCTAssertEqual(requests.map(\.clipID), [h.ids[0], h.ids[2]], "only available Clips are requested, in order")
+        XCTAssertEqual(requests.count, 2, "only available Clips are requested")
+        XCTAssertEqual(TestSupport.sortedClipIDs(requests), TestSupport.sortedIDs([h.ids[0], h.ids[2]]), "B is never requested")
         await h.model.loadThumbnails(displayScale: 2)
         let again = await h.provider.requests
         XCTAssertEqual(again.count, 2, "no retry storm for the missing Clip")
@@ -180,14 +181,15 @@ final class ProjectEditorReplaceTests: XCTestCase {
         h.model.select(h.ids[0])
         XCTAssertFalse(h.model.canReplaceSelectedClip, "a thumbnail failure never exposes Replace")
         let requests = await h.provider.requests
-        XCTAssertEqual(requests.map(\.clipID), [h.ids[0], h.ids[2]])
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(TestSupport.sortedClipIDs(requests), TestSupport.sortedIDs([h.ids[0], h.ids[2]]), "B (missing media) is never requested; A's failed thumbnail was")
     }
 
     func testUnavailableClipReordersThroughTheExistingPath() async throws {
         let h = try await makeEditor()
         await h.model.loadThumbnails(displayScale: 2)
         h.model.select(h.ids[1])
-        XCTAssertEqual(h.model.moveClipLater(id: h.ids[1]), 3)                                 // A C B
+        await XCTAssertEqualAsync(await h.model.moveClipLater(id: h.ids[1]), 3)                                 // A C B
         XCTAssertEqual(h.model.orderedClips.map(\.id), [h.ids[0], h.ids[2], h.ids[1]])
         XCTAssertEqual(h.model.committedClips.map(\.sortOrder), [0, 1, 2])
         XCTAssertEqual(h.model.selectedClipID, h.ids[1], "selection follows B")
@@ -199,7 +201,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         // Drag path too.
         XCTAssertTrue(h.model.beginReorder(clipID: h.ids[1]))
         h.model.previewReorder(toIndex: 0)
-        h.model.commitReorder()                                                                 // B A C
+        _ = await h.model.commitReorder()?.value                                                                 // B A C
         XCTAssertEqual(h.model.orderedClips.map(\.id), [h.ids[1], h.ids[0], h.ids[2]])
         XCTAssertEqual(h.model.thumbnail(for: h.ids[1]), .mediaUnavailable)
     }
@@ -212,7 +214,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertEqual(two.model.totalDuration, .seconds(10))
         two.model.select(two.ids[1]); XCTAssertTrue(two.model.canReplaceSelectedClip)
         two.model.select(two.ids[3]); XCTAssertTrue(two.model.canReplaceSelectedClip)
-        XCTAssertTrue(two.model.deleteClip(id: two.ids[1]), "Delete affects only that Clip")
+        await XCTAssertTrueAsync(await two.model.deleteClip(id: two.ids[1]), "Delete affects only that Clip")
         XCTAssertEqual(two.model.orderedClips.map(\.id), [two.ids[0], two.ids[2], two.ids[3]])
         XCTAssertEqual(two.model.availability(for: two.ids[3]), .unavailable(.mediaMissing))
 
@@ -226,7 +228,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let requests = await all.provider.requests
         XCTAssertTrue(requests.isEmpty, "nothing to request")
         // Deleting every Clip reaches the ordinary valid empty state; the Project is never auto-deleted.
-        for id in all.ids { XCTAssertTrue(all.model.deleteClip(id: id)) }
+        for id in all.ids { await XCTAssertTrueAsync(await all.model.deleteClip(id: id)) }
         XCTAssertTrue(all.model.orderedClips.isEmpty); XCTAssertNil(all.model.selectedClipID)
         XCTAssertNotNil(try all.repository.project(id: all.model.project.id))
     }
@@ -240,11 +242,11 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertEqual(seen.count, 3); XCTAssertEqual(Set(seen), Set(h.ids), "initial load evaluates every active Clip once")
         XCTAssertEqual(h.model.availability(for: h.ids[1]), .unavailable(.mediaMissing))
 
-        XCTAssertTrue(h.model.deleteClip(id: h.ids[1]))
+        await XCTAssertTrueAsync(await h.model.deleteClip(id: h.ids[1]))
         await h.model.loadThumbnails(displayScale: 2)
         seen = await checker.requests
         XCTAssertEqual(seen.count, 5); XCTAssertEqual(Set(seen.suffix(2)), [h.ids[0], h.ids[2]], "after Delete only the active set is evaluated")
-        XCTAssertTrue(h.model.undo())
+        await XCTAssertTrueAsync(await h.model.undo())
         await h.model.loadThumbnails(displayScale: 2)
         seen = await checker.requests
         XCTAssertEqual(seen.count, 8); XCTAssertEqual(Set(seen.suffix(3)), Set(h.ids), "Undo brings B back into the evaluated set")
@@ -258,19 +260,19 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let h = try await makeEditor()
         await h.model.loadThumbnails(displayScale: 2)
         h.model.select(h.ids[1])
-        XCTAssertTrue(h.model.deleteSelectedClip())
+        await XCTAssertTrueAsync(await h.model.deleteSelectedClip())
         XCTAssertEqual(h.model.orderedClips.map(\.id), [h.ids[0], h.ids[2]])
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [h.ids[1]])
         XCTAssertEqual(h.model.undoStack.map(\.kind), [.delete])
         XCTAssertEqual(h.model.totalDuration, .seconds(5))
         XCTAssertEqual(h.repository.updateCount, 1)
 
-        XCTAssertTrue(h.model.undo())
+        await XCTAssertTrueAsync(await h.model.undo())
         XCTAssertEqual(h.model.orderedClips.map(\.id), h.ids)
         await h.model.loadThumbnails(displayScale: 2)
         XCTAssertEqual(h.model.availability(for: h.ids[1]), .unavailable(.mediaMissing), "back and still unavailable")
         XCTAssertEqual(h.model.selectedClipID, h.ids[1])
-        XCTAssertTrue(h.model.redo())
+        await XCTAssertTrueAsync(await h.model.redo())
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [h.ids[1]])
 
         // Editor exit: STEP 12A sees pending B with no file → metadata finalize only; 12B never
@@ -339,7 +341,8 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertEqual(h.model.availability(for: d.id), .available)
         XCTAssertEqual(h.model.availability(for: b.id), .unavailable(.mediaMissing))
         let requests = await h.provider.requests
-        XCTAssertEqual(requests.map(\.clipID), [h.ids[0], h.ids[2], d.id])
+        XCTAssertEqual(requests.count, 3, "A, C and the replacement D — B never")
+        XCTAssertEqual(TestSupport.sortedClipIDs(requests), TestSupport.sortedIDs([h.ids[0], h.ids[2], d.id]))
         XCTAssertTrue(isReady(h.model.thumbnail(for: d.id)))
         let entry = try XCTUnwrap(h.model.undoStack.last)
         XCTAssertEqual(entry.before.clips.map(\.id), h.ids); XCTAssertTrue(entry.before.deletedClips.isEmpty); XCTAssertEqual(entry.before.selectedClipID, b.id)
@@ -355,7 +358,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         await h.model.loadThumbnails(displayScale: 2)
         XCTAssertTrue(isReady(h.model.thumbnail(for: d.id)), "D's thumbnail generated once after Replace")
 
-        XCTAssertTrue(h.model.undo())
+        await XCTAssertTrueAsync(await h.model.undo())
         XCTAssertEqual(h.model.orderedClips.map(\.id), h.ids, "A B C")
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [d.id], "D durable pending, B active")
         XCTAssertEqual(h.model.project.deletedClips[0].mediaRelativePath, d.mediaRelativePath)
@@ -373,7 +376,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertEqual(stored.clips.map(\.id), h.ids); XCTAssertEqual(stored.deletedClips.map(\.id), [d.id])
 
         let requestsBeforeRedo = await h.provider.requests.count
-        XCTAssertTrue(h.model.redo())
+        await XCTAssertTrueAsync(await h.model.redo())
         XCTAssertEqual(h.model.orderedClips.map(\.id), [h.ids[0], d.id, h.ids[2]])
         XCTAssertEqual(h.model.orderedClips[1], d, "exact same D: UUID, path, metadata")
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [b], "B pending again")
@@ -395,23 +398,23 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let d = try await replaceB(h)
         let afterReplace = h.model.project
         h.repository.updateFails = true
-        XCTAssertFalse(h.model.undo())
+        await XCTAssertFalseAsync(await h.model.undo())
         XCTAssertEqual(h.model.project, afterReplace); XCTAssertEqual(h.model.selectedClipID, d.id)
         XCTAssertEqual(h.model.undoStack.map(\.kind), [.replace]); XCTAssertTrue(h.model.redoStack.isEmpty)
-        XCTAssertEqual(h.model.editorMessage, .undoFailed)
+        XCTAssertEqual(h.model.editorMessage, .changesNotSaved)
         h.model.editorMessage = nil
         h.repository.updateFails = false
-        XCTAssertTrue(h.model.undo())
+        await XCTAssertTrueAsync(await h.model.undo())
         let afterUndo = h.model.project
         h.repository.updateFails = true
-        XCTAssertFalse(h.model.redo())
+        await XCTAssertFalseAsync(await h.model.redo())
         XCTAssertEqual(h.model.project, afterUndo); XCTAssertEqual(h.model.selectedClipID, h.ids[1])
         XCTAssertEqual(h.model.redoStack.map(\.kind), [.replace]); XCTAssertTrue(h.model.undoStack.isEmpty)
-        XCTAssertEqual(h.model.editorMessage, .redoFailed)
+        XCTAssertEqual(h.model.editorMessage, .changesNotSaved)
         await assertFileExists(store, d.mediaRelativePath, true)
     }
 
-    func testReplacePersistenceFailureRollsBackAndRemovesOnlyTheNewMedia() async throws {
+    func testReplacePersistenceFailureRollsBackTheModelAndPreservesTheNewMedia() async throws {
         let fixture = try await TestMediaFixtures.shared.portrait(seconds: 2)
         let h = try await makeEditor(script: .fixtures([fixture]))
         await h.model.loadThumbnails(displayScale: 2)
@@ -427,11 +430,13 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertEqual(h.model.selectedClipID, h.ids[1])
         XCTAssertTrue(h.model.isSelectedClipUnavailable)
         XCTAssertFalse(h.model.canUndo, "no history")
-        XCTAssertEqual(h.model.editorMessage, .replaceFailed)
-        XCTAssertEqual(ProjectEditorMessage.replaceFailed.title, "클립을 교체하지 못했어요")
-        XCTAssertEqual(ProjectEditorMessage.replaceFailed.message, "다시 시도해주세요. 프로젝트는 그대로 있어요.")
+        XCTAssertEqual(h.model.editorMessage, .replaceNotSaved, "P6 acknowledgement-only copy")
+        XCTAssertEqual(ProjectEditorMessage.replaceNotSaved.title, "클립을 교체하지 못했어요")
+        XCTAssertEqual(ProjectEditorMessage.replaceNotSaved.message, "프로젝트에 변경사항이 저장되지 않았어요.")
         XCTAssertEqual(try h.repository.project(id: before.id), before)
-        XCTAssertEqual(mediaFiles(before.id), filesBefore, "D's file removed, A and C kept")
+        // ADR-050 050-D D8.0: after a save attempt D's file is preserved; A and C are kept.
+        XCTAssertEqual(mediaFiles(before.id).count, filesBefore.count + 1, "D's file preserved")
+        XCTAssertTrue(Set(mediaFiles(before.id)).isSuperset(of: filesBefore), "A and C kept")
         XCTAssertFalse(h.model.isAcquiringClips)
     }
 
@@ -442,7 +447,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
             ("cancel", .cancel, .sufficient, nil),
             ("transfer failure", .fail, .sufficient, .replaceFailed),
             ("too long", .fixtures([tooLong]), .sufficient, .addRequiresImportPreparation(.tooLong)),
-            ("storage", .fixtures([fixture]), .insufficient(requiredBytes: 1, usableBytes: 0), .addInsufficientStorage),
+            ("storage", .fixtures([fixture]), .insufficient(requiredBytes: 1, usableBytes: 0), .addImportStorageInsufficient),   // selection-time C0 refusal (R4 §4)
             ("two sources", .fixtures([fixture, tooLong]), .sufficient, .replaceFailed)
         ]
         for (label, script, storage, expected) in cases {
@@ -484,7 +489,7 @@ final class ProjectEditorReplaceTests: XCTestCase {
         XCTAssertNil(lifted, "while a clip is lifted")
         h.model.cancelReorder()
         XCTAssertEqual(h.selector.selectionCount, 0, "picker never presented")
-        for id in h.ids { XCTAssertTrue(h.model.deleteClip(id: id)) }
+        for id in h.ids { await XCTAssertTrueAsync(await h.model.deleteClip(id: id)) }
         XCTAssertNil(h.model.selectedClipID); XCTAssertFalse(h.model.canReplaceSelectedClip)
         let none = await h.model.replaceSelectedClip()
         XCTAssertNil(none, "no selection")
@@ -507,21 +512,24 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let repository = FailableProjectRepository()
         try repository.create(project)
         let selector = ProbingSelector()
-        let acquisition = EditorClipAcquisition(mediaStore: store, mediaSelector: selector, storageGate: FakeProjectStorageGate(), appender: ProjectClipAppendCoordinator(mediaStore: store, validator: Phase5ReadyMediaValidator(inspector: FakeProjectMediaInspector(.ready())), storage: FakeProjectStorageGate()))
+        let acquisition = EditorClipAcquisition(mediaStore: store, mediaSelector: selector, storageGate: FakeProjectStorageGate(), appender: ProjectClipAppendCoordinator(mediaStore: store, validator: Phase5ReadyMediaValidator(inspector: FakeProjectMediaInspector(.ready())), storage: FakeProjectStorageGate()), lifecycle: ProjectLifecycleOperationGate())
         let model = ProjectEditorModel(project: project, repository: repository, thumbnails: FakeClipThumbnailProvider(), acquisition: acquisition, availability: CommittedMediaAvailabilityChecker(resolver: store))
         await model.loadThumbnails(displayScale: 2)
         model.select(project.clips[1].id)
-        model.moveClipLater(id: project.clips[1].id)                                       // history for canUndo
+        await model.moveClipLater(id: project.clips[1].id)                                       // history for canUndo
         var observed: [Bool] = []
         var addAttempt: Task<Int, Never>?
+        var editAttempts: [Task<Bool, Never>] = []
         selector.probe = {
             observed = [model.isReplacingClip, model.isAcquiringClips, model.isAddingClips, model.canUndo, model.canRedo, model.canDeleteSelectedClip,
-                        model.canAddClips, model.canReplaceSelectedClip, model.deleteSelectedClip(), model.undo(), model.beginReorder(clipID: project.clips[0].id)]
+                        model.canAddClips, model.canReplaceSelectedClip, model.beginReorder(clipID: project.clips[0].id)]
+            editAttempts = [Task { await model.deleteSelectedClip() }, Task { await model.undo() }]
             addAttempt = Task { await model.addClips() }
         }
         let result = await model.replaceSelectedClip()
         XCTAssertNil(result)
-        XCTAssertEqual(observed, [true, true, false, false, false, false, false, false, false, false, false], "nothing may race the Replace transaction")
+        XCTAssertEqual(observed, [true, true, false, false, false, false, false, false, false], "nothing may race the Replace transaction")
+        for attempt in editAttempts { await XCTAssertFalseAsync(await attempt.value, "Delete / Undo refused during Replace") }
         let added = await addAttempt?.value
         XCTAssertEqual(added, 0)
         XCTAssertEqual(selector.limits, [1], "a second picker (Add) was never presented")
@@ -537,25 +545,25 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let d = try await replaceB(h)
         let (a, b, c) = (h.ids[0], h.ids[1], h.ids[2])
 
-        XCTAssertTrue(h.model.beginReorder(clipID: d.id)); h.model.previewReorder(toIndex: 0); h.model.commitReorder()   // D A C
+        XCTAssertTrue(h.model.beginReorder(clipID: d.id)); h.model.previewReorder(toIndex: 0); _ = await h.model.commitReorder()?.value   // D A C
         XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, a, c])
         XCTAssertEqual(h.model.undoStack.map(\.kind), [.replace, .reorder])
-        XCTAssertTrue(h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
-        XCTAssertTrue(h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, b, c])
+        await XCTAssertTrueAsync(await h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
+        await XCTAssertTrueAsync(await h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, b, c])
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [d.id])
-        XCTAssertTrue(h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
-        XCTAssertTrue(h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, a, c])
+        await XCTAssertTrueAsync(await h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
+        await XCTAssertTrueAsync(await h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, a, c])
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [b])
-        XCTAssertTrue(h.model.undo()); XCTAssertTrue(h.model.undo())                                                // A B C, clean stacks for part two
-        XCTAssertTrue(h.model.redo())                                                                              // A D C
+        await XCTAssertTrueAsync(await h.model.undo()); await XCTAssertTrueAsync(await h.model.undo())                                                // A B C, clean stacks for part two
+        await XCTAssertTrueAsync(await h.model.redo())                                                                              // A D C
 
-        XCTAssertTrue(h.model.deleteClip(id: a))                                                                   // D C
+        await XCTAssertTrueAsync(await h.model.deleteClip(id: a))                                                                   // D C
         XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, c])
         XCTAssertEqual(h.model.undoStack.map(\.kind), [.replace, .delete])
-        XCTAssertTrue(h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
-        XCTAssertTrue(h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, b, c])
-        XCTAssertTrue(h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
-        XCTAssertTrue(h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, c])
+        await XCTAssertTrueAsync(await h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
+        await XCTAssertTrueAsync(await h.model.undo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, b, c])
+        await XCTAssertTrueAsync(await h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [a, d.id, c])
+        await XCTAssertTrueAsync(await h.model.redo()); XCTAssertEqual(h.model.orderedClips.map(\.id), [d.id, c])
         XCTAssertEqual(Set(h.model.project.deletedClips.map(\.id)), [a, b])
         XCTAssertEqual(h.model.project.durableClips.count, 4)
         XCTAssertEqual(mediaFiles(h.model.project.id).count, 3, "A, C, D files all retained in-session")
@@ -565,9 +573,9 @@ final class ProjectEditorReplaceTests: XCTestCase {
         let fixture = try await TestMediaFixtures.shared.portrait(seconds: 2)
         let h = try await makeEditor(script: .fixtures([fixture]))
         let d = try await replaceB(h)
-        XCTAssertTrue(h.model.undo())
+        await XCTAssertTrueAsync(await h.model.undo())
         XCTAssertTrue(h.model.canRedo)
-        XCTAssertEqual(h.model.moveClipLater(id: h.ids[0]), 2)                                                     // B A C
+        await XCTAssertEqualAsync(await h.model.moveClipLater(id: h.ids[0]), 2)                                                     // B A C
         XCTAssertFalse(h.model.canRedo, "abandoned Replace future discarded")
         XCTAssertEqual(h.model.project.deletedClips.map(\.id), [d.id], "D stays durable pending in-session")
         await assertFileExists(store, d.mediaRelativePath, true, "no cleanup inside the session")
@@ -635,5 +643,61 @@ final class ProjectEditorReplaceTests: XCTestCase {
         await assertFileExists(store, d.mediaRelativePath, false)
         XCTAssertEqual(try h.repository.project(id: before.id), before, "B still active + unavailable, A / C untouched")
         XCTAssertEqual(mediaFiles(before.id).count, 2)
+    }
+}
+
+/// Scope guard of the destructive `-uiTestRemoveActiveClipMedia` physical-review fixture: removal is permitted only for an
+/// active Clip of the Project named by `-uiTestRemoveActiveClipMediaProject`.
+@MainActor
+final class UITestActiveClipMediaRemovalTests: XCTestCase {
+    private func project(clips count: Int) throws -> VlogProject {
+        let projectID = UUID()
+        let clips = try (0..<count).map { index -> VlogClip in
+            let clipID = UUID()
+            return try VlogClip(id: clipID, projectID: projectID, sourceKind: .imported,
+                                mediaRelativePath: try ProjectMediaStore.committedMediaPath(projectID: projectID, clipID: clipID),
+                                sourceDuration: .seconds(2), trimDuration: .seconds(2), sortOrder: index)
+        }
+        return try VlogProject(id: projectID, orientation: .portrait9x16, clips: clips)
+    }
+
+    private func arguments(clip: UUID, project: UUID?) -> [String] {
+        ["-uiTestRemoveActiveClipMedia=\(clip.uuidString)"] + (project.map { ["-uiTestRemoveActiveClipMediaProject=\($0.uuidString)"] } ?? [])
+    }
+
+    func testMissingProjectArgumentRefuses() throws {
+        let disposable = try project(clips: 2)
+        let clip = disposable.clips[1].id
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: arguments(clip: clip, project: nil), projects: [disposable]),
+                       .refused(.missingProjectScope, clipLabel: String(clip.uuidString.prefix(8))))
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: arguments(clip: clip, project: nil) + ["-uiTestRemoveActiveClipMediaProject=not-a-uuid"],
+                                                           projects: [disposable]),
+                       .refused(.missingProjectScope, clipLabel: String(clip.uuidString.prefix(8))))
+    }
+
+    func testClipOfADifferentProjectRefuses() throws {
+        let original = try project(clips: 2)
+        let disposable = try project(clips: 1)
+        let originalClip = original.clips[0].id
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: arguments(clip: originalClip, project: disposable.id),
+                                                           projects: [disposable, original]),
+                       .refused(.notInNamedProject, clipLabel: String(originalClip.uuidString.prefix(8))))
+        let unknown = UUID()
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: arguments(clip: unknown, project: disposable.id), projects: [disposable, original]),
+                       .refused(.notAnActiveClip, clipLabel: String(unknown.uuidString.prefix(8))))
+    }
+
+    func testMatchingProjectPermitsRemovalOfExactlyThatClipsCanonicalFile() throws {
+        let original = try project(clips: 2)
+        let disposable = try project(clips: 2)
+        let clip = disposable.clips[1]
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: arguments(clip: clip.id, project: disposable.id), projects: [original, disposable]),
+                       .remove(path: clip.mediaRelativePath, projectID: disposable.id, clipID: clip.id))
+    }
+
+    func testNoClipArgumentNeverPermitsRemoval() throws {
+        let disposable = try project(clips: 1)
+        XCTAssertEqual(UITestActiveClipMediaRemoval.decide(arguments: ["-uiTestRemoveActiveClipMediaProject=\(disposable.id.uuidString)"], projects: [disposable]),
+                       .refused(.invalidClipArgument, clipLabel: "-"))
     }
 }

@@ -21,8 +21,26 @@ extension CameraDuration {
         let index = all.firstIndex(of: self) ?? 0
         return [index > 0 ? all[index - 1] : nil, self, index < all.count - 1 ? all[index + 1] : nil]
     }
-    var accessibilityValueText: String { "\(rawValue) second\(rawValue == 1 ? "" : "s")" }
+    var accessibilityValueText: String { rawValue == 1 ? L("1 second") : L("%lld seconds", rawValue) }
 }
+/// The app-level camera preference for the selected maximum duration (ADR-029 clarification 2026-11-24). It stores
+/// the number of seconds — never a display label — so the choice survives a language change.
+@MainActor
+protocol CameraDurationPreferenceStoring: AnyObject {
+    /// The stored value as written, or nil when nothing is stored (it may be out of range; the model validates).
+    func storedDurationSeconds() -> Int?
+    func storeDurationSeconds(_ seconds: Int)
+}
+
+@MainActor
+final class UserDefaultsCameraDurationPreference: CameraDurationPreferenceStoring {
+    static let key = "com.mellow.camera.selectedDurationSeconds"
+    private let defaults: UserDefaults
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    func storedDurationSeconds() -> Int? { defaults.object(forKey: Self.key) as? Int }
+    func storeDurationSeconds(_ seconds: Int) { defaults.set(seconds, forKey: Self.key) }
+}
+
 enum CameraReadiness: Equatable {
     case permissionPending, denied, restricted, preparing, ready, mismatch, unavailable, interrupted, inactive
     /// A capture is in flight (preparing → savingToPhotos). Posture is not re-evaluated until it ends.
@@ -40,9 +58,19 @@ final class CameraModel {
     private(set) var deviceOrientation: CameraDeviceOrientation = .unknown
     /// Last definite posture, preserved while the device is face up/down or a reading settles.
     private(set) var stablePosture: CameraDeviceOrientation?
+    /// The last EXPLICIT physical reading — anything the device actually reported (upright, upside down, landscape,
+    /// face up, face down), never `.unknown` / `.unstable`. Recording start only (ADR-033 amendment 2026-11-24).
+    private(set) var lastExplicitPosture: CameraDeviceOrientation?
+    /// Non-nil only during an orientation-reporting restart of the Camera screen (see `beginOrientationTransition`):
+    /// the upright Portrait confirmed before the restart, usable for starting a recording until the transition ends.
+    private(set) var transitionPosture: CameraDeviceOrientation?
     private(set) var interfaceOrientation: CameraInterfaceOrientation = .unknown
     private(set) var presentation = CameraPreviewPresentation()
-    var selectedDuration: CameraDuration = .three
+    /// The selected maximum duration. Starts from the saved app-level preference when it is one of the supported
+    /// 1–5 s presets, otherwise 3 s; every change is saved so the next launch restores it (ADR-029 clarification).
+    var selectedDuration: CameraDuration = .three {
+        didSet { if selectedDuration != oldValue { durationPreference?.storeDurationSeconds(selectedDuration.rawValue) } }
+    }
     private(set) var visible = false
     private(set) var active = false
     private(set) var microphoneAuthorization: MicrophoneAuthorization = .notDetermined
@@ -51,6 +79,12 @@ final class CameraModel {
     @ObservationIgnored private let microphone: any MicrophoneAuthorizationProviding
     @ObservationIgnored private let orientation: any CameraOrientationSource
     @ObservationIgnored private var lifecycle: Task<Void, Never>?
+    @ObservationIgnored private let durationPreference: (any CameraDurationPreferenceStoring)?
+    @ObservationIgnored private var transitionExpiry: Task<Void, Never>?
+    @ObservationIgnored private var isReportingOrientation = false
+    @ObservationIgnored private let transitionGrace: Duration
+    /// How long a reporting restart may keep using the Portrait confirmed before it (ADR-033 amendment).
+    nonisolated static let orientationTransitionGrace: Duration = .seconds(1)
 
 #if DEBUG
     @ObservationIgnored private let startupLog = OSLog(
@@ -67,8 +101,12 @@ final class CameraModel {
         service: any CameraCaptureService,
         orientation: any CameraOrientationSource,
         recording: RecordingCoordinator,
-        microphone: any MicrophoneAuthorizationProviding
+        microphone: any MicrophoneAuthorizationProviding,
+        transitionGrace: Duration = CameraModel.orientationTransitionGrace,
+        durationPreference: (any CameraDurationPreferenceStoring)? = nil
     ) {
+        self.transitionGrace = transitionGrace
+        self.durationPreference = durationPreference
         self.projectOrientation = projectOrientation
         self.service = service
         self.orientation = orientation
@@ -76,6 +114,8 @@ final class CameraModel {
         self.microphone = microphone
         authorization = service.authorization
         sessionState = service.state
+        // A missing, non-numeric or out-of-range stored value falls back to 3 s (property observers do not run here).
+        if let saved = durationPreference?.storedDurationSeconds().flatMap(CameraDuration.init(rawValue:)) { selectedDuration = saved }
         microphoneAuthorization = microphone.authorization
         service.stateDidChange = { [weak self] state in
 #if DEBUG
@@ -103,7 +143,7 @@ final class CameraModel {
     var isMicrophoneMuted: Bool { microphoneAuthorization != .authorized }
     var shutterEnabled: Bool {
         switch recording.phase {
-        case .idle: return readiness == .ready
+        case .idle: return readiness == .ready && canStartRecording
         case .recording: return true
         case .preparing, .finishing, .savingToPhotos: return false
         }
@@ -113,12 +153,11 @@ final class CameraModel {
     func shutterTapped() async {
         switch recording.phase {
         case .idle:
-            guard readiness == .ready else { return }
-            // One canonical posture decision (ADR-033): the same accepted `capturePosture` that made
-            // the shutter ready admits the recording. The raw device reading is transiently
-            // `.unknown` / `.unstable` after every orientation restart (navigation round trips), and
-            // forwarding it made an enabled shutter refuse silently until the phone moved.
-            await recording.record(maximum: selectedDuration, posture: capturePosture)
+            // One orientation decision for the enabled state and the tap (ADR-033 amendment 2026-11-24): the
+            // posture that enabled the shutter is the one handed to the recording path, so an enabled shutter
+            // never refuses silently and a disabled one never starts.
+            guard readiness == .ready, let posture = recordingStartPosture, posture.matches(projectOrientation) else { return }
+            await recording.record(maximum: selectedDuration, posture: posture)
         case .recording:
             await recording.requestStop(.userRequested)
         case .preparing, .finishing, .savingToPhotos:
@@ -183,6 +222,16 @@ final class CameraModel {
         if let stablePosture { return stablePosture }
         return interfaceOrientation.provisionalPosture
     }
+    /// The physical posture a NEW recording may start from, or nil (ADR-033 amendment 2026-11-24):
+    /// a confirmed physical reading wins; while the reading is `.unknown` / `.unstable`, only an active
+    /// reporting-restart transition may stand in with the Portrait confirmed before it. A Portrait interface
+    /// alone is never enough, and face up / face down never start a recording.
+    var recordingStartPosture: CameraDeviceOrientation? {
+        if deviceOrientation.isDefinite { return deviceOrientation }
+        if deviceOrientation == .unknown || deviceOrientation == .unstable { return transitionPosture }
+        return nil
+    }
+    var canStartRecording: Bool { recordingStartPosture?.matches(projectOrientation) == true }
     var canFlip: Bool { visible && active && sessionState.isRunning && sessionState.canSwitch && !recording.isActive }
     var canZoom: Bool { visible && active && sessionState.isRunning && sessionState.position == .rear }
     var isPortraitProject: Bool { projectOrientation == .portrait9x16 }
@@ -196,7 +245,7 @@ final class CameraModel {
         #if DEBUG
         stopStartupMeasurementIfNeeded()
         #endif
-        orientation.stop()
+        stopOrientationReporting()
         if recording.isActive { Task { await recording.requestStop(.appInactive) } }
         reconcile()
     }
@@ -206,12 +255,16 @@ final class CameraModel {
 #if DEBUG
             beginStartupMeasurement()
 #endif
+            if !isReportingOrientation {
+                isReportingOrientation = true
+                beginOrientationTransition()
+            }
             orientation.start { [weak self] in self?.receivePosture($0) }
         } else {
             #if DEBUG
             stopStartupMeasurementIfNeeded()
             #endif
-            orientation.stop()
+            stopOrientationReporting()
             // Never record in the background: finalize now, save if ≥ 1.0s, else discard.
             if recording.isActive { Task { await recording.requestStop(.appInactive) } }
         }
@@ -221,6 +274,44 @@ final class CameraModel {
     private func receivePosture(_ posture: CameraDeviceOrientation) {
         deviceOrientation = posture
         if posture.isDefinite { stablePosture = posture }
+        // Any explicit reading ends the transition exception at once: upright Portrait takes over as a confirmed
+        // reading, and face up / face down / landscape / upside down clear it. `.unknown` / `.unstable` neither
+        // end nor extend it — its deadline was fixed when it began.
+        if posture != .unknown && posture != .unstable {
+            lastExplicitPosture = posture
+            endOrientationTransition()
+        }
+    }
+
+    // MARK: - Orientation transition exception (ADR-033 amendment 2026-11-24)
+
+    /// STARTS the exception: orientation reporting is (re)started because the Camera screen became visible and
+    /// active again — returning from Projects, or the app returning to the foreground — and the last explicit
+    /// physical reading before reporting stopped was upright Portrait. The restarted source reports `.unknown` /
+    /// `.unstable` until its next sample; during that gap the earlier Portrait may start a recording.
+    /// ENDS, whichever comes first: the first explicit reading (`receivePosture`), `transitionGrace` after it
+    /// began (a fixed deadline that further `.unknown` readings do not move), or reporting stopping again.
+    private func beginOrientationTransition() {
+        endOrientationTransition()
+        guard lastExplicitPosture == .portrait else { return }
+        transitionPosture = .portrait
+        let grace = transitionGrace
+        transitionExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: grace) } catch { return }
+            self?.transitionPosture = nil
+        }
+    }
+
+    private func endOrientationTransition() {
+        transitionExpiry?.cancel()
+        transitionExpiry = nil
+        transitionPosture = nil
+    }
+
+    private func stopOrientationReporting() {
+        orientation.stop()
+        isReportingOrientation = false
+        endOrientationTransition()
     }
     func updateInterface(_ value: CameraInterfaceOrientation) {
         interfaceOrientation = value

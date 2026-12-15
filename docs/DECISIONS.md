@@ -1171,6 +1171,10 @@ ADR-020의 Transactional Commit / Recovery, ADR-021의 Project Validity / Late R
 
 **Clarification (ADR-042, 2026-09-17):** "Import Estimate는 선택된 최대 10초(→5초) Source Segment …"에서 Estimate의 기준 Source는 이제 전체 Duration이 5초 이하인 Photos Source 전체다(Segment Selection 없음). System PhotosPicker는 Photos Read 권한 없이 선택 File 전체를 Mellow 임시 영역으로 전송하므로 그 임시 복사본은 Operation Lifetime의 Transient Peak에 포함되고 Commit 이후 보관하지 않는다. 정확한 Formula / Reserve는 여전히 Phase 6 Technical Gate Pending이다.
 
+**Clarification (ADR-050 OC-5 Option A, 2026-11-23, 사용자 승인 — Phase 6 V1):** 위 Clarification의 "그 임시 복사본"은 Mellow가 소유한 Transfer 복사본(`tmp/ProjectMediaTransfer`에 만든 뒤 같은 Volume Rename으로 Operation Workspace에 옮기는 File)을 뜻한다. 이 복사본은 C0에서 Source Logical 크기로 한 번 계산하며 Rename이 성공하면 Workspace에서 다시 계산하지 않는다(Rename 실패 시의 Copy Fallback만 C0a에서 따로 검사). System Provider File은 Mellow 소유 Disk 사용으로 계산하지 않으며 그 위치 · Volume · 해제 시점 · Block 공유 여부 · 재Encoding 여부는 관측되지 않은 미지 사항으로 기록한다. 이 해석은 독립적으로 명시된 기기 확인(ADR-050 필수 Integration Gate, ROADMAP Phase 6 Physical Device Test)을 충족하거나 면제하지 않는다(세부: ADR-050 050-C "OC-5 Option A").
+
+**Clarification (2026-11-24, 소유자 승인 — V1 Capture Storage Rule):** Direct Recording의 V1 Storage Preflight는 Estimate + Reserve 계산이 아니라 고정 최소 여유 공간 하나다 — Recording File을 만들기 전에 Staging Volume이 보고하는 Available Capacity(`volumeAvailableCapacityForImportantUsage`)가 200 MiB(209,715,200 bytes) 이상이어야 한다. 정확히 200 MiB는 통과하고, 그보다 작거나 값을 읽을 수 없으면 Recording을 시작하지 않으며(Staging File 없음) `Not enough storage` / `Free up space on your iPhone to record.` / `OK`를 표시한다. 이 값은 Phase 4 구현(`dbc1f9d`, `RecordingPolicy.minimumUsableStorageBytes`)에 이미 있던 것을 V1 정책으로 승인한 것이며, 이 ADR과 ROADMAP "Recording Storage Technical Gate"가 Pending으로 남겨 둔 Recording Estimate Formula · Capture Bitrate 상수 · Reserve는 V1에서 쓰지 않는다. 256 MiB Import Reserve(ADR-050)는 Photos Import 전용의 별개 정책이다.
+
 ## Context
 
 Recording, Photos Import / Normalization과 Export는 Operation Lifetime 동안 동시에 필요한 Staging, Intermediate, Final 및 Recovery Media의 특성이 서로 다르다.
@@ -1565,6 +1569,8 @@ Phase 6 Import와 Phase 7 Trim은 길이 제한 없는 Source와 정수 Preset�
 
 Preset의 App Relaunch 이후 유지, Project별 기억 여부와 Preset 변경의 기존 Clip 영향은 이 결정에서 확정하지 않고 Phase 4 구현 전 Gate에 남긴다.
 
+**Clarification (2026-11-24, 소유자 승인 — 선택한 Duration의 기억):** 사용자가 마지막으로 선택한 최대 Duration을 App-level Camera Preference로 저장하고 다음 실행에서 복원한다 — OS가 Background의 App을 종료한 뒤 다시 실행한 경우도 같다. 저장된 유효한 선택이 없으면 3초를 쓴다. 저장 값은 초 단위 정수이며 표시 Label과 무관하므로 App 언어가 바뀌어도 선택이 유지된다; 지원되는 1–5초 Preset이 아닌 값(범위 밖 · 숫자가 아님)은 무시하고 3초를 쓰며 다음 유효한 선택이 덮어쓴다. 이 Preference는 Project별이 아니고(Recording은 Project에 속하지 않는다 — ADR-033) 이미 촬영된 Clip에 영향을 주지 않는다. 구현: `UserDefaults` Key `com.mellow.camera.selectedDurationSeconds`(`CameraDurationPreferenceStoring`). 이로써 위 문장이 남긴 Gate가 해결된다.
+
 Selector Placement / Camera Control Layout은 Phase 3 Structural UX Gate에서 결정한다.
 
 기존 승인된 Haptic, Audio, Circular Progress와 Countdown 정책은 변경하지 않으며 새로운 Animation / Timing / Haptic 동작을 만들지 않는다.
@@ -1803,6 +1809,8 @@ Phase 3의 Landscape Camera Layout, Control Rail, Landscape 전용 Physical Vali
 
 # ADR-033 — Capture-First Recording, Photos Save, and Single-Project V1 Policy
 
+> **Revision 1 (2026-10-02, 사용자 승인 — ADR-050 OD-14 (a)):** 아래 "Safe Atomic Project Replacement"의 5–9단계는 역사 기록이며, 현재 계약은 그 절 끝의 Revision 1(B 삽입과 A Metadata 삭제를 하나의 Save로 Commit, "failed replacement" 불변식 범위 축소)이다.
+
 > **Clarification (ADR-046, 2026-09-18):** Mellow 직접 촬영의 출력 Format은 QuickTime `.mov` · H.264 · SDR · 1080p 30 fps로 고정되며 Capture Session 구성 시 H.264를 명시 요청하고 불가 시 안전 실패한다(HEVC / ProRes Fallback 없음). 이 ADR의 Recording / Photos Save / Single-Project 정책은 변경되지 않는다.
 
 **Date:** 2026-09-14
@@ -1841,6 +1849,8 @@ Camera Capture와 Vlog Project 구성은 서로 다른 책임이며, 사용자�
 - `Mellow V1 retains only the most recently committed editable Project.`
 - V1은 편집 가능한 저장 Project를 최대 하나만 유지하며 Multi-project Grid / Browser를 V1 Primary Projects Flow로 노출하지 않는다.
 - 이는 V1 Product 동작 제한이며 Domain / Schema를 하나의 Project로 제한하는 파괴적 Migration이 아니다. 이후 Version은 Multi-project를 복원할 수 있다.
+- **Clarification (2026-11-24, 소유자 승인 — 명시적 삭제 뒤의 불러오기 대상, ADR-036 Revision 1과 함께 읽는다):** 사용자가 현재 저장 Project를 명시적으로 삭제해 그 삭제가 Commit되면 Projects 화면은 저장 Project가 없는 기존 빈 상태로 돌아간다 — `기존 프로젝트 불러오기`는 비활성, `더 보기` Menu는 없음, `새 프로젝트 시작`은 사용 가능이다. 이 상태는 재실행 뒤에도 유지되며, 이전 Build가 남긴 더 오래된 Project가 저장소에 있어도 그것이 불러오기 대상이 되지 않는다. 그 오래된 Project들의 Row · Clip · Media는 지우지 않고 보존한다; 보존된 Project는 계속 Disk 공간을 차지하며 V1 UI로는 접근할 수 없다(이후 Multi-project 복원 결정에 속한다). 사용자가 나중에 새 Project를 Commit하면 그 Project가 불러오기 대상이 되고, 새 Project 만들기를 취소하거나 실패하면 빈 상태가 그대로 남는다. "가장 최근에 Commit된 편집 가능 Project"는 이 규칙으로 불러오기 대상에서 제외되지 않은 Project 가운데 가장 최근 것을 뜻하며, Projects 화면 · 불러오기 · 대체와 삭제 직전의 Target 재확인이 같은 규칙을 쓴다. 삭제가 Commit되지 않으면 그 Project가 그대로 불러오기 대상이다. 기존 설치는 Upgrade 뒤에도 사용자가 성공적으로 삭제하기 전까지 현재 Project를 그대로 유지한다.
+- **구현(2026-11-24):** 불러오기 자격은 SwiftData Schema가 아니라 Store File 옆의 작은 기록(`<store>.load-eligibility.json`)에 둔다 — 그 Store에만 적용되고 Schema Migration이 없으며 기록이 없으면 아무것도 제외되지 않는다(기존 설치). 현재 Project를 삭제할 때 Repository가 Row 삭제 **전에** "이 ID가 삭제되면 그때 존재하던 다른 Project들을 제외한다"는 대기 기록을 쓰고, 이 기록은 그 Row가 부재일 때만 효력이 있다: 삭제가 Commit되지 않으면 아무것도 제외되지 않고, Commit되면 기록 정리 전에 Process가 끝나거나 Media 정리가 실패해도 제외가 유지된다. `loadableProjects()`(Projects 화면 · 불러오기 · 대표 Thumbnail)와 `observeCurrentProjectID()`(대체 · 삭제 직전 Target 재확인)가 같은 규칙을 쓰며, `recentProjects()`는 모든 Row를 그대로 돌려주므로 Startup Recovery와 Pending Clip 정리는 보존된 Project를 계속 Media의 소유자로 본다. 기록을 읽을 수 없으면 자격은 "모름"이며 기존 Projects "모름" 상태와 Target 읽기 불가 처리를 따른다. Simulator Test만 실행했다.
 
 ### Camera Projects Entry
 
@@ -1867,6 +1877,21 @@ B 생성이 완료 전에 실패하면 B의 Temporary / Copied Media와 부분 M
 `A failed replacement must never destroy the last valid saved Project.`
 
 Project 삭제 / 대체는 Project Metadata와 Mellow-owned Editing / Materialized Copy만 제거할 수 있으며 사용자 Photos Library의 원본 Camera Clip이나 사용자가 선택한 다른 Photos 원본은 절대 삭제하지 않는다. 이 구현은 Phase 4 Camera Recording이 아니라 Project / Import / Composition Phase가 소유한다.
+
+**Revision 1 (2026-10-02, 사용자 승인 — ADR-050 OD-14 (a), 단일 Save 대체):** 위 1–9의 원문은 역사 기록으로 보존하며, 5–9는 다음으로 대체된다.
+
+5. Project B와 Clip Metadata를 만들고, 저장 전에 B의 모든 Media 존재와 Metadata 변환을 확인한다.
+6. Lifecycle Gate 안에서 A가 여전히 대체 대상인지 다시 확인한 뒤, B의 삽입과 A Metadata(A의 Active와 Pending-deleted Clip Row 포함)의 삭제를 하나의 명시적 Save로 함께 Commit한다.
+7. B의 완전한 저장 상태와 A Metadata의 부재를 확인한다.
+8. 확인되면 B가 새 단일 저장 Project다.
+9. 그 뒤에만 A의 App-managed Editing Media를 제거한다. 확인할 수 없거나 결과가 미확정이면 B와 A의 Media를 제거하지 않는다.
+
+- A가 그 사이 없어졌거나 대체 대상이 아니면 Target 무효화로 처리하며 B만 생성하는 동작으로 바꾸지 않는다.
+- Commit 전에 실패한 대체는 A를 그대로 보존한다.
+- **불변식 범위 축소:** `A failed replacement must never destroy the last valid saved Project.`의 "failed replacement"는 결합 Save가 Commit되기 전의 실패로 한정된다. 결합 Save가 Commit된 뒤에는 A Metadata가 이미 없으므로, 그 뒤의 확인 실패에서 A의 Media를 보존하는 것만으로는 A를 되살릴 수 없다; B를 확인할 수 없거나 B가 쓸 수 없는 Row라면 다음 시작의 기존 Orphan Recovery가 Row 없는 A Directory를 제거하여 A를 잃을 수 있다. 이 잔여 경우는 승인과 함께 받아들여졌다.
+- 하나의 Save 호출은 SQLite Transaction 하나나 강제 종료 · 전원 손실 Atomicity를 보장하지 않는다. 근거는 Exploratory 재구성 경계 측정(비공개 기기 증거 기록)뿐이다.
+- 이 Revision은 ADR-050 050-D 전체, 독립 Read 구현 방법(OD-10), 새 안내 Copy, Startup Cleanup 개정을 승인하지 않는다; 확인 방법과 확인 실패의 Presentation은 Pending이다.
+- **구현 상태(2026-10-02):** Repository API `ProjectRepository.replaceProject(previousID:with:)`가 구현 · Test되었으나 어떤 Coordinator / UI에도 연결되지 않았다. 현재 Production Select Clips 경로(`ProjectCompositionCoordinator.compose`)는 여전히 두 Save(`create` → `deleteProject`)를 쓴다; 연결은 Pending이다. (2026-10-05 갱신: Select Clips `.replacingSaved`는 `replaceProject`에 연결되었고 두 Save Production 분기는 제거되었다 — ADR-050 050-D D8.5b.)
 
 ### Duration
 
@@ -1899,6 +1924,14 @@ Temporary File은 Infrastructure이며 사용자의 Canonical Long-term Original
 
 Camera Recording은 전체 Save 경로가 성공했을 때만 성공 Capture다. Recording은 성공했지만 Photos Save가 실패하면 성공으로 보고하지 않고, Project를 만들지 않고, 보이지 않는 Orphan Staging File을 무기한 남기지 않으며, 복구 가능한 Save Error를 표시하고, Staging Asset은 명시적 Recovery Policy에 따라서만 정리 / 보존한다.
 
+**Clarification (2026-11-24, 소유자 승인 — Photos Save 실패 안내 문구):** Clip을 Photos에 추가하지 못했고 Mellow가 그 Recording을 Staging에 보관한 경우의 안내는 Title `Couldn’t save clip`, Body `Mellow kept this clip and will try to save it to Photos the next time the app starts.`, Action `OK`다(이전 Body `The clip couldn’t be added to Photos. Try again.`를 대체 — 같은 실행 안의 재시도 수단이 없었다). 승인된 Korean Body는 `촬영한 영상은 Mellow에 보관했어요. 다음에 앱을 실행하면 사진 앱에 다시 저장해 볼게요.`다. 이 문구는 File이 보관된 경우에만 쓴다; Photos 권한이 거부된 경우는 권한 전용 설명(`Allow Mellow to add to your Photos library in Settings.`)과 `Open Settings`를 그대로 쓴다. 다음 실행에서의 Recovery 동작(권한이 있으면 한 번 다시 저장, 재생 불가 · 1초 미만이면 삭제, 그 밖에는 보존)은 바뀌지 않았다.
+
+**Localization 상태(2026-11-24 확인):** App Target은 English만 Ship한다 — `knownRegions`는 `en` / `Base`뿐이고 `.lproj` · String Catalog · `CFBundleLocalizations`가 없으며 Build된 App Bundle에도 Localization Resource가 없다. Camera 화면의 문구는 모두 Code의 English Literal이고 App 언어 설정을 따르는 Localization Mechanism이 없다. 따라서 위 Korean Body는 승인 문구로 기록만 되어 있고 Ship되지 않는다. Korean을 App-level Localization으로 추가하는 것은 App 전체(System Alert Button · PhotosPicker 등 System UI의 언어 포함)에 영향을 주는 별도 결정이며 아직 내려지지 않았다.
+
+**Resolved by ADR-051(2026-11-24, 소유자 승인):** 위 Localization 상태는 그 시점의 기록이다. V1은 English와 Korean 두 App 언어를 지원하며 Korean Body는 App 언어가 Korean일 때 표시된다.
+
+**미해결(이 문구 변경으로 해결되지 않음):** 저장이 계속 실패하거나 Photos 권한 거부가 오래 이어지면 Recording이 Staging에 기한 없이 남고 사용자가 그것을 보거나 관리할 방법이 없다 — 위 문단의 "보이지 않는 Orphan Staging File을 무기한 남기지 않으며"와 어긋난다. 보존 기한 · 재시도 횟수 · 사용자가 관리하는 수단은 결정되지 않았다.
+
 `A successful Camera result must correspond to media that actually exists in Photos.`
 
 ### Background / Interruption
@@ -1912,6 +1945,18 @@ Hard Process Crash 시점까지의 저장을 보장하지 않는다. Crash가 �
 ### Recording Start Orientation Gate
 
 Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적 자세가 upright Portrait일 때만 허용하고 Landscape / Face Up / Face Down / Unknown / Unstable에서는 시작을 거부한다. 출력 Orientation을 조용히 회전시키지 않으며 V1은 Portrait-only다. 이는 ADR-023에서 이월된 Recording-start Gate를 해결한다.
+
+**Amendment (2026-11-24, 소유자 승인 — V1 Shutter Orientation Policy, 좁은 개정):** 새 Recording의 시작에만 적용한다.
+
+- 기본 규칙은 그대로다: 기기가 **확인된 물리적 upright Portrait**를 보고할 때만 Shutter가 활성화되고 Recording이 시작된다. Portrait Interface만으로는 충분하지 않다. 새로 실행한 직후에는 물리적 Portrait가 확인되기 전까지 Shutter가 비활성이며, 눕힌 채 실행한 뒤 세워 들면 물리적 측정이 Portrait를 확인하는 즉시 활성화된다.
+- 예외 하나(`67efc2e`가 고친 경우의 보존): 마지막으로 확인된 물리적 자세가 upright Portrait였고 Camera 화면의 Orientation 보고가 다시 시작되면서 측정이 잠깐 끊긴 동안에는, 그 전환 동안에 한해 직전의 Portrait로 Recording을 시작할 수 있다.
+  - **시작:** Camera 화면이 다시 Visible · Active가 되어 Orientation 보고를 (다시) 시작하는 순간 — Projects에서 돌아오거나 App이 Foreground로 돌아올 때 — 이고, 보고가 멈추기 전 마지막 명시적 물리 측정이 upright Portrait였을 때만 시작된다.
+  - **종료(가장 먼저 오는 것):** 다시 시작된 보고의 첫 명시적 측정이 도착함; 시작 시점부터 고정된 1초가 지남; Orientation 보고가 다시 멈춤. 반복되는 Unknown / Unstable 측정은 이 기한을 연장하지 않는다.
+  - Face Up, Face Down, Landscape, Upside-down 측정은 예외를 즉시 없앤다. upright Portrait 측정은 예외를 끝내고 일반 규칙의 확인된 측정이 된다.
+- 전환 밖의 Unknown / Unstable 측정에서는 Recording을 시작할 수 없다(Shutter 비활성). Face Up / Face Down에서는 언제나 시작할 수 없다.
+- Shutter의 활성 상태와 Tap 처리는 같은 판정을 쓴다: 활성화된 Shutter는 반드시 Recording 시작 경로에 도달하고 비활성 Shutter는 시작하지 않는다.
+- 진행 중인 Recording에는 적용하지 않는다(Clip의 Portrait는 시작 시 고정된다). Preview / Readiness 표시(ADR-032 Phase 3 Gate: Definite 자세만 `Rotate your iPhone` 표시)는 바뀌지 않으며, Shutter가 이 규칙으로 비활성일 때 별도 안내 문구는 추가하지 않았다.
+- 구현: `CameraModel.recordingStartPosture` / `canStartRecording`, 전환 예외는 `beginOrientationTransition` / `endOrientationTransition`. Simulator Unit Test만 실행했으며 iPhone 12 확인은 하지 않았다 — 특히 가만히 둔 기기에서 보고 재시작 뒤 Unknown이 1초 넘게 이어지면 Shutter는 기기를 움직일 때까지 비활성으로 보인다.
 
 ### Orientation During Active Recording — Resolved 2026-09-14
 
@@ -2112,6 +2157,25 @@ Canonical 구조:
 **Date:** 2026-09-15
 **Status:** Accepted
 
+**Revision 1 (2026-11-23, 소유자 승인 — F-MVP-010 / ADR-017의 명시적 Project 삭제를 V1에 복원):** 아래 결정의 좁은 개정이다.
+
+- `새 프로젝트 시작`과 `기존 프로젝트 불러오기`는 그대로 이 화면의 두 Primary 선택이며 위치 · 순서 · Style은 바뀌지 않는다.
+- 저장 Project가 있을 때 Projects 화면의 접근 가능한 Menu(Navigation Bar Trailing, Accessibility Label `더 보기`)에 Secondary Action `프로젝트 삭제`를 노출한다. 저장 Project가 없으면 Menu를 표시하지 않는다.
+- 삭제는 화면이 Idle일 때만 허용한다: Select Clips 작업이 진행 중이거나 `다시 시도` 결정을 기다리는 동안, 다른 Alert가 떠 있는 동안, 저장 Project 조회가 "모름"인 동안에는 비활성화한다.
+- 확인: Title `프로젝트를 삭제할까요?`, Message `이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.`, Actions `취소` / `삭제`(Destructive). 확인 없이는 아무것도 지우지 않는다(ADR-017).
+- 확인은 Menu를 연 시점의 Project ID에 묶이며, 삭제 직전에 Lifecycle Gate 안에서 그 ID가 여전히 현재 저장 Project인지 다시 확인한다. 아니면 삭제하지 않는다 — 오래된 확인이 대체된 Project를 지울 수 없다.
+- 삭제는 기존 `ProjectLifecycleOperationGate`와 Repository `deleteProject` 경로를 쓴다. Metadata Row의 부재를 다시 읽어 확인한 뒤에만 그 Project의 Media Directory를 제거한다. Save 결과를 확인할 수 없으면 Media를 보존한다.
+- Media 제거가 실패하거나 도중에 Process가 끝나도 회수할 수 있도록, Metadata를 지우기 전에 그 Project ID에 한정된 삭제 표식을 Mellow Root에 남긴다. 다음 실행은 표식이 있는 ID의 Row가 부재임을 읽어 확인한 경우에만 `Projects/<ID>/`를 제거하고 표식을 지운다 — Row가 0개여도 동작한다. Row가 남아 있으면 표식만 버리고, 읽을 수 없으면 아무것도 하지 않는다. 표식이 없는 Directory에 대한 OD-12 최소 빈 Store 보호는 바뀌지 않는다.
+- Photos 원본과 다른 Project의 Media는 건드리지 않는다. Project 삭제의 Undo는 없다(ADR-038 Non-goal 그대로).
+- 결과 안내(문구 승인 2026-11-24): 세 경우를 구분한다.
+  - 삭제가 확인됨: 안내 없이 화면이 빈 상태(저장 Project 없음)로 바뀐다 — 더 오래된 Project Row가 남아 있어도 같다.
+  - 삭제되지 않았고 기존 Project가 그대로임이 확인됨: `프로젝트를 삭제하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`. 이 안내는 두 경우에만 쓴다 — 삭제 시도 뒤 Row가 남아 있음을 다시 읽어 확인한 경우, 그리고 삭제 표식을 쓰지 못해 Metadata에 손대지 않고 끝낸 경우(직전의 Gate 안 재확인에서 그 Project가 현재 저장 Project임이 확인되어 있다). 두 경우 모두 Media는 건드리지 않았다.
+  - 결과를 확인할 수 없음(삭제 전 현재 저장 Project를 읽지 못했거나, 삭제 시도 뒤 Row를 읽지 못함): 기존 D8.5b 문구 `프로젝트를 확인하지 못했어요` / `프로젝트 화면에서 다시 확인해주세요.` / `확인`. 이때는 삭제되었다고도 그대로라고도 말하지 않으며 Media를 보존한다.
+- OD-7과의 관계: 삭제는 Idle 조건 때문에 Select Clips 작업 중에 누를 수 없고, Editor Add / Replace 중에는 Projects 화면에 갈 수 없다. 따라서 이 Action은 Import 도중의 삭제를 가능하게 하지 않으며 OD-7 Option A의 재검토 조건은 발동하지 않는다. ROADMAP Phase 6의 "Import 중 Project Delete / Replacement" 기기 확인은 그대로 열려 있다.
+- 아래 "표시하지 않는 것" 목록(Project Card, 이름, 날짜, Clip 수 등)은 바뀌지 않는다.
+- 구현(2026-11-23): `ProjectDeletionCoordinator`(Gate 안 Target 재확인 → 표식 → `deleteProject` → Row 부재 Fresh-read → `Projects/<ID>/` 제거 → 표식 제거), `ProjectMediaStore`의 삭제 표식(`PendingProjectDeletions/<ID>`), Startup Maintenance의 `recoverExplicitlyDeletedProjects()`(STEP 12A 뒤 · STEP 12B 앞), Projects 화면의 `더 보기` Menu와 확인 Alert. 확인 Button은 Alert가 닫히기 전에 Project ID를 잡고 화면을 잠근다. Simulator에서만 검증했다(Unit · Integration · UI Test); iPhone 12 확인은 하지 않았다.
+- **이전 Build가 남긴 다른 Project Row — 결정(2026-11-24, 소유자 승인; ADR-033 Clarification):** 현재 Project의 삭제가 Commit되면 더 오래된 Project Row가 저장소에 있어도 화면은 빈 상태로 돌아가고 재실행 뒤에도 그대로다. 오래된 Project의 Row · Clip · Media는 보존되어 Disk 공간을 차지하며 V1 UI로는 접근할 수 없다. 나중에 Commit된 새 Project가 불러오기 대상이 된다. (2026-11-24 관찰 기록: 이 결정 전에는 삭제 직후와 재실행 뒤 모두 오래된 Project가 불러오기 대상이 되었다.)
+
 **Partially Supersedes:** ADR-035의 Projects 화면 **가시 Content / Action Hierarchy만**. ADR-035는 전용 Pushed Projects 화면, `.projectsEntry` Navigation Destination, Back 동작, 대체 확인, ProjectEditor Destination에 대해 계속 Authoritative하다. ADR-034 §1의 Semantic(새 Project 시작 / 저장 Project 이어가기 / 대체 확인)은 유지되며 역사적 기록을 다시 쓰지 않는다.
 
 ## Context
@@ -2166,7 +2230,7 @@ STEP 8 Immersive Editor Timeline은 Leading `+`(Add Clip) 자리를 가진다. �
 - Flow: `ProjectEditor → + → PhotosPicker → 하나 이상 Video 선택 → 선택 항목 전부 Inspect / Validate → 모두 Phase-5-ready이면 Project-owned Copy Materialize → 현재 Project 끝에 Picker 선택 순서대로 Append → Persist / Autosave → Editor Timeline 갱신`. 하나라도 Ready가 아니면 **아무것도 Append하지 않고** 현재 Project는 변경되지 않는다(All-or-nothing).
 - Phase-5-ready 규칙은 ADR-034 §2 / STEP 6 계약을 그대로 재사용한다(0 < duration ≤ 5s, Portrait, ≤1080p-class, ≤30 fps, SDR, Audio 선택; **ADR-042 이후** Import Eligibility 하한은 1.0초이며 1.0초 미만 거부는 Phase 6 구현 요구 — 현재 Validator는 미강제). Non-ready Media는 기존 `requires import preparation` UX를 받으며 조용한 Trim / Crop / Transcode / Normalize / HDR 변환 / Frame-rate 변경을 하지 않는다. Long-source Segment Selection, 4K → 1080p, HDR → SDR, Frame-rate Normalization, Import 편집 준비는 Phase 6 소유로 유지되며 Phase 5가 완전한 Photos Import를 구현했다고 주장하지 않는다. (**ADR-042:** Long-source Segment Selection은 이후 제외되었고 5초 초과 Source의 `.tooLong` 거부가 최종 동작이다; **ADR-043 Revision 1:** Non-portrait Presentation Source(Landscape / Square)의 준비도 제외되어 Preflight Per-item 제외가 최종 동작이다; 나머지 Phase 6 소유 항목은 유지.)
 - Append는 현재 Persisted Project P에 대한 **APPEND** Operation이다: 대체 Project 생성, Safe Atomic Replacement, 또 다른 Current Project 생성, 기존 Clip 삭제, 순서 Reset, Orientation 변경을 하지 않는다. 새 Clip은 현재 논리적 마지막 Clip 뒤에 Picker 선택 순서로 붙는다(`A → B → C` + `D → E` = `A → B → C → D → E`).
-- Transaction 안전성은 STEP 6와 같은 원칙을 따른다: Workspace → Validate → Storage Admission → Materialize → Appended Project State 구성 → Persist → Read-back Verify → Cleanup. Commit 전 실패 시 P는 변경되지 않으며, Persistence 실패 시 부분 Append된 논리 Project를 노출하지 않고, Photos 원본은 건드리지 않는다.
+- Transaction 안전성은 STEP 6와 같은 원칙을 따른다: Workspace → Validate → Storage Admission → Materialize → Appended Project State 구성 → Persist → Read-back Verify → Cleanup. Commit 전 실패 시 P는 변경되지 않으며, Persistence 실패 시 부분 Append된 논리 Project를 노출하지 않고, Photos 원본은 건드리지 않는다. — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다.
 - Picker Cancel: Project Mutation 없음, 새 Clip 없음, Error 없음, 이전 Selection 재사용 없음, Media 잔여물 없음. STEP 6의 Real-picker Session Isolation 수정을 유지한다.
 - UI: 최종 Timeline은 `[ + ] [clip1][clip2][clip3] …`의 Leading Add Clip Control을 가진다. 이 Control은 기능이 구현된 뒤에만 Production에 나타나며 그 전에는 Dead Button도 빈 예약 Gap도 두지 않는다(STEP 8 V4.1 Production 표현 유지). 구현 시 같은 Timeline HStack 앞에 Prepend하며 Layout을 다시 설계하지 않는다.
 - Camera Ownership: Camera 동작은 변하지 않는다. 일반 Camera Recording은 Photos에 저장되고 어떤 Project에도 자동으로 붙지 않으며 현재 Project 소유자를 추론하지 않는다. 사용자는 `ProjectEditor + → PhotosPicker`로 Project Media를 명시적으로 고른다(Capture ≠ Project). Camera로 촬영한 순간도 Photos 저장 후 같은 경로로 Project에 추가한다.
@@ -2236,20 +2300,20 @@ Working Media Codec / Container를 Export Codec / Container와 자동으로 동�
 - 1.0초 미만 Photos Source 거부의 사용자 안내 — Resolved by ADR-042 Revision 2(2026-09-17): `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`.
 - 다중 선택의 Duration-ineligible 항목 처리와 통합 안내 — Resolved by ADR-042 Revision 3(2026-09-17): Per-item Filtering, `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`, Accepted Set Atomicity, Replace는 단일 후보.
 - Landscape / Square(Non-portrait) Photos Source 처리 — Resolved by ADR-043 + Revision 1(2026-09-18): V1 미지원, Presentation Geometry `presentationHeight > presentationWidth` 기준 Preflight Per-item 제외, Non-portrait만 제외 시 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.` / 단일 후보 · Replace `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.` / 복합 사유는 기존 통합 안내; Square Pending 없음.
-- Capture Codec 불변조건과 Photos Import Codec 경계 — Resolved by ADR-046(2026-09-18): Mellow 촬영 = QuickTime `.mov` · H.264 · SDR(명시 요청, Fallback 없음, 불가 시 안전 실패); Import는 H.264(`avc1` / `avc3`) · HEVC(`hvc1` / `hev1`) Family만, ProRes / ProRes RAW / MJPEG / 기타 / Unknown은 Preflight Unsupported(기존 Invalid / Unsupported Copy, Codec별 문구 없음); Preflight 순서 Duration → Invalid → Container → **Codec** → Orientation → Normalization. *(ADR-048(2026-09-30): Orientation 다음에 Working-raster Feasibility → Audio Facts 단계가 삽입되고 Normalization 사유 끝에 Audio Transcode가 추가되었다.)* Production 구현(Step 1 Classifier, Capture Enforcement)은 미완.
-- Phase 6 Working Media Technical Gate(Codec / Container 출력, SDR Tagging, Tone-mapping 메커니즘, Raster Scale-down, Cancellation Cleanup, HDR → SDR 기기 검증) — Resolved by ADR-045(2026-09-18): QuickTime H.264 High 8-bit 709 / 709 / 709, 1080p-class Portrait Bounding Box, ≤ 30 fps, Identity Transform, AAC Passthrough; Tone-mapping = AVFoundation Compositor(Composition 709); `.current` 획득 전제; AVE 단독 비신호; Contract는 Normalization 출력만; Duration +1 Frame 허용; Evidence Branch `spike/06-media-technical-gate` @ `04d83612`. **Pending 유지:** Upscaling Policy, Storage Formula / Reserve, Recovery 깊이, Retry / Progress 메커니즘. Phase 6 Production 구현은 미완. — **ADR-048(2026-09-30):** AAC Passthrough는 AAC Source에만 적용되고 non-AAC는 AAC-LC 변환, Cadence Fallback과 Working-raster Feasibility 추가. — **ADR-049(2026-10-01):** Tone-mapping = 내장 Compositor는 Full-aperture Source에 유지; Non-full Clean Aperture는 SDR Rec.709만 Geometry 전용 정규화, 그 밖은 Preflight 거부.
+- Capture Codec 불변조건과 Photos Import Codec 경계 — Resolved by ADR-046(2026-09-18): Mellow 촬영 = QuickTime `.mov` · H.264 · SDR(명시 요청, Fallback 없음, 불가 시 안전 실패); Import는 H.264(`avc1` / `avc3`) · HEVC(`hvc1` / `hev1`) Family만, ProRes / ProRes RAW / MJPEG / 기타 / Unknown은 Preflight Unsupported(기존 Invalid / Unsupported Copy, Codec별 문구 없음); Preflight 순서 Duration → Invalid → Container → **Codec** → Orientation → Normalization. *(ADR-048(2026-09-30): Orientation 다음에 Working-raster Feasibility → Audio Facts 단계가 삽입되고 Normalization 사유 끝에 Audio Transcode가 추가되었다.)* ~~Production 구현(Step 1 Classifier, Capture Enforcement)은 미완.~~ 구현 상태(2026-10-02): Classifier Codec Family 판정 `efbcff9`(모든 Format Description 판정은 `da1f337`), Capture Enforcement `bfc4451`; Import 흐름 연결은 미구현.
+- Phase 6 Working Media Technical Gate(Codec / Container 출력, SDR Tagging, Tone-mapping 메커니즘, Raster Scale-down, Cancellation Cleanup, HDR → SDR 기기 검증) — Resolved by ADR-045(2026-09-18): QuickTime H.264 High 8-bit 709 / 709 / 709, 1080p-class Portrait Bounding Box, ≤ 30 fps, Identity Transform, AAC Passthrough; Tone-mapping = AVFoundation Compositor(Composition 709); `.current` 획득 전제; AVE 단독 비신호; Contract는 Normalization 출력만; Duration +1 Frame 허용; Evidence Branch `spike/06-media-technical-gate` @ `04d83612`. **Pending 유지:** Upscaling Policy, Storage Formula / Reserve, Recovery 깊이, Retry / Progress 메커니즘. Phase 6 Production 구현은 미완. 구현 상태(2026-10-02): Working Media Contract · Plan(`75c2cb9`)과 Normalizer · Cadence Scheduler · Output Validator(`da1f337`) 구성요소 구현 · 검증; 사용자 Import 흐름 · Storage · Progress · Retry 연결은 미구현. — **ADR-048(2026-09-30):** AAC Passthrough는 AAC Source에만 적용되고 non-AAC는 AAC-LC 변환, Cadence Fallback과 Working-raster Feasibility 추가. — **ADR-049(2026-10-01):** Tone-mapping = 내장 Compositor는 Full-aperture Source에 유지; Non-full Clean Aperture는 SDR Rec.709만 Geometry 전용 정규화, 그 밖은 Preflight 거부.
 - Photos Import Source Container Eligibility — Resolved by ADR-044(2026-09-18): 실제 Container가 QuickTime Movie인 Source만 V1 Import 허용(H.264 / HEVC 모두), MP4 / ISO BMFF / 기타 / Unknown Container는 신뢰성 있는 Inspection(확장자 아님) 기반 Preflight Per-item 제외(기존 Invalid / Unsupported 범주, `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.` / 복합 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`), Remux / Container 변환 없음; 단일 후보 / Replace의 Unsupported-media 안내 — Resolved by ADR-044 Revision 1(2026-09-18): `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`, Replace 후보 거부 + 기존 Clip · Media · Metadata · 순서 · Slot 보존.
 - Phase 6 Normalization-required Import의 진입 / 진행 / 실패 / Retry Presentation, Storage 부족 Presentation, Preflight 판별 Invalid Media Filtering, 통합 안내 우선순위, Accepted Set 경계 — Resolved by ADR-042 Revision 4(2026-09-17): 자동 진입 + Blocking Preparation Sheet `영상을 준비하고 있어요` / `잠시만 기다려주세요.` / `2/5` Progress / `취소`, Runtime 실패 `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.` / `다시 시도` / `취소`, Storage 부족 `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`, Invalid 제외 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`, 복합 제외 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`. Phase 6 Structural UX Gate 해결.
-- Phase 6 Preparation의 Export Session / Cancellation API, Aggregate Progress 계산, Retry Source-handle 메커니즘, Filesystem Free-space API / Race 처리 — Pending, Phase 6 Technical Gate(구현 세부사항).
+- Phase 6 Preparation의 Export Session / Cancellation API, Aggregate Progress 계산, Retry Source-handle 메커니즘, Filesystem Free-space API / Race 처리 — Pending, Phase 6 Technical Gate(구현 세부사항). (2026-10-06 갱신: D7b 참조 5항 — Aggregate Progress 계산이 결정되었다.)
 - Import Durable Operation Identity / Recovery 깊이와 ADR-039 STEP 12B Orphan Predicate 확장 — Resolved by ADR-047(2026-09-18): Process 종료 후 Resume 없음, Durable Resumable Operation ID 없음, Workspace UUID는 Ephemeral, Repository Row가 Commit; 버려진 Workspace / 부분 출력은 기존 STEP 12B 시작 시 Sweep으로 정리(Predicate 확장 없음), 사용자는 Import를 다시 시작한다.
 - Phase 6 Working Media Raster / Interrupted-Normalization Recovery — Resolved by ADR-047(2026-09-18): No Upscaling + No Resume(위 두 항목 참조).
 - non-AAC Source Audio 처리와 Working Media Audio 설정 — Resolved by ADR-048(2026-09-30): Audio 없음 → 출력 Audio 없음(무음 합성 없음); AAC → Passthrough(Normalization 사유 아님); 알려진 non-AAC → 새 사유 `audioTranscode`(순서 HDR → Frame Rate → Raster → Audio Transcode, 유일한 사유 가능)로 AAC-LC 48 kHz, Mono 96 kbps / 2채널 이상 Stereo 128 kbps(2채널 초과는 명시적 Stereo Downmix); 알 수 없거나 모순된 Audio Facts → Preflight 기존 Invalid / Unsupported 범주 거부. Export Audio 결정 아님.
 - 짝수 정렬 후 Portrait이 아닌 Working Raster(근사 정사각형 Portrait Source) — Resolved by ADR-048(2026-09-30): Orientation 판정은 그대로, Orientation 다음 · Normalization 사유 이전의 Working-raster Feasibility 단계가 ADR-047 알고리즘 결과 `outputHeight > outputWidth`를 요구하고 실패 시(예: 1080×1081 → 1080×1080) Preflight 기존 Invalid / Unsupported 범주로 거부; Crop / Pad / 늘리기 / 여백 우회 없음, 새 안내 없음.
 - `minFrameDuration` 부재 시 출력 Frame Duration — Resolved by ADR-048(2026-09-30): 유효한 `minFrameDuration` → `max(minFrameDuration, 1/30)`; 없으면 유한하고 0보다 큰 Nominal Frame Rate로 `max(1 / nominalFrameRate, 1/30)`; 둘 다 없으면 `1/30`. 새 Normalization 사유 없음, 거부 사유 아님, 30 fps 초과 출력 없음.
-- Non-full Clean Aperture Source의 정규화와 Tone-mapping 경로 — Resolved by ADR-049(2026-10-01): 사유 없음 → Fast-path Copy(Aperture 무관); 사유 + Full Aperture → ADR-045 §4 내장 Compositor; 사유 + Non-full + 신뢰성 있는 SDR Rec.709 → Geometry 전용 정규화(Crop · Padding 없음); 사유 + Non-full + HDR / Wide-color / SDR 미증명 → Preflight 기존 Invalid / Unsupported 범주 거부(새 안내 없음). Custom Compositor Pre-conversion은 Tone-mapping으로 승인되지 않음. Production 구현은 미완.
-- 여러 Video Format Description의 합의와 Normalization Transform Eligibility — Resolved by ADR-049 Revision 1(2026-10-01): 사유가 있는 항목만 모든 관련 Description의 Aperture 상태 · Geometry · (Case C에서) SDR Rec.709 증명이 합의해야 하고 Preferred Transform이 Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 축 정렬 Scale로만 이루어져야 하며(Shear · 임의 각도 회전 · 비가역 · 비유한 거부), 실패 시 기존 Invalid / Unsupported 범주로 거부(새 안내 없음); 사유 없는 항목은 Fast Path 유지. Production 구현은 미완.
-- Source Frame Timing이 출력 Grid와 맞지 않을 때의 정규화 Video Sample Timing — Resolved by ADR-048 Revision 1(2026-10-01): `t_k = k × outputFrameDuration`(`t_k < E`)의 모든 Target에 정확히 한 Frame, Target 이하의 가장 최근 Rendering Frame 선택 · 새 Frame이 없으면 유지 · 미래 Frame / 보간 없음, Session은 `E`에서 종료, Audio 불변, 엄격한 Cadence Validator 유지. Production 구현은 미완.
-- 정규화 출력 Cadence의 검증 기준과 앞쪽 빈 Video 구간 — Resolved by ADR-048 Revision 2(2026-10-02): 정확한 Rational Presentation-time Grid(0 시작, 모든 인접 간격 정확히 `d`, `E`에서 끝나는 짧은 마지막 Sample 허용)가 권위 있는 증거이며 `nominalFrameRate` / `sampleCount / duration` 같은 평균 Rate는 진단용일 뿐 거부 조건이 아니다; 0 이하에 실제 Frame이 없으면 Typed Runtime 실패(검은 Lead-in · 미래 Frame 당김 없음, 새 Preflight 범주 · Copy 없음). Production 구현은 미완.
+- Non-full Clean Aperture Source의 정규화와 Tone-mapping 경로 — Resolved by ADR-049(2026-10-01): 사유 없음 → Fast-path Copy(Aperture 무관); 사유 + Full Aperture → ADR-045 §4 내장 Compositor; 사유 + Non-full + 신뢰성 있는 SDR Rec.709 → Geometry 전용 정규화(Crop · Padding 없음); 사유 + Non-full + HDR / Wide-color / SDR 미증명 → Preflight 기존 Invalid / Unsupported 범주 거부(새 안내 없음). Custom Compositor Pre-conversion은 Tone-mapping으로 승인되지 않음. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현.
+- 여러 Video Format Description의 합의와 Normalization Transform Eligibility — Resolved by ADR-049 Revision 1(2026-10-01): 사유가 있는 항목만 모든 관련 Description의 Aperture 상태 · Geometry · (Case C에서) SDR Rec.709 증명이 합의해야 하고 Preferred Transform이 Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 축 정렬 Scale로만 이루어져야 하며(Shear · 임의 각도 회전 · 비가역 · 비유한 거부), 실패 시 기존 Invalid / Unsupported 범주로 거부(새 안내 없음); 사유 없는 항목은 Fast Path 유지. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현.
+- Source Frame Timing이 출력 Grid와 맞지 않을 때의 정규화 Video Sample Timing — Resolved by ADR-048 Revision 1(2026-10-01): `t_k = k × outputFrameDuration`(`t_k < E`)의 모든 Target에 정확히 한 Frame, Target 이하의 가장 최근 Rendering Frame 선택 · 새 Frame이 없으면 유지 · 미래 Frame / 보간 없음, Session은 `E`에서 종료, Audio 불변, 엄격한 Cadence Validator 유지. ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현.
+- 정규화 출력 Cadence의 검증 기준과 앞쪽 빈 Video 구간 — Resolved by ADR-048 Revision 2(2026-10-02): 정확한 Rational Presentation-time Grid(0 시작, 모든 인접 간격 정확히 `d`, `E`에서 끝나는 짧은 마지막 Sample 허용)가 권위 있는 증거이며 `nominalFrameRate` / `sampleCount / duration` 같은 평균 Rate는 진단용일 뿐 거부 조건이 아니다; 0 이하에 실제 Frame이 없으면 Typed Runtime 실패(검은 Lead-in · 미래 Frame 당김 없음, 새 Preflight 범주 · Copy 없음). ~~Production 구현은 미완.~~ 구성요소 구현 · 검증(`da1f337`, 2026-10-02), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현.
 
 ### Camera
 
@@ -2276,9 +2340,9 @@ Working Media Codec / Container를 Export Codec / Container와 자동으로 동�
 - Storage Strategy — High-level Policy Resolved by ADR-024: Operation-aware Storage Preflight를 사용한다.
 - Fixed Global Free-space Threshold — ADR-024에 따라 Primary MVP Gating Strategy로 사용하지 않는다.
 - Estimated Peak Additional Storage + Safety Reserve — High-level Policy Resolved by ADR-024.
-- 정확한 Safety Reserve Bytes — Pending, 관련 Owning Phase Technical Gate.
-- Recording Estimate Formula, Capture Codec / Bitrate 상수와 Finalization Overhead — Pending, Before Phase 4.
-- Import Estimate Formula와 Temporary / Recovery-safe Overlap Multiplier — Pending, Before Phase 6(ADR-042: 기준 Source는 5초 이하 전체 Source이며 Picker Transient 복사본을 Peak에 포함).
+- 정확한 Safety Reserve Bytes — Pending, 관련 Owning Phase Technical Gate. — **ADR-050 부분 승인(2026-10-02):** Import Reserve = 268,435,456 B(256 MiB) Accepted; Export Reserve는 Pending.
+- Recording Estimate Formula, Capture Codec / Bitrate 상수와 Finalization Overhead — Pending, Before Phase 4. — Resolved for V1 by ADR-024 Clarification(2026-11-24): Estimate Formula를 쓰지 않고 Recording 전 최소 200 MiB Available Capacity 규칙을 쓴다.
+- Import Estimate Formula와 Temporary / Recovery-safe Overlap Multiplier — Pending, Before Phase 6(ADR-042: 기준 Source는 5초 이하 전체 Source이며 Picker Transient 복사본을 Peak에 포함). — **ADR-050 부분 승인(2026-10-02):** Import 계산 정책(050-A Output Estimate, 050-B Metadata Estimate, 050-C Volume별 계산 · 256 MiB Import Reserve · Fail-closed)은 Accepted이며 Step 5B 순수 `ImportStorageEstimator`로 구현되었다(연결 없음); 검사 경계 연결, Phase 5 Admission 변경, Integration Gate는 Pending.
 - Export Snapshot 기반 Estimate Formula와 Temporary Multiplier — Pending, Before Phase 9.
 - Storage Warning 기준과 Low-storage UI Presentation — Pending, Owning UX Gate(Phase 6 Import Storage 부족 Presentation은 ADR-042 Revision 4로 확정: `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`; Recording / Export Presentation은 여전히 Pending).
 
@@ -2397,7 +2461,7 @@ STEP 10 / 11 이후 Editor의 Delete와 Undo Add는 Clip을 Durable Pending(`Vlo
 5. **Active + File 없음 ≠ Cleanup.** `Project.clips`에 있는 Clip은 파일 유무와 무관하게 절대 Finalize / 삭제 / 수정하지 않는다. 이는 이후 Slice의 Unavailable Media / Replace 흐름(ADR-026)이다.
 6. **Cleanup Eligibility(모두 충족해야 함):** Clip이 `deletedClips`에 Durable하게 존재, `clips`에 없음, 해당 Project의 Live Editor Session 없음, 같은 Lifecycle Gate 안(Composition / Replacement / Editor Load와 배타), 해당 Path를 읽는 Active Media Consumer 없음(Bounded 대기), `mediaRelativePath`가 정확히 `Projects/<projectID>/Media/<clipID>.mov`(Prefix가 아닌 완전 일치 — Workspace / 다른 Clip / 다른 Project / 임의 Root Path 거부), 그리고 File 삭제 → 부재 검증 → Finalize 순서를 따를 수 있음. 불확실하면 Preserve + Log + 다음 경계에서 Retry.
 7. **Editor-open Serialization.** 새 Editor는 Project Snapshot을 읽기 전에 그 Project의 Lifecycle Gate를 기다린다(Cleanup이 파일은 지웠으나 Row는 아직 Pending인 중간 상태를 읽어 이후 Autosave로 Finalize된 Clip을 되살리는 Resurrection Race 차단). Route가 이미 Stack에 있으므로 대기 중에 새 Cleanup Pass는 시작되지 않는다.
-8. **Shared Operation Serialization.** Cleanup ↔ Project Composition / Safe Atomic Replacement ↔ Editor Project Load는 하나의 실제 Async Critical Section(`ProjectLifecycleOperationGate`: Main-Actor FIFO Hand-off Lock, Suspension을 가로질러 유지)으로 직렬화한다. Boolean Flag(TOCTOU) 금지. Camera Recording과 Editor Add(Live Session 안이라 Cleanup 불가)는 Gate를 잡지 않는다. Safe Atomic Replacement 자체와 Replacement의 A 정리 소유권은 바꾸지 않는다 — 겹침만 막는다.
+8. **Shared Operation Serialization.** Cleanup ↔ Project Composition / Safe Atomic Replacement ↔ Editor Project Load는 하나의 실제 Async Critical Section(`ProjectLifecycleOperationGate`: Main-Actor FIFO Hand-off Lock, Suspension을 가로질러 유지)으로 직렬화한다. Boolean Flag(TOCTOU) 금지. Camera Recording과 Editor Add(Live Session 안이라 Cleanup 불가)는 Gate를 잡지 않는다. Safe Atomic Replacement 자체와 Replacement의 A 정리 소유권은 바꾸지 않는다 — 겹침만 막는다. (2026-10-02 갱신, 사용자 승인 — ADR-050 직렬화 전제조건: Home의 Project 삭제(`HomeModel.delete(_:)`, `async`; Alert는 표시 중인 Project를 넘기고 `confirmDeletion`은 이를 위임)와 Editor Add / Replace의 Target 재확인 → Materialize → Repository Commit(Commit하지 못한 파일 제거 포함 — 2026-10-02 갱신: Save 시도 전 실패에 한함, D8.0 "Save 뒤 Media 보존 수리")이 같은 `ProjectLifecycleOperationGate`를 잡는다; Picker 전송, 예약 공간 확인과 검증은 Gate 밖에서 실행되며 Workspace는 기존 Live-workspace Registry가 보호한다. Camera Recording은 여전히 Gate를 잡지 않으며, Editor의 동기 편집 Commit(Reorder · Delete · Undo · Redo)도 Gate 밖에 남는다.) (2026-10-05 갱신: Editor의 Reorder · Delete · Undo · Redo도 같은 Gate를 잡는다 — ADR-050 050-D D8.5c; Gate 없는 동기 예외는 없다.)
 9. **Media Consumer Gate.** 현재 유일한 Production Media Reader는 `ClipThumbnailService`이며 In-flight Generation을 관찰하는 `awaitIdle(for:timeout:)`로 Cleanup에 참여한다. 대기는 Bounded이며(기본 3초, Policy) Timeout이면 파일 보존 + Row Pending + Log + 다음 경계 Retry, 사용자 Error 없음. Ready Cached Thumbnail은 Active Consumer가 아니다(Cache Purge 불필요). Request Ordering / Task Group 동작은 바꾸지 않는다. **이후 Playback / Export 등 Project Media를 읽는 모든 Consumer는 같은 Protection Contract(`ProjectMediaConsumerGating`)에 참여해야 하며, Cleanup은 알려주지 않은 Reader를 "없음"으로 가정하지 않는다.**
 10. **Ownership.** `ProjectMediaCleanupCoordinator`(Core/Projects)는 Cross-resource Lifecycle Orchestration만 소유한다 — `reconcile(projectID:)` / `reconcileAll()`, Eligibility 판정, Consumer 대기, File 삭제 → 부재 검증 → Finalize, Clip별 실패 격리, Idempotent Retry, Nonfatal Log. Repository = Metadata, `ProjectMediaStore` = Filesystem(`removeCommittedMedia(_:projectID:clipID:)`: Canonical 완전 일치만, Missing = Success, 삭제 실패 / 잔존은 Throw). Coordinator는 Editor History, Repository 구현, Photos, UI Alert, Camera, Orphan Scan을 소유하지 않는다.
 11. **Cleanup은 Maintenance이지 편집이 아니다.** `finalizeDeletedClip`은 InMemory / SwiftData 모두 Project `updatedAt`을 올리지 않아 Recent / 저장 Project Recency가 움직이지 않는다. Active Clip 거부, Save Rollback, 실패 시 Retryable Pending Row는 유지하며 이미 Finalize된 Row / 없는 Row는 Idempotent 성공이다.
@@ -2406,6 +2470,8 @@ STEP 10 / 11 이후 Editor의 Delete와 Undo Add는 Clip을 Durable Pending(`Vlo
 14. **STEP 12B 명시적 유보.** Row 없는 Media 파일 Scan, Project Row 없는 Project Directory, 버려진 `ProjectWorkspace`, Root 광역 Sweep은 이 ADR의 범위가 아니며 12A가 실기기에서 검증된 뒤 별도 Slice(ADR-020 Confirmed Orphan Contract 적용)로 다룬다.
 
 **Implementation Note (Phase 5 STEP 12B, 2026-09-16 — Startup Orphan Media + Workspace Recovery):** 위 14항의 유보 Slice는 새 ADR 없이 이 ADR의 구현으로 확정되었다(Design Review 승인 결정 A / B 포함).
+
+**OD-12 최소 빈 Store 보호(2026-10-06, 소유자 결정 — 이 범위에 한정, 구현):** 기존 직렬화된 Startup Recovery Pass의 첫 Gate Section에서 Persisted Project Row와 Canonical Project Directory를 함께 읽는다. Row 읽기가 성공했고 Row가 0개인데 Canonical Project Directory가 1개 이상이면 그 Pass는 모든 Project Directory에 대해 Orphan Project Directory 제거와 Project Directory 안의 참조 없는 Media 제거를 둘 다 건너뛴다(Directory만 건너뛰는 것으로는 부족). Row를 읽을 수 없으면 모름으로 보고 같은 방식으로 건너뛰며 부재로 추론하지 않는다. Canonical 경로 · Symlink 규칙은 그대로이고 버려진 Workspace Sweep은 별도이며 바뀌지 않는다. 이 Guard는 Store Identity를 확립하지 않고 Metadata를 복구하지 않으며 부분적인 Store 손실(일부 Row만 사라짐)이나 비어 있지 않은 교체 Store를 막지 않는다; UI · 자동 복원 · Marker · Schema 변경은 없다. 그 결과 Row가 하나도 없는 Store에서는 빈 Project Folder도 남을 수 있으며 예외를 두지 않는다. 이 Guard는 Store가 비었을 때 Project Media를 보호하는 장치이며 D7a의 미해결 후보 보존 정책(Process 수명 한정)과 별개다. 구현: `ProjectStartupRecoveryCoordinator.recoverOrphans()`(`recentProjects()`로 Row를 읽고 실패는 모름; 보고 `skippedByEmptyStoreGuard` · `skippedRowsUnreadable`). 더 넓은 Startup Recovery 개정, Store Identity Marker(D8.7 (ii)), OD-13, 050-E는 해결되지 않았다.
 
 - **Startup-only.** `ProjectStartupRecoveryCoordinator`(Core/Projects)는 App 시작 Maintenance에서만 실행된다. Editor 종료 / Add / Delete / Undo / Redo / Project Open / 일반 편집은 절대 Orphan Scan을 촉발하지 않는다. Crash가 만든 Orphan은 다음 실행이 회수한다(Timer / Background / Storage-pressure Scan 없음).
 - **Startup Maintenance 순서(하나의 Task, Camera는 대기하지 않음):** Persistence / Store / Thumbnail 준비 → (1) 버려진 Canonical `ProjectWorkspace/<op>/` Sweep → (2) STEP 12A `reconcileAll()`(Known Pending Clip) → (3) Orphan Recovery: Row 없는 Canonical `Projects/<P>/` 전체 제거 → 존재하는 Project의 `Media/` 직속 Canonical `<UUID>.mov` 중 Durable 참조 없는 파일 제거. 각 단계 / 각 Project는 `ProjectLifecycleOperationGate`의 좁은 Section이며 Editor Load / Composition은 실행 중인 Section 뒤에만 줄을 선다.
@@ -2417,8 +2483,8 @@ STEP 10 / 11 이후 Editor의 Delete와 Undo Add는 Clip을 Durable Pending(`Vlo
 - **Live Editor Session.** 12A와 같은 규칙: `.projectEditor(P)`가 Stack에 있으면 P의 Media Scan과 P Directory는 건너뛴다(Add가 Commit 전에 만든 파일을 Orphan으로 오판하지 않기 위함; Editor Load가 Gate 뒤에서 기다리므로 시작 Route가 Editor인 DEBUG 경우에만 실제로 발생).
 - **Pre-delete Revalidation.** Gate를 잡고 있어도 삭제 직전에 Project를 다시 읽어 Row 존재 / 부재, Live Session, ID / Path 미참조를 재확인한다. 조건이 바뀌면 보존한다.
 - **Metadata 무변경 · Failure Isolation · Idempotent.** Recovery는 어떤 Metadata도 쓰지 않는다(`updatedAt` 불변, Finalize 호출 없음). 후보별 do / catch — 실패는 보존 + Count + Log + 다음 실행 Retry, 사용자 표시 없음. 두 번째 실행은 아무것도 만들거나 다시 지우지 않는다. Crash 도중(파일 삭제 전 / 후, Directory 부분 삭제, Workspace 부분 삭제)의 어떤 상태도 Filesystem 자체가 Retry State이므로 Durable Marker가 필요 없다.
-- **CaptureStaging 절대 제외.** 12B는 `Projects/`와 `ProjectWorkspace/`의 직속 자식(+ `Projects/<P>/Media/` 직속 자식)만 열거한다. `CaptureStaging/`, `tmp/ProjectMediaTransfer`, Photos, Container의 나머지는 열거조차 하지 않으며 `RecordingRecovery`(Phase 4)가 CaptureStaging의 유일한 소유자로 남는다.
-- **STEP 11 즉시 Rollback은 그대로.** In-process Add 실패는 여전히 즉시 자기 파일을 지운다; 12B는 Process가 Rollback / Commit 전에 죽은 경우만 다룬다. Safe Atomic Replacement의 Live A 제거도 `compose` 소유 그대로이며 12B는 이후 시작에서 남은 Directory만 회수한다.
+- **CaptureStaging 절대 제외.** 12B는 `Projects/`와 `ProjectWorkspace/`의 직속 자식(+ `Projects/<P>/Media/` 직속 자식)만 열거한다. `CaptureStaging/`, `tmp/ProjectMediaTransfer`, Photos, Container의 나머지는 열거조차 하지 않으며 `RecordingRecovery`(Phase 4)가 CaptureStaging의 유일한 소유자로 남는다. (2026-11-23 갱신: ADR-050 050-E 좁은 회수 정책으로 `tmp/ProjectMediaTransfer`의 직속 자식만 예외적으로 열거 · 회수한다; `tmp`의 나머지는 그대로 열거하지 않는다.)
+- **STEP 11 즉시 Rollback은 그대로.** In-process Add 실패는 여전히 즉시 자기 파일을 지운다; 12B는 Process가 Rollback / Commit 전에 죽은 경우만 다룬다. (2026-10-02 갱신: Save 시도 뒤의 실패에서는 새 파일을 지우지 않고 보존한다 — ADR-050 050-D D8.0 "Save 뒤 Media 보존 수리"; Save 시도 전 실패만 기존대로 정리한다.) Safe Atomic Replacement의 Live A 제거도 `compose` 소유 그대로이며 12B는 이후 시작에서 남은 Directory만 회수한다.
 - **Unavailable Media 경계.** Row + Durable Clip + 파일 없음 = Unavailable Media(STEP 13, ADR-040 — Active면 Editor가 Unavailable로 파생, Pending이면 12A가 Metadata만 Finalize), 12B 미접촉. Row + Durable Clip + 파일 = 참조, 보존. Row + 참조 없음 + Canonical 파일 = Orphan 후보. Row 없음 + Canonical Directory = Orphan Directory 후보.
 - **Diagnostics.** `ProjectStartupRecoveryReport`(Workspace / Directory / Media 제거·실패, 참조 보존, Noncanonical 보존, Live Skip Count)는 Test / DEBUG 전용이며 `-uiTestCleanupDiagnostics` Overlay에 합쳐진다. DEBUG Seam: `-uiTestSeedOrphanMedia` / `-uiTestSeedOrphanProjectDir` / `-uiTestSeedAbandonedWorkspace` / `-uiTestSeedNoncanonicalFixtures` / `-uiTestRemoveNoncanonicalFixtures` / `-uiTestRecoveryDelay=<ms>` / `-uiTestCrashAfterAddMaterialize`(Mellow Root 안에서만, Production UI 노출 없음).
 
@@ -2453,10 +2519,10 @@ STEP 12A / 12B 이후 Editor는 Pending Clip의 물리 정리와 Orphan 회수�
 3. **Active Unavailable Clip의 구조적 의미.** Active로 남고, 정확한 논리 위치를 유지하며, Metadata `trimDuration`으로 Project Total에 계속 포함되고, 선택 / Reorder(STEP 9 경로 그대로) / History 참여가 가능하다. 절대 자동 삭제 / Skip / 대체 / Pending 전환 / Finalize / 12A·12B Cleanup / 자동 Project Rewrite를 하지 않는다. 알려진 Unavailable Clip에는 Thumbnail을 요청하지 않으며(Retry Storm 방지) 늦게 도착한 Thumbnail 결과가 Unavailable을 Ready로 바꿀 수 없다.
 4. **Presentation(DESIGN §19 STEP 13).** Timeline Cell은 44 × 78 Geometry / 위치 / Duration Tag / Selected Outline을 유지하고 중립 `video.slash` Glyph만 다르다(빨간 처리 없음, Cell 안 Text 없음, Accessibility Label `Clip N of M, X.Xs, unavailable`). 선택된 Clip이 Unavailable이면 기존 Full Preview Canvas에 중립 Shell — `video.slash`, Title `클립을 사용할 수 없어요`, Message `파일을 찾을 수 없어요.`, Primary `클립 교체`(44pt Target, Workspace 일관 Capsule) — 를 보인다. Alert / Modal / 빨간 Card 없음. Delete는 기존 Dock Trash 하나뿐이며 Preview에 두 번째 Delete를 두지 않는다. Healthy Clip은 Replace를 노출하지 않는다.
 5. **Replace 취득 = System PhotosPicker, 정확히 1개 Video.** Editor의 기존 Acquisition Stack(ADR-037: Editor 전용 `PhotosVideoSelector` Session, Pre-copy Admission, `Phase5ReadyMediaValidator`, `ProjectStorageGate`, `ProjectMediaStore` Workspace / Materialization, `ProjectClipAppendCoordinator.prepareClips`)을 그대로 재사용하며 두 번째 Import 시스템 / 새 Reserve를 만들지 않는다. 하나의 Picker Host가 Add(무제한)와 Replace(`maxSelectionCount` 1)를 Session 단위 Selection Limit으로 구분하고, Model이 반환 개수를 다시 검증한다(1개 초과 = 실패). Camera는 Replace Source가 아니며 Broad Photos 권한은 없다. Non-ready Source(5초 초과 등)는 Add / Select Clips와 같은 Typed Copy를 쓴다.
-6. **Replace Identity = Model B(새 Clip).** `A B(unavailable) C` → Replace → `A D C`. `VlogProject.replaceClip(id:with:)`가 하나의 Domain Mutation으로 B를 기존 Deletion 규칙(Anchor 기록, Metadata / Media 불변)으로 Durable Pending에 옮기고 D(`id != B.id`, 같은 `projectID`, `sourceKind = .imported`, `sourceDuration = trimDuration = Source Duration`, `trimStart = 0`, `framing = nil`, Canonical `Projects/<pid>/Media/<D>.mov`)를 B의 정확한 Index에 넣은 뒤 `sortOrder`를 0…n-1로 정규화한다. 다른 Active Identity / 순서 / 기존 Pending Clip은 변하지 않는다. 잘못된 oldID, 다른 Project, Identity 충돌(oldID 포함), Pending 상태의 Replacement는 무변경으로 거부한다. 근거: Clip UUID는 Project-owned Canonical Media Path와 강하게 묶여 있어 새 UUID를 써야 기존 History / Pending Retention / 12A / 12B / Thumbnail Identity가 숨은 Media Stash나 Same-path 충돌 없이 그대로 동작한다.
+6. **Replace Identity = Model B(새 Clip).** `A B(unavailable) C` → Replace → `A D C`. `VlogProject.replaceClip(id:with:)`가 하나의 Domain Mutation으로 B를 기존 Deletion 규칙(Anchor 기록, Metadata / Media 불변)으로 Durable Pending에 옮기고 D(`id != B.id`, 같은 `projectID`, `sourceKind = .imported`, `sourceDuration = trimDuration = Source Duration`, `trimStart = 0`, `framing = nil`, Canonical `Projects/<pid>/Media/<D>.mov`)를 B의 정확한 Index에 넣은 뒤 `sortOrder`를 0…n-1로 정규화한다. 다른 Active Identity / 순서 / 기존 Pending Clip은 변하지 않는다. 잘못된 oldID, 다른 Project, Identity 충돌(oldID 포함), Pending 상태의 Replacement는 무변경으로 거부한다. 근거: Clip UUID는 Project-owned Canonical Media Path와 강하게 묶여 있어 새 UUID를 써야 기존 History / Pending Retention / 12A / 12B / Thumbnail Identity가 숨은 Media Stash나 Same-path 충돌 없이 그대로 동작한다. — **Revision(2026-10-06, 소유자 결정 — Duration 배정만):** 위 `sourceDuration = trimDuration = Source Duration`은 Replacement D가 Fast-path 파일(Source 자체)일 때만 적용한다. D가 정규화된 항목이면 ADR-045 §7 아래 "정규화 항목의 Clip Metadata" 결정을 따른다: `sourceDuration` = 검증된 정규화 출력의 실제 Duration, `trimStart = 0`, `trimDuration` = 검증된 Accepted Source Duration(1.0–5.0초); 출력은 Trim 전체를 덮어야 하고 허용된 추가 출력은 Trim 밖에 남으며 Clamp나 Trim 연장은 없다. 이 Revision은 Duration 배정만 바꾸며 새 Identity(Model B), 같은 `projectID`, `sourceKind = .imported`, `framing = nil`, Canonical 경로, B의 정확한 Index와 Durable Pending 이동, `sortOrder` 정규화, 거부 규칙, §7 History, §8 Media Lifetime, §9 Atomicity(§9에 이미 적힌 ADR-050 D8.0 개정 포함; Save 시도 전 · `priorConfirmed` 정리 방식은 ADR-050 050-D D7a가 정한다)는 이 Revision으로 바뀌지 않는다.
 7. **Replace는 일반 Editor History에 참여한다(ADR-038).** 성공 1회 = `.replace` Entry 1개(`클립 교체`), Autosave + Read-back 1회, Selection B → D. Undo: `A B(unavailable) C`, D는 Durable Pending(파일 유지), Selection B, Total은 B Metadata로 복귀, Picker / 복사 없음. Redo: 같은 D UUID / Path / 파일, B Pending, Selection D, Thumbnail Cache 재사용. Undo 뒤 새 편집은 Redo를 버리고 D는 Session 동안 Pending으로 남는다. 시간순 LIFO만 있으며 선택적 Replace Undo는 없다.
 8. **Media Lifetime = Pending Retention + STEP 12A / 12B.** Session 중에는 어느 쪽 파일도 지우지 않는다. Editor 종료 시 Final State가 Replace면 12A가 B(Pending + 파일 없음)의 Metadata만 Finalize하고 D는 Active로 남는다; Undo된 채 종료면 12A가 D 파일 삭제 → Finalize하고 B는 Active Unavailable로 남는다. D Materialize 뒤 Commit 전에 Process가 죽으면 기존 12B가 Row 없는 D 파일을 회수한다. 새 Cleanup 메커니즘 없음.
-9. **실패 Atomicity.** Picker Cancel / Transfer 실패 / Invalid / Preparation 필요 / Storage 부족 / Materialize 실패 / Domain 거부 / Persist 실패 / Read-back 불일치 — 모든 경우 B는 정확히 이전 그대로(위치 / Metadata / Total / Selection), History 무변경, Repository Update 0회, 기존 Media 불변이며 이 Operation이 만든 D 파일만 즉시 제거한다. Generic 실패 Copy: `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`.
+9. **실패 Atomicity.** Picker Cancel / Transfer 실패 / Invalid / Preparation 필요 / Storage 부족 / Materialize 실패 / Domain 거부 / Persist 실패 / Read-back 불일치 — 모든 경우 B는 정확히 이전 그대로(위치 / Metadata / Total / Selection), History 무변경, Repository Update 0회, 기존 Media 불변이며 이 Operation이 만든 D 파일만 즉시 제거한다. Generic 실패 Copy: `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`. — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다.
 10. **Transaction 직렬화.** Add와 Replace는 하나의 `acquisitionMode`(`.add` / `.replace(clipID)`)를 공유한다. 진행 중에는 Add / Delete / Reorder / Undo / Redo / 두 번째 Replace가 거부되어 Picker가 두 번 뜨지 않는다. Selection 변경은 막지 않으며 Replace 대상은 탭 시점의 Clip Identity다.
 11. **DEBUG Seam / 실기기 Fixture.** `-uiTestUnavailableClips=<1-based positions>`는 Seeded Editor Route에서 해당 Clip Identity만 Unavailable로 파생하는 Fake Checker다(기존 Fixture는 기본 Available). `-uiTestRemoveActiveClipMedia=<clipUUID>`는 실기기 Fixture 전용 Exact-path Primitive로, 명시된 UUID가 어떤 Project의 Active Clip이고 Path가 Canonical과 완전히 일치할 때만 그 파일 하나를 `removeCommittedMedia`로 제거하며 Metadata를 건드리지 않는다. Directory 제거 / Container Wipe(`--remove-existing-content`) / Baseline ID Hard-code는 금지다.
 
@@ -2632,7 +2698,7 @@ Phase 6은 **Duration Eligibility를 이미 통과한 5초 이하 Source 중 Pha
 - ~~Import Durable Operation Identity / Recovery 깊이와 ADR-039 STEP 12B Orphan Predicate의 확장 방식~~ — Resolved by ADR-047(2026-09-18): No Resume, Predicate 확장 없음
 - ~~정확한 1.0초 / 5.0초 Product 경계에 대한 AVFoundation Duration 비교 정책(Timescale / Frame-duration 허용치의 검증 방식 — 구현 세부사항, Product 경계는 확정)~~ — Resolved by ADR-042 + ADR-045 §1 / §11: Source Eligibility는 정확히 `1.0 s ≤ source duration ≤ 5.0 s`(양 끝 포함)이며 정확한 Rational(`MediaTime`) 비교로 판정하고 Frame 기반 허용치를 적용하지 않는다(ADR-045 §7의 출력 Duration 허용 범위 `source <= output <= source + 1/30 s`는 Normalization 출력 Validation 규칙이며 Source Eligibility와 별개다).
 - Phase-5-ready 경계를 벗어나는 항목별 Normalization 처리 범위(Portrait Presentation Source에 한함; Landscape 예시는 ADR-043으로 해소 — Non-portrait(Landscape / Square)은 Preflight 제외)
-- 구체적 Export Session / Cancellation API 조합, Implementation-specific Aggregate Progress 계산, `다시 시도`의 최종 Source-handle 유지 메커니즘, Filesystem Free-space API와 Race 처리(Revision 4의 관찰 가능한 UX / Cleanup / 무변경 보장은 확정, 메커니즘만 Pending)
+- 구체적 Export Session / Cancellation API 조합, Implementation-specific Aggregate Progress 계산, `다시 시도`의 최종 Source-handle 유지 메커니즘, Filesystem Free-space API와 Race 처리(Revision 4의 관찰 가능한 UX / Cleanup / 무변경 보장은 확정, 메커니즘만 Pending) (2026-10-06 갱신: D7b 참조 5항 — Aggregate Progress 계산이 결정되었다.)
 
 ## Non-goals
 
@@ -2705,7 +2771,7 @@ Phase 6은 **Duration Eligibility를 이미 통과한 5초 이하 Source 중 Pha
 
 ## Context
 
-Mellow V1은 Portrait 9:16 Project만 생성하고(ADR-032) Direct Capture도 Portrait으로 고정된다(ADR-033). 그동안 Photos Import 문서는 Landscape Source를 허용하고 Phase 6이 이를 Normalization-required 입력으로 준비(Transform Bake, Framing 가능 영역 보존)한 뒤 Phase 7 Framing으로 넘기도록 계획했다. Phase 6 Technical Device Spike(2026-09-18, LunaTestphone)에서 Landscape 처리는 Re-encode 여부 등 별도 결정을 필요로 하고 Portrait Project에서의 Fill + Crop 결과가 Mini Vlog 의도와 맞지 않음이 확인되었다. 사용자는 **Mellow V1이 Landscape Photos 영상을 지원하지 않는다**는 Product 결정을 승인했다.
+Mellow V1은 Portrait 9:16 Project만 생성하고(ADR-032) Direct Capture도 Portrait으로 고정된다(ADR-033). 그동안 Photos Import 문서는 Landscape Source를 허용하고 Phase 6이 이를 Normalization-required 입력으로 준비(Transform Bake, Framing 가능 영역 보존)한 뒤 Phase 7 Framing으로 넘기도록 계획했다. Phase 6 Technical Device Spike(2026-09-18, iPhone 12 테스트 기기)에서 Landscape 처리는 Re-encode 여부 등 별도 결정을 필요로 하고 Portrait Project에서의 Fill + Crop 결과가 Mini Vlog 의도와 맞지 않음이 확인되었다. 사용자는 **Mellow V1이 Landscape Photos 영상을 지원하지 않는다**는 Product 결정을 승인했다.
 
 ## Decision
 
@@ -2813,7 +2879,7 @@ Replace 후보가 위 조건에 해당하면 후보를 거부하고 기존 Clip 
 
 ## Context
 
-Mellow V1의 설계 Workflow는 **iPhone에서 촬영 → Photos에서 선택 → Mellow 안에서 준비**다. iPhone Camera / Photos가 만드는 영상은 QuickTime Movie Container(H.264 또는 HEVC)이며 Mellow의 Project-owned Media도 QuickTime(`.mov`)이다. Phase 6 Technical Device Spike(2026-09-18, LunaTestphone)는 MP4 → QuickTime Passthrough Remux 경로를 후보로 조사했으나, 이 경로는 V1 Workflow 밖의 입력(타 기기 / 메신저 / 데스크톱 Export)을 위한 추가 Pipeline · 검증 · 실패 모드를 요구한다. 사용자는 **V1 Photos Import를 실제 Container가 QuickTime Movie인 영상으로 한정**하는 Product 결정을 승인했다.
+Mellow V1의 설계 Workflow는 **iPhone에서 촬영 → Photos에서 선택 → Mellow 안에서 준비**다. iPhone Camera / Photos가 만드는 영상은 QuickTime Movie Container(H.264 또는 HEVC)이며 Mellow의 Project-owned Media도 QuickTime(`.mov`)이다. Phase 6 Technical Device Spike(2026-09-18, iPhone 12 테스트 기기)는 MP4 → QuickTime Passthrough Remux 경로를 후보로 조사했으나, 이 경로는 V1 Workflow 밖의 입력(타 기기 / 메신저 / 데스크톱 Export)을 위한 추가 Pipeline · 검증 · 실패 모드를 요구한다. 사용자는 **V1 Photos Import를 실제 Container가 QuickTime Movie인 영상으로 한정**하는 Product 결정을 승인했다.
 
 ## Decision
 
@@ -2871,11 +2937,11 @@ Phase 6 Included / Technical Gate / 구현 Task / Unit · Integration · Physica
 - **승인된 Product 정책:** 위 1–7항.
 - **현재 Phase 5 동작:** `Phase5ReadyMediaValidator`는 Container를 검사하지 않으며(AVFoundation이 열 수 있는 파일을 그대로 판정) 첫 Non-ready / Invalid 항목에서 선택 전체를 거부한다. 단일 항목 Invalid는 `영상을 열 수 없어요` / `선택한 영상을 읽을 수 없어요. 다른 영상을 골라 주세요.`를 표시한다(구현 사실이며 이 ADR이 승인 Copy로 채택하지 않는다).
 - **DEBUG Spike:** 현재 Spike는 `ftyp` Brand Sniffing과 MP4 → QuickTime Passthrough Remux 경로를 포함한다. 이는 Technical Gate 조사를 위한 **일회용 진단 코드**이며 Product 동작이 아니다; Spike 정리에서 제거될 예정이다.
-- **미래 Phase 6 Production:** 신뢰성 있는 Container Inspection + Per-item Unsupported-container 제외 + 위 Copy는 **승인되었으나 미구현**인 Phase 6 요구사항이다. 이 ADR은 Swift / Test / Spike를 변경하지 않는다.
+- **미래 Phase 6 Production:** 신뢰성 있는 Container Inspection + Per-item Unsupported-container 제외 + 위 Copy는 **승인되었으나 미구현**인 Phase 6 요구사항이다. 이 ADR은 Swift / Test / Spike를 변경하지 않는다. — **구현 상태(2026-10-02):** 신뢰성 있는 Container Inspection은 `ImportSourceInspector`(`5416111`) · `ImportPreflightClassifier`(`efbcff9`)에, Per-item 판정 매핑은 `ImportSelectionPreflight`(`c570d5b`)에 구현되었으나 사용자 흐름과 Copy 표시 연결은 미구현이다.
 
 ### 11. 남은 Technical Device Spike Gate
 
-ADR-044 이후 남은 Phase 6 Technical Device Spike Gate는 (1) Mid-run Cancellation과 임시 / Partial File 완전 Cleanup, (2) LunaTestphone에서 HDR / Dolby Vision → SDR 변환 검증뿐이다. MP4 Remux 기기 Test는 요구되지 않으며 Landscape / Square 변환 Test도(ADR-043) 요구되지 않는다.
+ADR-044 이후 남은 Phase 6 Technical Device Spike Gate는 (1) Mid-run Cancellation과 임시 / Partial File 완전 Cleanup, (2) iPhone 12 테스트 기기에서 HDR / Dolby Vision → SDR 변환 검증뿐이다. MP4 Remux 기기 Test는 요구되지 않으며 Landscape / Square 변환 Test도(ADR-043) 요구되지 않는다.
 
 ## Rationale
 
@@ -2911,9 +2977,11 @@ ADR-044 이후 남은 Phase 6 Technical Device Spike Gate는 (1) Mid-run Cancell
 
 **이 ADR은 Phase 6 Production 구현 완료를 의미하지 않는다.** Technical Gate가 해결되어 구현을 시작할 수 있다는 결정이며, Production Pipeline · Per-item Filtering · Preparation Presentation은 여전히 미구현이다.
 
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. Production Pipeline의 구성요소 — Working Media Contract · Plan(Step 4A `75c2cb9`)과 `AVFoundationWorkingMediaNormalizer` · Cadence Scheduler · Output Validator(Step 4B `da1f337`) — 는 구현 · 검증되었다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). Per-item Filtering과 Preparation Presentation의 사용자 흐름 연결은 여전히 미구현이며 Phase 6은 완료되지 않았다.
+
 ## Context
 
-Phase 6 Normalization 구현 전 Technical Gate 항목을 DEBUG 전용 Technical Device Spike(LunaTestphone iPhone 12, iOS 27.0, 2026-09-18)로 조사했다. Spike는 실제 AVFoundation Reader / Composition / Writer Pipeline, 결정적 Cancellation, 지속 JSON 기록, A/B 재생을 갖춘 일회용 진단 Harness이며 `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7` 에 Evidence Baseline으로 보존된다(main에 병합하지 않음). 다섯 시나리오가 모두 PASS했고 사용자가 최종 HDR 결과를 A/B 시각 검증했다.
+Phase 6 Normalization 구현 전 Technical Gate 항목을 DEBUG 전용 Technical Device Spike(iPhone 12 테스트 기기, iOS 27.0, 2026-09-18)로 조사했다. Spike는 실제 AVFoundation Reader / Composition / Writer Pipeline, 결정적 Cancellation, 지속 JSON 기록, A/B 재생을 갖춘 일회용 진단 Harness이며 `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7` 에 Evidence Baseline으로 보존된다(main에 병합하지 않음). 다섯 시나리오가 모두 PASS했고 사용자가 최종 HDR 결과를 A/B 시각 검증했다.
 
 ## Decision
 
@@ -2959,6 +3027,8 @@ Phase 6 Normalization 구현 전 Technical Gate 항목을 DEBUG 전용 Technical
 
 30 fps 재타이밍은 출력 Duration을 최대 1 Frame 늘릴 수 있다. 허용 범위: **`source duration <= output duration <= source duration + 1/30 s`**. 범위 밖은 Validation 실패다. 이 허용치는 Product Duration 경계(ADR-042)를 재정의하지 않는다.
 
+**정규화 항목의 Clip Metadata(2026-10-06, 소유자 결정 — 이 범위에 한정):** 정규화된 Accepted 항목이 Clip이 될 때 `sourceDuration`은 검증된 정규화 출력 파일의 실제 Duration이고, `trimStart = 0`, `trimDuration`은 검증된 Accepted Source Duration(1.0–5.0초)이다. 출력은 그 Trim 전체를 덮어야 한다(`trimDuration <= sourceDuration`). 위 허용 범위가 허락하는 최대 1/30초의 추가 출력은 Trim 밖에 남으며 Clip의 사용 가능한 Duration을 늘리지 않는다. 기록된 출력 Duration을 5초로 Clamp하지 않고, Trim을 늘리지 않으며, Trim보다 짧은 출력을 조용히 받아들이지 않는다(그런 출력은 Save 전 실패다). 이 허용 범위와 Domain Trim 불변조건(`0 < trimDuration <= 5 s`, `trimStart + trimDuration <= sourceDuration`)은 바뀌지 않는다. Fast-path 항목은 기존대로 `sourceDuration = trimDuration = Source Duration`이다. 이 결정은 Select Clips · Editor Add · Editor Replace의 정규화 항목 모두에 적용한다(2026-10-06 소유자 확인; ADR-040 §6 Revision 참조). (구현 2026-10-06: 내부 `ImportAttemptCoordinator`가 새 Project · 대체 · Editor Add의 정규화 항목에 이 규칙을 적용하고 Trim보다 짧거나 허용 범위 밖의 출력은 Save 전 실패로 거부한다; 2026-10-06 확인에 따라 정규화 항목의 Editor Replace에도 같은 규칙을 적용한다.)
+
 ### 8. Cancellation / Output Ownership
 
 - 취소 신호는 Idempotent Token 하나(사용자 취소와 내부 Trigger가 같은 경로)로 전달하며 첫 요청이 기록되고 이후 요청은 무해하다.
@@ -2988,7 +3058,7 @@ Spike는 일회용 진단 코드다. main에 병합하지 않으며 `spike/06-me
 
 ## Device Gate Evidence (요약과 해시만 — Raw Media / JSON / Screenshot은 저장소에 넣지 않음)
 
-Evidence Branch: `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7`. 기기: LunaTestphone iPhone 12 (iPhone13,2), iOS 27.0. 모든 시나리오에서 Source Byte / mtime 불변, 이전 Evidence 보존.
+Evidence Branch: `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7`. 기기: iPhone 12 테스트 기기 (iPhone13,2), iOS 27.0. 모든 시나리오에서 Source Byte / mtime 불변, 이전 Evidence 보존.
 
 | # | 시나리오 | Run / Record | Source → Output | 판정 · 실행 | 결과 |
 | --- | --- | --- | --- | --- | --- |
@@ -3005,7 +3075,7 @@ Evidence Branch: `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec29728
 - Tone-curve 품질은 단일 기기 · 단일 사용자 A/B로만 검증됨.
 - 출력 Duration은 최대 +1 Frame(§7).
 - Resource Metrics(Thermal / Footprint / Capacity)는 0.25 s Sampling Lower Bound.
-- Storage Estimate Formula / Safety Reserve, Recovery 깊이, Retry / Progress UX 메커니즘, Low-resolution Upscaling Policy는 후속 구현 Gate. — **ADR-047(2026-09-18):** Recovery 깊이(No Resume)와 Upscaling Policy(No Upscaling)는 해소; Storage Formula / Reserve와 Progress / Retry 메커니즘은 여전히 Pending.
+- Storage Estimate Formula / Safety Reserve, Recovery 깊이, Retry / Progress UX 메커니즘, Low-resolution Upscaling Policy는 후속 구현 Gate. — **ADR-047(2026-09-18):** Recovery 깊이(No Resume)와 Upscaling Policy(No Upscaling)는 해소; Storage Formula / Reserve와 Progress / Retry 메커니즘은 여전히 Pending. — **ADR-050 부분 승인(2026-10-02):** Import 계산 정책(Formula와 256 MiB Reserve)은 Accepted되었고 순수 Estimator로 구현되었다(연결 없음); 검사 경계 연결과 Integration은 Pending. Progress / Retry 메커니즘은 Pending.
 - 알려진 `ProjectEditorModelTests` Thumbnail Request-order Flake는 Phase 6 Spike와 무관하다.
 
 ## Non-goals
@@ -3159,6 +3229,8 @@ ProRes / ProRes RAW / MJPEG / 기타 Codec Import 지원, Codec 변환 옵션, C
 
 **Status:** Accepted (사용자 승인). 이 Revision은 Phase 6 Step 4B 독립 Review에서 드러난 좁은 모호성 하나를 닫는다: 원래 Decision 1은 Aspect 보존 · Crop 없음 · Padding 없음 · 각 변 짝수 내림을 함께 요구하지만, 계산된 변이 홀수일 때 짝수 내림은 출력 Aspect Ratio를 아주 조금 바꿀 수밖에 없어 네 요구를 동시에 정확히 만족할 수 없었다. V1은 그 나머지를 제한된 Parity 정렬 Resampling으로 처리한다. Decision 1의 Raster 공식 · No Upscaling, Decision 2의 No Resume / Recovery 결정, ADR-048은 바뀌지 않는다. 아래 내용이 Render Geometry의 정본이며 아래의 최초 본문은 보존된다(충돌 시 Revision 1 우선). 이 Revision은 Step 4B 구현 완료를 뜻하지 않는다.
 
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. 이 Render Geometry 규칙(전체 Frame, Crop · Padding 없음, 변당 최대 1 출력 Pixel의 축별 Parity Resample, 정확한 짝수 Raster)은 Step 4B(`da1f337`)로 구현 · 검증되었다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현이다.
+
 ### Render Geometry Rule
 
 1. 목표 Raster 계산은 그대로 정본이다: `scale = min(1.0, 1080 / presentationWidth, 1920 / presentationHeight)`, 각 변을 `presentation × scale`로 내림한 뒤 양의 짝수로 내림한다(Decision 1).
@@ -3193,6 +3265,8 @@ ProRes / ProRes RAW / MJPEG / 기타 Codec Import 지원, Codec 변환 옵션, C
 **Explicitly Unchanged:** ADR-042의 `1.0s <= 전체 Source Duration <= 5.0s`(양 끝 포함) Eligibility · Per-item Filtering · 통합 안내 · Preparation Sheet · 취소 · Runtime 실패 · `다시 시도`(Live Session 안 Source Handle 유효 시) · Storage 부족 Presentation, ADR-043 Revision 1 Portrait-only, ADR-044 Revision 1 QuickTime-only Container, ADR-046 H.264 / HEVC-only Codec Family와 Direct-camera H.264, ADR-045의 HDR / >8-bit · >30 fps · >1080p-class Normalization 사유 · SDR / H.264 High 8-bit / Rec.709 / QuickTime `.mov` 출력 · Transform Bake + Identity · AAC Passthrough · Duration 허용 범위 · Idempotent Cancellation Token · Partial Output 제거 책임, ADR-020 / ADR-037 / ADR-040의 Accepted Set Atomic Commit과 Replace 보존, Photos 원본 불변, Export Codec / Container(Phase 9), Import Storage Estimate Formula / Safety Reserve(Pending 유지), Aggregate Progress / Retry Source-handle 메커니즘(Pending 유지).
 
 **이 ADR은 Phase 6 Step 4 Production 구현을 의미하지 않는다.** 두 Blocker를 해소하여 `WorkingMediaNormalizer` / `SDRWorkingMediaContract` 구현을 시작할 수 있게 하는 결정이며 Normalizer · Preparation Operation · Presentation · Storage Preflight는 여전히 미구현이다.
+
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. Raster 공식(No Upscaling)은 Step 4A(`75c2cb9`)에, Normalizer와 Revision 1 Render Geometry(전체 Frame, Crop · Padding 없음, 정확한 짝수 Raster)는 Step 4B(`da1f337`)에 구현 · 검증되었다. Preparation Operation · Presentation · Storage Preflight는 여전히 미구현이다.
 
 ## Context
 
@@ -3263,7 +3337,7 @@ ADR-020 / ARCHITECTURE 25절과의 관계(V1 Import에 대한 Clarification):
 
 ### Ownership과 Atomicity
 
-- Operation Workspace로 복사된 Source 파일과 모든 Normalization 출력은 Accepted Set 전체의 준비가 성공하고 기존 Durable Project Commit 경계(Materialize → Project State → Persist → Read-back, ADR-020 / ADR-037)에 도달할 때까지 Operation Workspace 소유다.
+- Operation Workspace로 복사된 Source 파일과 모든 Normalization 출력은 Accepted Set 전체의 준비가 성공하고 기존 Durable Project Commit 경계(Materialize → Project State → Persist → Read-back, ADR-020 / ADR-037)에 도달할 때까지 Operation Workspace 소유다. — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다.
 - 부분 · 임시 · 개별 완료 Workspace 출력은 어떤 경우에도 Committed Project-owned Media가 아니다.
 - Process 종료는 Clip을 Append하거나 기존 Clip을 Replace하거나 Project Metadata를 바꾸거나 부분 결과를 노출하지 않는다.
 - Replace는 전체 Replacement Operation이 승인된 Commit 경계에 도달하지 않는 한 기존 Clip · Media · Metadata · 순서 · Slot을 보존한다(ADR-040 / ADR-042 Revision 4 §7).
@@ -3274,8 +3348,8 @@ ADR-020 / ARCHITECTURE 25절과의 관계(V1 Import에 대한 Clarification):
 
 - 이후 시작에서 버려진 · 미Commit Normalization Workspace와 부분 출력은 Cleanup 후보다.
 - 기존 시작 시 Sweep 경계(ADR-039 STEP 12B `ProjectStartupRecoveryCoordinator`: `liveWorkspaceIDs`에 없는 Canonical `ProjectWorkspace/<UUID>/` 제거 → Row 없는 Canonical `Projects/<P>/` 제거 → Durable 참조 없는 Canonical `Projects/<P>/Media/<UUID>.mov` 제거)를 재사용하며 Resumable Job Database를 정의하지 않는다.
-- **이미 보장되는 것(구현 완료, Phase 5 STEP 12B):** Workspace 직속 파일을 포함한 버려진 Workspace Directory 전체 제거, Idempotency(Missing = 성공, 두 번째 실행 무작업), App-owned Root Containment · Canonical UUID Round-trip · Symlink 거부 · 기대 Type 일치 · Noncanonical 보존, Metadata 무변경, 후보별 Failure Isolation + Log + 다음 실행 Retry, Committed Media(Durable 참조) 보존, Photos / CaptureStaging / tmp 미열거.
-- **Phase 6이 추가로 만족해야 하는 요구(미구현):** Normalizer의 중간 · 출력 파일이 Operation Workspace Directory **안에서만** 만들어져 기존 Predicate로 Cleanup되게 할 것(Workspace 밖 · Project Directory 안에 Normalization 임시 파일을 두지 않는다), Workspace 안의 하위 Directory를 쓴다면 Sweep이 Directory 전체 제거로 이를 포함함을 Test로 고정할 것, Fast-path / Normalized 출력의 Materialize(Rename)는 Accepted Set 전체 준비 완료 뒤에만 시작할 것.
+- **이미 보장되는 것(구현 완료, Phase 5 STEP 12B):** Workspace 직속 파일을 포함한 버려진 Workspace Directory 전체 제거, Idempotency(Missing = 성공, 두 번째 실행 무작업), App-owned Root Containment · Canonical UUID Round-trip · Symlink 거부 · 기대 Type 일치 · Noncanonical 보존, Metadata 무변경, 후보별 Failure Isolation + Log + 다음 실행 Retry, Committed Media(Durable 참조) 보존, Photos / CaptureStaging / tmp 미열거. (2026-11-23 갱신: ADR-050 050-E 좁은 회수 정책으로 `tmp/ProjectMediaTransfer`의 직속 자식만 예외적으로 열거 · 회수한다; `tmp`의 나머지는 그대로 열거하지 않는다.)
+- **Phase 6이 추가로 만족해야 하는 요구(미구현):** Normalizer의 중간 · 출력 파일이 Operation Workspace Directory **안에서만** 만들어져 기존 Predicate로 Cleanup되게 할 것(Workspace 밖 · Project Directory 안에 Normalization 임시 파일을 두지 않는다), Workspace 안의 하위 Directory를 쓴다면 Sweep이 Directory 전체 제거로 이를 포함함을 Test로 고정할 것, Fast-path / Normalized 출력의 Materialize(Rename)는 Accepted Set 전체 준비 완료 뒤에만 시작할 것. — **구현 상태(2026-10-02):** Normalizer 측 의무는 구현되었다(`da1f337`: 호출자가 준 Destination 하나만 만들고 소유하며 실패 · 취소 시 자기 소유 Output만 제거하고 Resume · Checkpoint가 없다). Operation Workspace 생성 · 연결과 시작 시 Sweep을 포함한 End-to-end 검증은 미구현이다.
 - Cleanup은 Committed Project-owned Media나 Photos 원본을 절대 삭제하지 않으며 Missing 파일은 안전하게 처리한다.
 - Symbolic Link · Traversal · Containment · Ownership 보호는 변경하지 않는다.
 - Cleanup 실패는 기존 Recovery 메커니즘으로 Log / 다음 실행 Retry될 수 있으나 버려진 작업을 Resumable Import로 바꾸거나 Project를 변경하지 않는다.
@@ -3317,6 +3391,8 @@ ADR-020 / ARCHITECTURE 25절과의 관계(V1 Import에 대한 Clarification):
 ## Revision 2 — Exact Cadence Validation and Leading-Gap Failure (2026-10-02)
 
 **Status:** Accepted (사용자 승인, 2026-10-02 Asia/Seoul). 이 Revision은 Revision 1의 Cadence Grid를 구현하면서 드러난 Validation 해석 하나를 확정하고 Revision 1의 첫 Frame 규칙을 재확인한다. 충돌 시 Revision 2가 Revision 1과 최초 본문보다 우선하며, 둘은 Accepted 이력으로 보존된다. 이 Revision은 정책만 기록하며 미커밋 Step 4B 구현이 완료 · Review · Commit · Merge되었다고 주장하지 않는다.
+
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. 이 Revision의 정확한 Cadence Validation(평균 / Metadata Rate 거부 없음, 마지막 Target까지의 Grid 끝 규칙, 단일 Sample Grid)과 앞쪽 빈 구간 Typed 실패는 Task 29h와 후속 독립 Review 보정까지 포함해 Step 4B(`da1f337`)로 구현 · 검증 · Commit되었다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현이다. 실제 HDR 결과는 ADR-049 구현 상태 갱신에 기록되어 있다: `HDR-1` · `da1f337` · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에서 소유자 시각 판정 PASS(일반 Dolby Vision 인증 아님).
 
 **왜 Revision인가:** 두 결정 모두 Revision 1이 정한 정규화 출력 Cadence의 검증과 경계 조건에 관한 것이며 새 Normalization 사유 · 제외 범주 · Frame Duration 공식을 도입하지 않으므로 별도 ADR이 아니다.
 
@@ -3366,18 +3442,20 @@ Revision 1의 첫 Frame 규칙을 재확인한다.
 - 정확한 Grid에 `2d` 간격이 있는 출력은 실패해야 한다.
 - 첫 실제 Frame이 0 이후인 Source는 성공적인 Publish 전에 Typed Error로 실패해야 한다.
 - 어떤 우회도 마지막 Target을 건너뛰거나 Session 종료를 앞당기지 않는다.
-- 실제 기기 Cadence Evidence는 계속 `IMG_0130.MOV`다: Sample 137개, Presentation Time `0 … 2720/600`, 간격 `20/600`, 정확한 종료 `2722/600`.
-- 실제 HDR 시각 A/B는 Pending이며 통과로 주장하지 않는다.
+- 실제 기기 Cadence Evidence는 계속 `HDR-1`다: Sample 137개, Presentation Time `0 … 2720/600`, 간격 `20/600`, 정확한 종료 `2722/600`.
+- 실제 HDR 시각 A/B는 Pending이며 통과로 주장하지 않는다. — **결과(2026-10-02):** 위 문장은 작성 시점의 상태다. 이후 `HDR-1` · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에 한해 소유자 시각 판정 PASS(`PASS — HDR to SDR appearance is acceptable.`; 일반 Dolby Vision 인증 아님).
 
 ## Revision 1 — Deterministic Output Cadence Grid and Frame Hold (2026-10-01)
 
 **Status:** Accepted (사용자 승인, 2026-10-01 Asia/Seoul). 이 Revision은 Phase 6 Step 4B의 정규화 출력 Timing 모호성 하나를 닫는다: Decision 3은 출력 Frame Duration을 정하지만, Source Frame Timing이 그 Grid와 정확히 맞지 않을 때 정규화된 Video Sample을 어느 Presentation Time에 두는지는 정하지 않았다. 아래 Scheduling Rule이 정규화 Video 출력 Timing의 정본이며 충돌 시 Revision 1이 우선한다. Decision 1–3과 Canonical Preflight 순서를 포함한 아래의 최초 본문은 Accepted 이력으로 보존된다. 이 Revision은 Step 4B가 구현되었거나 완료되었음을 뜻하지 않으며 이 규칙은 아직 구현되지 않았다.
 
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. 이 Cadence Grid와 Frame Hold 규칙은 Task 29g로 Step 4B(`da1f337`)에 구현 · 검증되었고 `HDR-1` 실제 기기 재검증(Sample 137개, `0 … 2720/600`, `720/600` Hold, 종료 `2722/600`)을 통과했다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현이다. 실제 HDR 결과는 ADR-049 구현 상태 갱신에 기록되어 있다: `HDR-1` · `da1f337` · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에서 소유자 시각 판정 PASS(일반 Dolby Vision 인증 아님).
+
 **왜 Revision인가:** Decision 3이 정규화 출력 Cadence(`outputFrameDuration`)의 정본이며, 이 Revision은 그 Cadence를 실제 출력 Sample Timing으로 실현하는 방법만 확정한다. 새 Normalization 사유 · 새 제외 범주 · 새 Frame Duration 공식을 도입하지 않으므로 별도 ADR이 아니다.
 
 ### 실제 기기 Evidence (관찰)
 
-Source는 실제 iPhone 카메라 촬영본 `IMG_0130.MOV` 하나다.
+Source는 실제 iPhone 카메라 촬영본 `HDR-1` 하나다.
 
 - QuickTime Container, HEVC Main10, HLG / Rec.2020
 - 진짜 Dolby Vision 신호: `dvvC` Profile 8, Compatibility ID 4
@@ -3390,7 +3468,7 @@ Source는 실제 iPhone 카메라 촬영본 `IMG_0130.MOV` 하나다.
 - 누락된 Source Frame은 없다.
 - 두 긴 Interval 때문에 뒤따르는 Source Sample이 명목 Grid에서 먼저 `1/600`, 그다음 `2/600` 늦어졌다.
 
-LunaTestphone(iPhone 12, iOS 27.0)에서 승인된 내장 AVFoundation Tone-mapping 경로로 관찰된 동작:
+iPhone 12 테스트 기기(iOS 27.0)에서 승인된 내장 AVFoundation Tone-mapping 경로로 관찰된 동작:
 
 - `AVAssetReaderVideoCompositionOutput`은 Sample 136개를 내보냈다.
 - 각 Source Sample을 다음 `1/30` Grid 지점으로 올림하여 내보냈다.
@@ -3400,7 +3478,7 @@ LunaTestphone(iPhone 12, iOS 27.0)에서 승인된 내장 AVFoundation Tone-mapp
 - 결과는 엄격한 Cadence Validator 하나에서만 실패했고 Codec · SDR Rec.709 Tag · Raster · Identity Transform · HDR 신호 제거 · Audio · Duration · 사용 가능성은 그 밖에 모두 통과했다.
 - 세 번의 실행이 같은 Presentation Time 순서를 재현했다.
 
-이것은 LunaTestphone에서 이 Source로 관찰한 동작이며 보편적이거나 문서화된 AVFoundation 보장으로 취급하지 않는다. 로컬 SDK 문서는 `frameDuration`을 Rendering 간격 / 최대 출력 Frame Rate로만 설명하며 모든 Grid 지점에 Frame을 내보내도록 보장하는 Composition 설정을 문서화하지 않는다.
+이것은 iPhone 12 테스트 기기에서 이 Source로 관찰한 동작이며 보편적이거나 문서화된 AVFoundation 보장으로 취급하지 않는다. 로컬 SDK 문서는 `frameDuration`을 Rendering 간격 / 최대 출력 Frame Rate로만 설명하며 모든 Grid 지점에 Frame을 내보내도록 보장하는 Composition 설정을 문서화하지 않는다.
 
 ### Decision — Cadence Grid
 
@@ -3482,8 +3560,8 @@ LunaTestphone(iPhone 12, iOS 27.0)에서 승인된 내장 AVFoundation Tone-mapp
 
 ### 필요한 검증
 
-- 순수 Cadence Scheduler Unit Test, Integration Test, LunaTestphone 실제 Media 재검증은 ROADMAP Phase 6 Unit Tests / Integration Tests / Physical Device Test에 기록된다.
-- 진짜 Dolby Vision Source가 구조적으로 실행되었지만(Classification · Plan · 내장 경로 진입) Dolby Vision 시각 품질 승인은 출력 시각 Evidence가 완료될 때까지 Pending이며 통과를 주장하지 않는다.
+- 순수 Cadence Scheduler Unit Test, Integration Test, iPhone 12 테스트 기기 실제 Media 재검증은 ROADMAP Phase 6 Unit Tests / Integration Tests / Physical Device Test에 기록된다.
+- 진짜 Dolby Vision Source가 구조적으로 실행되었지만(Classification · Plan · 내장 경로 진입) Dolby Vision 시각 품질 승인은 출력 시각 Evidence가 완료될 때까지 Pending이며 통과를 주장하지 않는다. — **결과(2026-10-02):** 위 문장은 작성 시점의 상태다. 이후 `HDR-1` · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에 한해 소유자 시각 판정 PASS(`PASS — HDR to SDR appearance is acceptable.`; 일반 Dolby Vision 인증 아님).
 
 ## 최초 승인 본문 (2026-09-30 — Revision 1로 보완됨)
 
@@ -3494,6 +3572,8 @@ LunaTestphone(iPhone 12, iOS 27.0)에서 승인된 내장 AVFoundation Tone-mapp
 **Explicitly Unchanged:** ADR-042의 `1.0s <= 전체 Source Duration <= 5.0s` Eligibility · Per-item Filtering · 통합 안내 · Preparation Sheet · 취소 · Runtime 실패 · `다시 시도` · Storage 부족 Presentation과 Accepted Set Atomicity, ADR-043 Revision 1의 Orientation 판정식 `presentationHeight > presentationWidth`와 Non-portrait Copy, ADR-044 Revision 1 QuickTime-only Container, ADR-046 H.264 / HEVC-only Video Codec Family와 Direct-camera H.264, ADR-045의 Video 출력 계약(QuickTime `.mov` · H.264 High 8-bit · Rec.709 / 709 / 709 · Video Range · Transform Bake + Identity · 1080p-class Portrait Bounding Box) · Tone-mapping 메커니즘 · 출력 Duration 허용 범위 · Cancellation / Output Ownership, ADR-045 §2의 기존 Normalization Trigger(HDR / >8-bit, Nominal Frame Rate 기준 30 fps 초과, 1080p-class 초과 Raster), ADR-047의 Raster 공식과 No Resume, ADR-020 / ADR-037 / ADR-040의 Atomic Commit과 Replace 보존, Photos 원본 불변, Export Codec / Container / Audio(Phase 9), Import Storage Estimate Formula / Safety Reserve(Pending 유지), Aggregate Progress / Retry Source-handle 메커니즘(Pending 유지).
 
 **이 ADR은 Production 구현을 의미하지 않으며 Phase 6 Step 4B를 시작하지 않는다.** Step 4B(`WorkingMediaNormalizer` AVFoundation Adapter)가 추측 없이 구현될 수 있도록 세 정책을 확정하는 Product / Architecture 완결 결정이다. Classifier · Inspector · Selection Preflight · Plan Builder는 이 ADR에 맞추어 이후 구현 Step에서 조정되며 현재 구현은 이 ADR의 새 규칙을 아직 반영하지 않는다.
+
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. Classifier · Inspector · Selection Preflight · Plan Builder는 Step 4A(`75c2cb9`)에서 이 ADR에 맞추어 조정되었고, Step 4B Normalizer(`da1f337`)는 Audio 계약 · Frame Duration 유도 · Revision 1 Cadence Grid · Revision 2 정확한 출력 Validation을 구현 · 검증했다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현이며 Phase 6은 완료되지 않았다.
 
 ## Context
 
@@ -3714,15 +3794,17 @@ Description 하나; 일치하는 여러 Description; 뒤 Description의 Full ↔
 
 **이 ADR은 Phase 6 Step 4B 구현 완료를 뜻하지 않는다.** 현재 Step 4B Normalizer는 미커밋 상태이며 이 ADR을 아직 반영하지 않는다. Inspector · Classifier · Step 3 Selection Preflight · Step 4A Plan · Step 4B Normalizer는 이후 구현 Step에서 이 ADR에 맞춘다.
 
+**구현 상태 갱신(2026-10-02):** 위 문장은 작성 시점의 상태다. Inspector · Classifier · Step 3 Selection Preflight · Step 4A Plan 경로 · Step 4B Normalizer는 이 ADR과 Revision 1에 맞추어 `da1f337`로 구현 · 검증 · Commit되었다(iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인). 실제 iPhone 촬영본 `HDR-1`(HEVC Main10 HLG / Rec.2020, Dolby Vision `dvvC` Profile 8 · Compatibility ID 4, Full Aperture)의 정규화 출력은 H.264 High SDR Rec.709이고 Sample 137개가 `0 … 2720/600`의 정확한 `20/600` Grid에 있으며 `720/600`에서 Frame을 유지하고 Video / Session은 `2722/600`, Audio는 `2721/600`에 끝나며 엄격한 Validator를 통과했다. 소유자 기기 시각 판정은 `PASS — HDR to SDR appearance is acceptable.`이며 이 판정은 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에만 해당하고 일반 Dolby Vision 인증이나 모든 HDR Source · 모든 기기에 대한 증명이 아니다. 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현이며 Phase 6은 완료되지 않았다.
+
 ## Context
 
 1. ADR-045 §4는 HDR → SDR Tone-mapping 메커니즘으로 `AVAssetReaderVideoCompositionOutput` + `AVMutableVideoComposition`(Rec.709 Composition 색 속성, Layer Instruction Transform Bake)의 AVFoundation 내장 Compositor를 승인했다.
-2. 그 경로는 ADR-045 Technical Device Spike(LunaTestphone iPhone 12)에서 HDR 결과의 기기 A/B 시각 검증을 받았다.
+2. 그 경로는 ADR-045 Technical Device Spike(iPhone 12 테스트 기기)에서 HDR 결과의 기기 A/B 시각 검증을 받았다.
 3. ADR-047 Revision 1은 Presentation Frame 전체 보존, Crop 없음, Padding · 합성 테두리 없음, 정확한 양의 짝수 출력 Raster, 제한된 Parity Resample을 요구한다.
 4. Step 4B 구현은 홀수 Clean Aperture Fixture에서 마지막 출력 행이 검게 남는 결함을 보였다. 이를 고치려고 도입한 Custom Compositor는 Framework가 Compositor 앞에서 HDR Frame을 SDR로 변환하는 경로(Pre-conversion)에 의존했고, 독립 Review는 이것이 승인된 ADR-045 §4 경로와 다르다는 점을 지적했다.
 5. 사용자는 Custom Compositor의 Pre-conversion을 ADR-045 Tone-mapping의 대체로 승인하지 않았다. 이유: 명시적으로 승인된 ADR-045 경로와 다르다; 현재의 합성 HDR Test는 동등한 Tone-curve 동작을 증명하지 못한다; Dolby Vision 동작이 증명되지 않았다; 새 기기 A/B가 승인하지 않았다.
 
-### Step 4B 기기 Probe (LunaTestphone iPhone 12, 2026-10-01, 관찰)
+### Step 4B 기기 Probe (iPhone 12 테스트 기기, 2026-10-01, 관찰)
 
 각 Clean-aperture 경계에 고유한 1 Pixel 밝기(위 250 · 아래 200 · 왼쪽 150 · 오른쪽 110, 내부 40, Aperture 밖 녹색)를 칠한 합성 H.264 Fixture를 ADR-045 §4 구성(Rec.709 Composition, Layer Instruction Transform Bake, renderSize = Presentation 크기)의 내장 Compositor로 렌더링하고 그 출력 Pixel Buffer를 재압축 없이 직접 읽었다.
 
@@ -3876,7 +3958,7 @@ ADR-048 Canonical Preflight Order의 1–7단계(Duration → Readable / Video /
 ### 기기 Gate
 
 - 최종 Step 4B 통합 후 기존 Full-aperture HDR 검증을 반복한다.
-- Dolby Vision A/B는 진짜 승인된 Fixture가 있을 때까지 Pending이며 합성 Dolby Vision 증명을 주장하지 않는다.
+- Dolby Vision A/B는 진짜 승인된 Fixture가 있을 때까지 Pending이며 합성 Dolby Vision 증명을 주장하지 않는다. — **구현 상태(2026-10-02):** 이 Fixture 한정 Dolby Vision A/B 항목은 진짜 `dvvC` Profile 8 · Compatibility ID 4 신호를 가진 `HDR-1`의 소유자 시각 판정 PASS(`PASS — HDR to SDR appearance is acceptable.`)로 충족되어 더 이상 Pending이 아니다. 이 판정은 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 정규화 경로에 한정되며 일반 Dolby Vision 인증이 아니고 모든 Dolby Vision Profile · Metadata 변형 · 기기 · Aperture · Rendering 경로 · Source를 보장하지 않는다. 사용자 Import 흐름 통합과 Phase 6 전체는 완료되지 않았다.
 
 ## Rationale
 
@@ -3895,10 +3977,964 @@ ADR-048 Canonical Preflight Order의 1–7단계(Duration → Readable / Video /
 ## Still Pending (이 ADR이 확정하지 않음)
 
 - Non-full Aperture HDR / Wide-color Source의 Post-V1 지원(별도 변환 메커니즘 + 기기 HDR / Dolby Vision 증거)
-- Dolby Vision 기기 A/B(진짜 승인된 Fixture 필요)
+- Dolby Vision 기기 A/B(진짜 승인된 Fixture 필요) — **구현 상태(2026-10-02):** 이 Fixture 한정 Dolby Vision A/B 항목은 진짜 `dvvC` Profile 8 · Compatibility ID 4 신호를 가진 `HDR-1`의 소유자 시각 판정 PASS(`PASS — HDR to SDR appearance is acceptable.`)로 충족되어 더 이상 Pending이 아니다. 이 판정은 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 정규화 경로에 한정되며 일반 Dolby Vision 인증이 아니고 모든 Dolby Vision Profile · Metadata 변형 · 기기 · Aperture · Rendering 경로 · Source를 보장하지 않는다. 사용자 Import 흐름 통합과 Phase 6 전체는 완료되지 않았다.
 - Fast-path Copy된 Non-full Aperture Media를 이후 Preview / Export Composition이 어떻게 렌더링하는지(Phase 7 / 9 소유, 이 ADR은 결정하지 않음)
 - Import Storage Estimate Formula와 Safety Reserve, Aggregate Progress / Retry Source-handle 메커니즘
 
 ## Non-goals
 
 - Production 구현, ADR-045 / ADR-047 본문 개정, 새 Normalization 사유, 새 사용자 범주 · Copy, Crop / Pad / Upscale 옵션, Remux, Custom Compositor Pre-conversion의 Tone-mapping 승인.
+
+---
+
+# ADR-050 — Import Storage Estimate, Safety Reserve, and Check Boundaries
+
+**Date:** 2026-10-02
+**Status:** Proposed — **부분 승인(2026-10-02, 사용자 승인):** Unit 050-A 전체, Unit 050-B, Unit 050-C의 계산 정책(Volume별 추가 쓰기 계산, 256 MiB Import Reserve, Unknown Capacity · 잘못된 Estimate 입력 · 산술 Overflow의 Fail-closed)만 Accepted다. 이 값들은 Policy Estimate이며 증명된 상한이 아니고, Reserve는 측정되지 않은 위험을 덮는다고 보장하지 않는다. **추가 부분 승인(2026-10-02, 사용자 승인):** OD-14 (a) — `.replacingSaved`의 단일 Save 대체와 그에 따른 ADR-033 Revision 1(B Media 존재 · Metadata 변환의 Save 전 확인, Lifecycle Gate 안 Target 재확인, A 소실 시 Target 무효화(B만 생성하는 Fallback 없음), 성공 · 미확정 결과의 Media 보존, B 완전 저장과 A Metadata 부재 확인 뒤에만 A Media 제거, Commit 뒤 A Metadata는 이미 없다는 잔여 위험의 명시적 수용). Accepted 050-B 두 Save Metadata 계산과 상수는 바뀌지 않는다. **추가 승인(2026-10-02, 사용자 승인) — 결과 처리 P1–P6 · P8(D8.5a):** Prior Snapshot 시점, Editor Reconciliation 차단, U1 / U2 정확한 문구, Save 오류 뒤 `completed` 처리, Projects 갱신과 Load 실패 = 모름, `priorConfirmed` 임시 경계, Select Clips의 `replaceProject` 연결이 Accepted(Production 미구현); P7(동기 Editor 변경)은 보류. **추가 승인(2026-10-02, 사용자 승인) — Lifecycle Gate 직렬화 전제조건 구현:** Home Project 삭제와 Editor Add / Replace의 Target 재확인 · Materialize · Commit을 공유 Gate로 직렬화(D6 구현 항목); 050-D의 다른 결정은 승인하지 않는다. **추가 부분 승인(2026-10-02, 사용자 승인) — OD-10 관측 구현 정책:** 관측마다 새 전용 `ModelContext`(Autosave 꺼짐, `includePendingChanges = false`), Save Context · 공유 Context Object 재사용 없음; 구현 정책이며 모든 공유 Cache를 우회하거나 모든 실패에서 독립적인 Durable 진실을 확립한다는 보장이 아니고, 여러 Fetch로 이루어져 원자적 Snapshot이 아니다. **추가 부분 승인(2026-10-02, 사용자 승인) — Save Outcome 분류 규칙(050-D D8.0):** Save 성공 + Intended 확인 → 완료; Save 성공 + 확인 불가 · 모순 → Commit됨 · 확인 안 됨(참조 가능 Media 보존, Rollback 금지); Save 오류 + Intended 확인 → 완료; Save 오류 + Prior 확인(만든 Project · Clip ID의 Store 전체 부재 확인 포함) → Commit 전 Rollback 대상; Save 오류 + 그 밖 → 미확정(참조 가능 Media 보존, `다시 시도` 금지); 명확화: Save 오류 뒤 완료에는 만든 모든 ID의 완전하고 일치하는 Store 전체 증거가 필요하다(D8.0). 이 규칙은 해당 Save / 확인 결과 의미만 개정한다(ADR-037 STEP 11 Note, ADR-040 §9, ADR-047 Ownership, ARCHITECTURE Commit 경계, ROADMAP Task 14의 Read-back · Persist 실패 분기). C0 / C0a의 Phase 5 Admission 변경, 검사 경계 연결과 부족 Presentation, 그 밖의 050-D(D8.1–D8.5의 결과별 처리 · Prior Snapshot 시점 · Gate 안 Prior Snapshot · 판정 연결 · Rollback 구현 · 새 안내 Copy · Retry · Startup Cleanup 개정 등; 2026-10-02 갱신: 이 가운데 D8.5a P1–P6 · P8로 Accepted된 부분은 제외), 050-E는 Proposed로 남는다. ADR-050 전체는 Accepted가 아니다. **추가 승인(2026-10-05, 사용자 승인) — Select Clips 한정 안내(D8.5b):** Save 전 Project 확인 실패, Projects Load 실패 · "모름" 상태, 대체 Target 무효, 그 밖의 Save 전 준비 실패의 Select Clips 문구와 처리; Editor Stale 상태 안내, U3 / U4, 그 밖의 미결 항목은 바뀌지 않는다. **추가 승인(2026-10-05, 사용자 승인) — Editor 결과 처리와 P7(D8.5c):** Reorder · Delete · Undo · Redo의 공유 Lifecycle Gate 직렬화(P7), Editor의 Save 전 정지 안내, 이 네 편집의 `priorConfirmed` 안내, 진행 중 표시 · Navigation 규칙; Rollback, 같은 Set Retry, 일반 Late Result 정책, Startup Cleanup 개정과 그 밖의 050-D · 050-E는 바뀌지 않는다. **추가 승인(2026-10-05, 사용자 승인) — 제한된 복구 계약(D7a):** Rollback 자격 · 같은 Set Retry · 취소 경계 · Target 무효화 규칙과 그 안내(문서만, 미구현); 050-C 검사 경계 · 부족 Presentation, Startup Cleanup · 빈 Store 보호(OD-12), 일반 Late Result 정책, 050-E는 바뀌지 않는다. **추가 승인(2026-10-06, 사용자 승인) — 050-C 실행 경계와 부족 안내:** C0 / C0a / C1 / C2 / C3 / CR의 위치 · 대상 Volume · 계산과 부족 안내, Phase 5 Admission 개정(문서만, 미구현); 용량 API 선택 · 신선도 보장, Startup Cleanup, 일반 Late Result, 050-E는 바뀌지 않는다.
+
+이 ADR은 서로 독립적으로 검토 · 승인할 수 있는 다섯 Decision Unit(050-A–050-E)으로 나뉜 제안이다.
+
+한 Unit의 승인은 다른 Unit이나 그 미해결 의존성을 해결하지 않으며, 이 ADR 전체에 대한 하나의 포괄적 승인으로 Import Storage Gate가 닫히지 않는다.
+
+ROADMAP Phase 6 Pending Technical Gate의 "Import Storage Estimate Formula"와 "Photos Import / Normalization에 필요한 Safety Reserve 정책"은 계산 정책으로서만 부분 승인되었다(위 Status). 검사 경계 연결, Runtime Disk Full · Recovery-safe Cleanup · Retry Integration Test, iPhone 12 Peak Storage 확인을 요구하는 ROADMAP Phase 6 Exit Criteria와 Integration Gate는 그대로 열려 있다.
+
+Accepted 상수와 계산은 Step 5B(2026-10-02)에서 순수 `ImportStorageEstimator`로 구현되었고 Picker · Normalizer · Repository · Coordinator · UI에 연결되지 않았다. 그 밖의 제안값은 Production 코드에 존재하지 않는다.
+
+050-A / 050-B / 050-C / 050-E는 승인된 계약(ADR-020 / ADR-021 / ADR-024 / ADR-039 / ADR-040 / ADR-042 Revision 4 / ADR-047)의 문구를 바꾸지 않는다(단 050-C의 Phase 5 Admission 변경 제안(OC-4)은 사용자 승인된 ROADMAP "Project Materialization Storage Technical Gate — Resolved 2026-09-15"의 동작을 바꾸는 제안이다); 승인 문서가 정하지 않은 경우의 해석과 새 정책은 각 Unit에서 그렇게 표시한다.
+
+**예외 — 050-D D1–D3은 승인된 문구의 개정 제안이다:** ADR-037 STEP 11 Implementation Note("Persist → Read-back Verify → Cleanup. Commit 전 실패 시 P는 변경되지 않으며"), ADR-040 §9("Read-back 불일치"에서도 "B는 정확히 이전 그대로 … 이 Operation이 만든 D 파일만 즉시 제거" + `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.`), ADR-047 Decision 2 Ownership과 ARCHITECTURE의 Commit 경계("Materialize → Project State → Persist → Read-back")는 Read-back을 Commit 경계 안에 두고 Read-back 실패를 "무변경 + 새 파일 제거"로 정한다. 050-D D2가 보이듯 Durable Save가 성공한 뒤에는 이 약속을 지킬 수 없고 그대로 따르면 Durable Metadata가 참조하는 Media를 지울 수 있다. 050-D D1–D3은 이 충돌을 해소하기 위한 개정 제안이며 승인되면 위 문구들의 개정이 함께 필요하다. 또한 050-D D8.5는 ADR-040 §9("Persist 실패"에서도 B 무변경 + D 파일 제거), ADR-037 STEP 11 Note(Persistence 실패 시 P 무변경), ROADMAP Phase 6 Task 14 주석(Metadata Persistence 실패 시 Rollback, Materialize된 파일 제거, Project 무변경)의 **Persist 실패 분기**에 대한 개정 제안이다: Save가 오류를 던졌더라도 다시 읽은 Durable 상태가 새 상태면 성공으로, 미확정이면 파괴적 정리 없이 보존으로 처리한다. 다시 읽은 상태가 확인된 이전 상태인 Save 오류는 위 문구와 ADR-042 Revision 4 §3을 그대로 따른다. 050-D D8.6의 "이전 Project A가 남는" 결과는 ADR-033 / ADR-034 V1 Single Saved Project의 Safe Atomic Replacement에서 벗어나는 결과다(OD-11 / OD-13). 050-D D8.7은 ADR-039 STEP 12B Startup Recovery의 Orphan Directory 판정에 빈 Store 보호를 더하는 개정 제안이다(OD-12).
+
+이 ADR은 Production 구현, UI 연결, Encoder 설정 변경, Phase 6 완료를 의미하지 않는다.
+
+## Context
+
+ADR-024는 `Required Free Space = Estimated Peak Additional Storage + Safety Reserve`, Operation별 Estimate, 0이 아닌 Reserve, Commit된 Media 재계산 금지, 부족 시 해당 Operation만 차단, Quality Downgrade와 Clip-count Cap 금지를 확정했지만 Import의 Formula와 Reserve는 Phase 6 Technical Gate로 남겼다.
+
+ADR-042 Revision 4는 관찰 가능한 UX를 확정했다: §2 취소, §3 Runtime Preparation / Normalization 실패(`영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.` / `다시 시도` / `취소`), §4 Materialization / Normalization 시작 전 Storage 부족(`확인`), §7 Accepted Set 경계.
+
+ADR-047 Decision 2는 No Resume, 시작 시 Workspace Sweep, Accepted Set 전체 준비 뒤의 Materialize(Rename)를 확정했고, Boundary F의 "Recovery Candidate 보존"을 Live Process 안 같은 Accepted Set `다시 시도`를 위한 것으로 명확히 했다.
+
+Materialization 이후 Metadata Persistence 실패 시의 Rollback 문구("Materialize된 파일 제거, Project 무변경")는 ADR-047 본문이 아니라 ROADMAP Phase 6 Task 14의 "ADR-047(2026-09-18)로 대체" 주석과 ROADMAP Phase 6 Integration Test 항목에 있다.
+
+ROADMAP Task 13은 Live Process 안에서 Valid Source / Staging을 보존하여 `다시 시도`가 같은 Accepted Set을 재시도할 수 있게 하라고 요구하고, Integration Test는 "Retry 성공 시 전체 Commit"을 요구한다.
+
+Phase 5 Storage Gate(ROADMAP "Project Materialization Storage Technical Gate — Resolved 2026-09-15")는 Phase 5 전용 100 MiB Reserve와 `ReceivedVideoFile.admit`의 File별 Pre-copy 검사를 확정했고 이 Reserve를 Import에 조용히 재사용하지 못하게 한다.
+
+Phase 6 Step 5A Exploratory Evidence(비공개 기기 증거 기록, Commit `0ef173b`, iPhone 12, iOS 27.0.1)는 다음을 관측했다.
+
+- 정규화 출력은 Run당 File 하나이며 표본 추출 중 Intermediate 이름이 보이지 않았다; Workspace Peak = Source + 출력.
+- 정규화 출력 Rate(Logical 전체 File Byte ÷ Source Duration): 실제 HDR-1 1,787,583 B/s; 합성 Noise 최대 7,450,709 B/s(HLG 1080p30, Audio 없음), 7,203,486 B/s(1080p60); 합성 4K Noise 3,340,367–3,625,380 B/s(Run 간 약 8.5% 변동). Allocated 기준 최대값은 38,248,448 B ÷ 5 s = 7,649,690 B/s였다.
+- 출력 24개의 Allocated − Logical은 203,031–1,006,513 B였다.
+- 새 빈 Store에 대한 `create` + Read-back의 WAL 증가는 74,192 B Logical / 77,824 B Allocated였고 Clip 1개와 2개에서 같았다.
+- `volumeAvailableCapacity`는 306개 측정에서 모두 26,992,640,000 B로 변하지 않았다; `statfs` 여유 공간은 1080p60 / HLG Run의 정규화 이후 30개 측정에서 26,951,680,000 B(−40,960,000 B)였다; `volumeAvailableCapacityForImportantUsage`는 한 Run 안에서는 한 번도 변하지 않았고 Run 사이에서만 네 값(37,230,774,904 / 37,271,734,904 / 37,281,000,672 / 37,240,040,672 B)을 보였다.
+
+이 관측은 상한이 아니다.
+
+Important-usage 값이 Run 안에서 변하지 않은 것이 Caching 때문인지, 갱신 단위 때문인지, Purgeable 공간 계산 때문인지는 이 Evidence로 알 수 없다; 이 값의 신선도(Freshness)와 쓰기 추적 여부는 증명되지 않았다.
+
+Normalizer는 Average Bitrate를 요청하지 않으며, 요청하더라도 Average Bitrate는 File 크기 보장이 아니다.
+
+HDR-1 출력은 H.264 High Level 4.0을 신호했지만 합성 출력의 Level은 기록하지 않았으므로 Level 신호로부터 어떤 상한도 추론하지 않는다.
+
+---
+
+## Decision Unit 050-A — 정규화 출력 Estimate와 정책 Allowance
+
+**Unit Status:** **Accepted(2026-10-02, 사용자 부분 승인)**. Policy Estimate이며 증명된 상한이 아니다. Step 5B(2026-10-02) 구현: `ImportStorageEstimator.normalizedOutput` / `remainingOutputBytes` — Passthrough의 `S_audio`는 호출자가 명시적으로 넘기며(Source File 전체 크기로 대체하지 않는다) Inspector Fact 연결은 Pending이다. (2026-10-05 갱신: `ImportSourceFacts.audioPayload` — 정규화 Passthrough와 같은 Track 선택(`ImportAudioTrackSelection`)과 같은 읽기 범위(설정 없는 Track Output, Asset 전체)의 압축 Sample 크기 합, Checked 산술, 측정 불가는 명시적 `.unavailable`(0으로 대체하지 않음), 취소는 별도로 전파 — 와 순수 대응 `ImportStorageEstimator.outputAudio(for:sourcePayload:)`(계획 기준: 없음 → 0, Transcode → Accepted 추정, AAC Passthrough → 측정값, 측정 없음 → `sourceAudioPayloadUnavailable` Fail-closed)가 구현되었다; 연결 없음. 측정은 AAC Passthrough가 가능한 Source(ADR-048 평가가 `passthroughAAC`이고 Duration이 최대 이하)에만 하며 그 밖은 "측정 안 함"이다. 미결 질문: 합성 AAC에서 측정값이 정규화 출력의 저장 Payload보다 작게 관측되었다(원인 미확인) — 아래 OA-4 참고.) (2026-10-05 추가 갱신: 이 질문은 OA-4 명확화로 해결 — `S_audio`는 선택된 같은 Track의 저장 Sample Data Byte와 Passthrough Reader 전달 Byte 가운데 큰 값이며 둘 다 유효해야 한다; 구현됨.)
+
+정규화가 필요한 항목 j마다:
+
+```
+D_bound(j) = sourceDuration(j) + 1/30 s                         // ADR-045 §7 출력 Duration 허용 상한, 정확한 Rational
+V(j)       = ceil(R_video × D_bound(j) × (1 + m))
+A(j)       = 0                                                  // 출력 Audio 없음
+           | S_audio(j)                                         // AAC Passthrough: Source Audio Track의 Sample Data Byte
+           | ceil(R_tx × (D_bound(j) + 3136/48000 s))           // audioTranscode(AAC-LC 48 kHz)
+E_norm(j)  = V(j) + A(j) + C_out
+```
+
+| 항목 | 제안값 | 성격 | 측정된 한계 |
+| --- | --- | --- | --- |
+| `R_video` | 7,500,000 B/s | 경험적 표본 통계(정책 선택으로 반올림) | 1080p-class 출력의 Logical 최대 관측 7,450,709 B/s(합성 Noise, Audio 없음)를 올린 값이다. Allocated 기준 관측 최대 7,649,690 B/s보다 작으며 관측된 24개 출력에서는 그 차이가 `C_out` 안에 들어갔으며 그 밖의 출력에 대해서는 보장하지 않는다. 실제 4K60 HDR / Dolby Vision · 고움직임 · 저조도 Source는 측정되지 않았다. 상한이 아니다. |
+| `m` | 1/2 | 소유자 선택 정책 Margin | 측정에서 유도하지 않았다. 관측 사실은 같은 Source 출력의 Run 간 약 8.5% 변동과 미측정 Source 범주의 존재뿐이다. |
+| `C_out` | 2,097,152 B / 출력 File | 소유자 선택 정책 Allowance | 관측 Allocated − Logical 최대 1,006,513 B(출력 38 MB 이하 24개)이다. 더 큰 출력의 여유분과 Passthrough Audio의 Sample Table 증가는 측정되지 않았다. |
+| `S_audio` | Source에서 읽는 정확한 값 | Source Fact | AAC Passthrough는 Audio Bitstream을 그대로 복사하므로 Priming Packet을 포함한 Source Audio Payload가 출력 Audio Payload의 근거다. 현재 `ImportSourceFacts`에는 이 값이 없다. (2026-10-05: `ImportSourceFacts.audioPayload`로 추가 — 위 Unit Status 참고.) Container 증가분은 `C_out`에 포함되는 것으로 가정하며 측정되지 않았다. |
+| `R_tx` | 32,000 B/s | 소유자 선택 정책 Allowance | ADR-048의 AAC-LC 요청값(Mono 96 kbps / Stereo 128 kbps = 16,000 B/s)의 2배다. 요청은 상한이 아니며 Transcode 출력은 측정되지 않았다. `3136/48000 s`는 AAC Encoder Priming 2,112 Sample과 마지막 Frame 1,024 Sample을 위한 정책상 시간 여유이며 측정되지 않았다. |
+
+- 이전 초안의 "AAC Channel당 Frame당 6144 bit" 기반 Audio 상한은 철회한다. 그 값이 무엇을 제한하는지(NCC 정의, LFE / CCE, 960-sample Frame, Implicit SBR의 Sample Rate 보고)가 이 ADR에서 권위 있게 확인되지 않았기 때문이다.
+- 정수 계산: `D_bound = (value × 30 + timescale) / (timescale × 30)`; `V = ceil(R_video × (value × 30 + timescale) × 3 / (timescale × 30 × 2))`; Transcode 항은 분모 48,000 × 30 × timescale로 통분한 뒤 올림 나눗셈한다. 모든 곱셈 · 덧셈은 Overflow 검사를 하며 Overflow, 0 이하 Timescale, 음수 값, 읽을 수 없는 `S_audio`는 통과가 아니라 부족(Fail-closed)으로 처리한다.
+- Fast-path 항목의 Estimate는 0이다(ADR-047의 같은 Volume Materialize(Rename)).
+- Estimate는 Clip 수에 선형이며 Clip-count Cap이 없다. Storage 부족을 이유로 Raster · Frame Rate · Bitrate · Audio를 낮추지 않는다.
+
+예시(Unit 050-A만):
+
+- HDR-1(2722/600 s, AAC Passthrough): `D_bound = 2742/600 = 457/100 s`; `V = 7,500,000 × 457/100 × 3/2 = 51,412,500`; `E_norm = 51,412,500 + S_audio + 2,097,152 = 53,509,652 + S_audio B`. 관측 출력 8,109,669 B Logical(Audio 포함)이며 `S_audio`를 뺀 부분만으로도 약 6.60배다.
+- 5.0 s 무음: `V = 7,500,000 × 151/30 × 3/2 = 56,625,000`; `E_norm = 58,722,152 B`. 관측 최대 출력 Allocation 38,248,448 B.
+- 1.0 s 무음: `V = 7,500,000 × 31/30 × 3/2 = 11,625,000`; `E_norm = 13,722,152 B`.
+- 5.0 s `audioTranscode`: `A = ceil(32,000 × 244,736/48,000) = 163,158`; `E_norm = 56,625,000 + 163,158 + 2,097,152 = 58,885,310 B`.
+
+---
+
+## Decision Unit 050-B — Metadata / WAL Estimate
+
+**Unit Status:** **Accepted(2026-10-02, 사용자 부분 승인)**; Step 5B(2026-10-02) 구현 `ImportStorageEstimator.metadata`(연결 없음). 아래 상수는 측정점 안의 경험적 관측에 소유자 선택 정책 Margin을 더한 Accepted 정책값이며 증명된 상한이 아니다. Evidence: 비공개 기기 증거 기록(Exploratory, Commit `0ef173b`, iPhone 12, iOS 27.0.1).
+
+### 측정에서 확인한 Estimate 형태
+
+- Metadata 비용은 Accepted Set 크기가 아니라 **Operation이 수행하는 Repository Save마다, 그 Save가 다시 쓰거나 지우는 Durable Clip Row 수**에 따라 커졌다.
+- Add / Replace의 `update`는 기존 Durable Clip 전부(Active + Pending-deleted)를 다시 쓰므로 Row 수는 `D_existing + n`이다; Select Clips `create`는 `n`; `.replacingSaved`의 이전 Project 삭제 Save는 Cascade로 지우는 `D_replaced`다.
+- 같은 Save도 Store에 이미 있는 Row가 많을수록 커졌다(n = 10 `create`: 빈 Store 74,192 B, 200-Row Project가 있는 Store 90,640–94,760 B, Warm Store 86,520–90,640 B). 이 Store 크기 효과는 아래 Formula에 별도 항이 없고 측정점(Store 최대 210 Clip Row) 안의 관측은 `W_save` Margin 안에 들어갔다. Draft 수에는 상한이 없으므로 그보다 큰 Store에서의 효과는 모델링되지 않았다. Reserve는 크기가 측정에서 정해지지 않은 정책값이므로 이 위험을 덮는다고 보장하지 않으며, 초과하면 Runtime 쓰기 실패(050-C / 050-D)가 처리한다.
+- Read-back은 WAL에 쓰지 않았다.
+- `create` / `update` Save는 SQLite Commit 2개, `deleteProject` Save는 1개였다. 따라서 Repository Save 하나는 SQLite Transaction 하나가 아니고 `.replacingSaved` Operation은 Save 2회 · SQLite Transaction 3개로 이루어진다. Operation을 하나의 Transaction으로 가정하지 않는다.
+- 후속 Probe(비공개 기기 증거 기록, Exploratory)는 첫 Commit이 `Z_PRIMARYKEY` Page 하나만 바꾸고 Domain Row와 영구 이력 Row는 모두 두 번째 Commit에 있음을 관측했고, 관측한 경계(Save 직전, 각 Commit 직후, Transaction당 한 개의 중간 지점)에서 WAL Prefix로 재구성한 Durable 상태가 Save 전 상태 또는 완전한 새 상태뿐임을 관측했다(다른 중간 지점은 SQLite WAL Recovery 설계에 근거한 추론). 이것은 측정한 경우의 재구성 경계에 대한 관측이며 실제 Process 강제 종료, 전원 손실, 모든 Save 오류에 대한 보장이 아니다. Process 안의 Save 오류와 전원 손실은 관측하지 않았으므로 050-D D1의 "Save가 오류를 던지면 Commit되지 않은 것으로 본다"는 여전히 증명되지 않은 가정이다. 이 Unit은 050-D를 바꾸지 않는다.
+
+### 제안 Formula
+
+```
+W_op = Σ_{Operation의 각 Repository Save s} (W_save + W_row × R_s)
+```
+
+| 경로 | Save와 `R_s` |
+| --- | --- |
+| Select Clips 새 Project | `create(B)` 1회: `R = n` |
+| Select Clips `.replacingSaved` | `create(B)`: `R = n`; 이전 Project 삭제: `R = D_replaced` |
+| Editor Add | `update` 1회: `R = D_existing + n` |
+| Editor Replace | `update` 1회: `R = D_existing + 1` |
+
+- `D_existing`과 `D_replaced`는 Active와 Pending-deleted Row를 모두 센다.
+- 이 표는 현재 코드의 성공 경로 Save 수다. 050-D D2가 기록한 현재 Read-back 실패 보상 경로(`deleteProject(B)`)는 Save를 하나 더 하며(`R = n`) 050-D D3이 승인되면 없어진다; 이 Estimate는 성공 경로 기준이고 보상 Save는 Estimate에 넣지 않는다. Reserve는 크기가 측정에서 정해지지 않은 정책값이므로 이 위험을 덮는다고 보장하지 않으며, 초과하면 Runtime 쓰기 실패(050-C / 050-D)가 처리한다.
+
+| 상수 | 제안값 | 성격 | 관측과 Margin |
+| --- | --- | --- | --- |
+| `W_save` | 196,608 B (192 KiB) / Save | 경험적 관측 + 소유자 선택 정책 Margin | 작은 `R`(≤ 10)에서 관측 최대 Save당 WAL 증가는 94,760 B(이미 200 Row가 있는 Store에 n = 10 `create`)였고, Container를 닫을 때의 Checkpoint로 DB File이 최대 53,248 B 커졌다. 두 값의 합 148,008 B 대비 약 1.33배다. Operation 도중 Checkpoint는 관측되지 않았다. |
+| `W_row` | 512 B / Durable Clip Row | 경험적 관측 + 소유자 선택 정책 Margin | 같은 경로 · 같은 n의 양 끝 측정점 사이 기울기(각 끝의 Run 최대 / 최소 조합)는 약 173–325 B / Row였다: create n 1 → 200: 248–269, Add D 0 → 200: 185(n = 1) · 206(n = 10), Replace D 10 → 200: 173–282, 이전 Project 삭제 D 10 → 200: 282–325. 최대 325 대비 약 1.57배다. 같은 Scenario의 Run 간 차이가 최대 5 Frame(20,600 B)이므로 기울기 자체가 Page 단위 잡음을 포함한다. |
+
+- 측정한 모든 단계(Section B, 3 Run씩)에서 관측 WAL 증가는 이 Formula 값의 47% 이하였다.
+- 이전 초안의 `W_base = 4 MiB` 고정 Allowance는 이 형태로 대체를 제안한다.
+
+### 한계(증명된 상한이 아닌 이유)
+
+- 측정점은 `D` ≤ 200, `n` ≤ 10, Store 최대 210 Clip Row다. 그 밖으로 외삽하여 상한을 주장하지 않으며 Clip-count Cap을 두지 않는다; Formula는 Row 수에 선형으로 커질 뿐이다.
+- Operation 도중의 Checkpoint, Auto-checkpoint 임계값(`wal_autocheckpoint`는 얻지 못했다), 동시 Reader로 인한 Checkpoint 지연과 WAL 무한 증가, 기존의 큰 Store / 큰 WAL(App의 실제 WAL은 약 1 MB였다), Disk Full 중 Save는 측정하지 않았다. 이 잔여 위험은 Estimate 밖에 있다. Reserve는 크기가 측정에서 정해지지 않은 정책값이므로 이 위험을 덮는다고 보장하지 않으며, 초과하면 Runtime 쓰기 실패(050-C / 050-D)가 처리한다.
+- 기존 WAL은 Occupancy다. WAL은 Checkpoint 전까지 Operation 사이에 계속 커질 수 있으며, 그 누적분은 다음 Operation의 Capacity 측정값에 반영된다.
+- Thumbnail은 현재 Memory 전용(`ClipThumbnailService` `BoundedThumbnailCache`)이므로 Allowance가 없다.
+
+---
+
+## Decision Unit 050-C — Capacity와 Transfer Admission
+
+**Unit Status:** 부분 승인(2026-10-02, 사용자 승인). **Accepted — 계산 정책만:** Occupancy / Additional 분리와 Volume별 추가 쓰기 계산, `Reserve_import = 256 MiB`, Unknown Capacity · 잘못된 Estimate 입력 · 산술 Overflow의 Fail-closed, `Additional + Reserve = U`는 통과. Step 5B(2026-10-02) 구현: `ImportStorageEstimator.requirement` / `check`(주입 가능한 Capacity 입력, 연결 없음). **구현됨 · 연결 없음(독립 승인 정책이 아님):** `NSFileWriteOutOfSpaceError` / `ENOSPC` / `AVError.diskFull`(Underlying 포함)의 Typed 분류 `ImportWriteFailureClassifier`; 그 Logging과 Presentation 연결은 Proposed다. **Proposed 유지:** 검사 경계 C0 / C0a / C1 / C2 / C3 / CR의 연결, 부족 Presentation 대응, Phase 5 Admission 변경, Provider / Transfer 해석. (2026-10-06 갱신: 검사 경계 · 부족 안내 · Phase 5 Admission 개정 · Provider / Transfer 해석은 아래 "050-C 실행 경계 승인"으로 Accepted — 미구현.)
+
+### Occupancy와 Additional
+
+- **Occupancy:** 검사 시점에 이미 Volume에 존재하는 모든 Byte(Commit된 Media, Replace 대상 기존 Clip Media, 다른 Draft, System Provider File, 이미 Adopt된 Source, 이미 쓰인 출력, Store / WAL). Occupancy는 Capacity 측정값에 이미 반영된 것으로 간주하며 Required에 더하지도, Capacity에서 빼지도 않는다.
+- **Additional:** 검사 시점 이후 이 Operation이 끝나기 전에 해당 Volume에 새로 Allocate될 수 있는 Byte의 추정 Peak.
+- **검사:** 각 검사는 그 단계의 쓰기 대상 Directory가 속한 Volume 하나에 대해서만 수행하고 `Additional(그 Volume) + Reserve_import ≤ U(그 Volume)`일 때만 통과한다. U는 그 시점에 읽은 `volumeAvailableCapacityForImportantUsage`다(2026-10-06: 현재 코드가 읽는 값을 설명할 뿐 용량 API의 선택이나 신선도 보장으로 승인된 것이 아니다). 한 Volume의 쓰기를 다른 Volume의 Capacity에 청구하지 않는다.
+- U의 신선도는 증명되지 않았다(Context). 검사는 부족을 줄이는 장치일 뿐이며 Runtime Disk Full 처리를 대체하지 않는다. — **2026-11-24:** 조회 방식은 아래 "Capacity Lookup 결정"으로 정해졌다(매 조회 전 URL Cache 무효화); OS 값의 신선도는 여전히 증명되지 않았다.
+- 삭제 예정 File, Provider File의 해제, Replace로 대체될 기존 Media에 대해 공간을 미리 차감(Credit)하지 않는다.
+- Replace의 기존 Clip Media는 Commit까지 보호되는 Occupancy이며 새 Allocation으로 다시 계산하지 않는다. 대체 후보는 단일 항목 Accepted Set과 같은 Formula를 쓴다.
+- APFS Clone에 기대지 않는다: 모든 Mellow Copy는 Source의 Logical 크기 전체를 그 Copy 대상 Volume의 Additional로 계산한다. 같은 Volume Rename은 Data Byte를 새로 쓰지 않는 것으로 계산하지만 실패할 수 있는 연산으로 다룬다.
+- Unknown / 읽을 수 없는 Capacity, Overflow, 음수, 읽을 수 없는 Source 크기는 통과가 아니라 부족이다. Log에는 전체 Path 없이 Typed 사유를 남긴다.
+
+### Import Safety Reserve
+
+- `Reserve_import = 268,435,456 B (256 MiB)`. 0이 아니며 Phase 5의 100 MiB 상수를 재사용하지 않는 Import 전용 상수다.
+- 이 값은 측정에서 유도하지 않은 소유자 선택 정책이다. Reserve가 흡수하려는 것은 Estimate 초과, 동시 System / 다른 App 쓰기, Filesystem Metadata, W를 넘는 WAL 증가, 신선도가 증명되지 않은 U와 실제 여유 공간의 차이다. 이 중 어느 것도 이 Evidence로 크기가 정해지지 않았다.
+- Tradeoff: 값이 클수록 거의 가득 찬 기기에서 실제로는 성공했을 Import가 더 자주 차단된다. 값이 작을수록 Runtime Disk Full이 더 자주 난다. 대안: 200 MiB(209,715,200 B) 또는 512 MiB(536,870,912 B).
+
+### 검사 경계
+
+> 2026-10-06: 아래 표의 경계는 "050-C 실행 경계 승인"으로 Accepted(미구현)되었다; C3은 정규화 출력이 모두 끝난 뒤 Materialize 직전에 Metadata + Reserve만 검사하며 Save 전 Target · 파일 · Metadata 확인을 대체하지 않는다.
+
+| 경계 | 시점 | 대상 Volume | Additional | 부족 시 |
+| --- | --- | --- | --- | --- |
+| C0 | Mellow의 Picker Transfer 복사 직전, Importing Closure 안, File마다 | `tmp/ProjectMediaTransfer`의 Volume | `N_k` | 초기 Preflight 부족 |
+| C0a | `adopt`가 Rename에 실패하여 Copy Fallback을 하기 직전(Fallback이 일어날 때만) | Mellow Root의 Volume | `N_k`(Transfer 복사본은 이때 Occupancy) | 초기 Preflight 부족 |
+| C1 | Accepted Set 분류 뒤, 제외 항목 Source 삭제 뒤, 첫 Attempt의 어떤 정규화 · Materialize보다 먼저 | Mellow Root | `Σ_{정규화 j} E_norm(j) + W` | 초기 Preflight 부족 |
+| C2 | Attempt 안에서 두 번째 이후 각 정규화 항목 시작 직전 | Mellow Root | 아직 시작하지 않은 정규화 항목의 `Σ E_norm + W`(이미 쓰인 출력은 Occupancy) | Attempt 중 부족 |
+| C3 | Attempt 안에서 Materialize 직전 | Mellow Root | `W`(Materialize는 같은 Volume Rename) | Attempt 중 부족 |
+| CR | `다시 시도`가 새 Attempt를 시작하기 직전, 050-D의 Retry 전제조건 확인 뒤 | Mellow Root | C1과 같은 계산(보존된 Source는 Occupancy) | Retry 전 검사 부족 |
+
+- `N_k`는 Closure 안에서 Provider File을 `stat`한 실제 Logical 크기다.
+- 현재 `adopt`는 같은 Volume에서도 `moveItem`의 어떤 오류에 대해서든 Copy Fallback을 한다. C0a는 그 Fallback이 실제로 일어날 때만 검사하므로 정상 경로에서 `N_k`를 두 번 계산하지 않는다. C0a는 현재 코드에 없는 구현 의존성이다.
+- 첫 정규화 항목은 C1이 막 검사했으므로 C2를 생략할 수 있다.
+
+### 부족 Presentation(ADR-042 Revision 4 보존)
+
+> 2026-10-06: 2항 가운데 C2 / C3 부족의 안내(원인 비표시, R4 §3)만 "050-C 실행 경계 승인"으로 결정되었다(미구현) — Durable Commit 전 Runtime Disk Full은 Runtime 쓰기 실패로 따로 처리된다. 3항(CR 부족)은 위 권장안(R4 §3 재표시)도 대안(R4 §4 + 종료)도 채택되지 않았고, R4 밖의 새 CR 부족 안내로 결정되었다(미구현); 4항의 `outOfSpace` 분류는 구현 · 연결 없음이며 별도로 승인된 Logging · Presentation 정책이 아니다.
+
+1. **초기 Preflight 부족(C0, C0a, C1):** R4 §4 그대로 — Media 미생성, Project 무변경, Replace 기존 Clip 보존, `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`. §4에는 `다시 시도`가 없으므로 Operation이 끝나고 그 Operation의 Transfer File · Workspace를 Discard한다. 아직 Attempt가 시작되지 않았으므로 Retry Source를 없애는 것이 아니다.
+2. **Attempt 중 부족(C2, C3, Durable Commit 전 Runtime Disk Full):** Preparation이 이미 시작되었으므로 R4 §4가 아니라 R4 §3의 Runtime 실패로 분류하고 050-D의 Pre-commit Rollback을 따른다. 새 Copy를 만들지 않으며 그 결과 사용자는 원인이 저장 공간임을 이 안내에서 알 수 없다(→ 소유자 선택).
+3. **Retry 전 검사 부족(CR):** 승인 문서가 정하지 않은 경우다. 권장안은 실패한 Retry Attempt로 보고 R4 §3을 다시 표시하며 Retry Source를 보존하는 것이다("Retry 재실패 시 동일 정리"). 대안인 R4 §4 표시 + Operation 종료는 R4 개정이다. 어느 쪽도 기존 Copy를 근거로 Retry Source를 Discard하거나 `다시 시도`를 없애지 않는다.
+4. **Runtime 쓰기 실패의 분류:** `NSFileWriteOutOfSpaceError`(640), POSIX `ENOSPC`(28), `AVError.diskFull`(−11807) 또는 이를 Underlying Error로 가진 오류는 내부 Typed `outOfSpace`로 분류해 Log한다. Accepted Set 이전의 Transfer 복사 · Adopt 실패는 Attempt도 Retry Source도 없으므로 R4 §3이 아니라 현재 Selection 실패 경로를 쓴다(이 경로의 Phase 6 Copy는 미정). (2026-11-23 갱신: Transfer 복사 쓰기의 확인된 공간 부족은 "OC-6 Option 2"로 결정 · 구현되었다 — R4 §4 문구; 그 밖의 Transfer · Adopt 실패는 현재 경로 그대로다.)
+
+### Phase 5 Admission 변경(제안)
+
+> 2026-10-06: C0 · C0a로 Accepted(미구현) — Phase 5 Admission의 100 MiB Reserve와 크기를 읽지 못한 File의 처리가 개정된다. 현재 코드는 아직 Phase 5 Admission(100 MiB)을 쓴다. Phase 5 Commit 직전 최종 Guard(추가 0 + 100 MiB)의 퇴역 시점은 이 승인에 명시되지 않았다. (2026-10-06 갱신: D7b 참조 3항 — 최종 Guard 퇴역은 흐름별로 결정되었다.)
+
+(2026-10-06: 이 문단 끝의 "Phase 5 Reserve는 … 연결 단계에서 적용을 멈춘다"는 승인되지 않았다 — Commit 직전 최종 Guard의 퇴역 시점은 미명시로 남는다.) C0은 세 경로가 공유하는 `ReceivedVideoFile` Closure 안의 검사이며 Task 23이 세 경로를 같은 경로로 통합하므로, 승인되어 연결되면 Phase 5 Admission의 동작을 바꾼다: Reserve가 100 MiB에서 256 MiB가 되고, 크기를 읽지 못한 File이 현재처럼 0 B로 통과하지 않고 거부되며, C0a가 추가된다. Phase 5 Reserve는 Phase 6 Import 경로가 Select Clips / Add / Replace를 대체하는 연결 단계에서 적용을 멈춘다. (2026-10-06 갱신: D7b 참조 3항 — 전역이 아니라 흐름별 퇴역으로 결정되었다.)
+
+### Provider File vs Mellow Transfer File
+
+> 2026-10-06: 해석 확인됨 — Provider 자신의 File은 Mellow 소유 Disk 사용으로 계산하지도 건드리지도 않는다("050-C 실행 경계 승인" C0).
+
+`ReceivedTransferredFile.file`은 System 소유이며 Mellow는 열거 · 수정 · 삭제하지 않고 Additional로 계산하지 않는다(C0 시점에 이미 존재하는 Occupancy). Mellow의 `tmp/ProjectMediaTransfer/<UUID>.<ext>` 복사본은 Mellow 소유이며 C0에서 Logical 크기 전체를 계산한다. ADR-024 Clarification과 ROADMAP의 "Picker Transient 복사본"은 이 Mellow 소유 복사본으로 해석한다(해석 확인 필요). (2026-11-23 갱신: 해석 확정 — 아래 "OC-5 Option A".)
+
+#### OC-5 Option A — "Picker Transient 복사본"의 해석(2026-11-23, 소유자 승인 — Phase 6 V1)
+
+- **결정:** ADR-024 Clarification과 ROADMAP의 "Picker Transient 복사본"은 Mellow 소유 Transfer 복사본이다. 검토한 다른 해석(B: System Provider File, C: 두 File 모두)은 채택하지 않는다.
+- **계산:** 이 복사본은 C0에서 Provider File을 `stat`한 Logical 크기 `N_k`로 한 번 계산한다. `tmp/ProjectMediaTransfer`에서 Workspace로의 같은 Volume Rename이 성공하면 같은 File이 자리를 옮긴 것이므로 다시 계산하지 않는다. Rename이 실패해 Copy Fallback이 일어날 때만 C0a가 `N_k`를 Mellow Root Volume에 대해 따로 검사한다(기존 050-C 그대로).
+- **미지 사항(관측되지 않음 — 추정하지 않고 Estimate에 넣지 않는다):** System Provider File의 위치, 그 Volume, 해제 시점, Mellow 복사본과의 Block 공유(APFS Clone) 여부, Picker가 전달 전에 재Encoding하는지(`.current` Encoding). Provider File은 기존 승인대로 C0 시점의 Occupancy이며 Mellow가 열거 · 수정 · 삭제하지 않는다.
+- **바뀌지 않는 것:** 050-A · 050-B · 050-C의 Formula와 상수, 검사 경계, 부족 안내, Production 코드. 이 결정은 해석 질문만 닫는다.
+- **독립적으로 명시된 기기 확인은 그대로 남는다:** 아래 "필수 Integration Gate"의 실제 System PhotosPicker Transfer 항목(Provider File 위치 · Volume · 해제 시점 · Clone 여부, `.current` Encoding)과 ROADMAP Phase 6 Physical Device Test의 Peak Additional Storage · Preflight Estimate 합리성 측정은 이 결정으로 충족되거나 면제되지 않으며 보류 · 미실행이다.
+- **근거(기존 기기 Evidence, 새 실행 없음):** 비공개 기기 증거 기록 §22.6(M08 · K2, iPhone 12, Debug Build). 두 실행 모두 C0가 계산한 크기와 Workspace에서 관측된 Source File의 Logical 크기가 같았고(M08 1,259,421 B, K2 13,077,265 B) C0a는 기록되지 않았다(Rename 성공 경로). `tmp/ProjectMediaTransfer` 안의 복사본은 어느 Sample에서도 관측되지 않았다.
+- **이 근거의 한계:** 모든 크기는 관측한 Folder 안의 Logical File 크기이며 물리 Disk 증가가 아니다. Transfer Folder에 머문 시간과 실제 순간 Peak는 알 수 없다. M08의 Source 식별은 소유자의 시각 확인뿐이다. C0a는 두 실행 어디에서도 실행되지 않았다. 측정은 Editor Add 두 번이며 Select Clips · Replace는 측정하지 않았다.
+
+### 050-C 실행 경계 승인(2026-10-06, 사용자 승인 — 문서만, 미구현)
+
+이 절은 050-C의 검사 경계와 부족 안내만 Accepted로 기록한다. Production 구현은 없다. 050-A · 050-B · 050-C 계산 정책과 상수, D7a, D8.0은 바뀌지 않는다. 용량 API의 선택이나 그 신선도 보장, Startup Cleanup 개정(OD-12), 일반 Late Result 정책, 050-E는 포함되지 않는다. (2026-10-06 갱신: Select Clips에 연결 구현 — D7b 구현 항목.)
+
+| 경계 | 위치 | 대상 Volume | 요구량 | 부족 시 |
+| --- | --- | --- | --- | --- |
+| C0 | Mellow의 Picker Transfer 복사 직전, File마다 | `tmp/ProjectMediaTransfer`의 Volume | Source Logical Byte + 256 MiB Import Reserve | 초기 부족 안내 |
+| C0a | `adopt`가 Move 실패 뒤 Copy로 넘어가기 직전에만 | Mellow Root의 Volume | Source Logical Byte + Import Reserve | 초기 부족 안내 |
+| C1 | Accepted Set 분류 뒤 · 준비 시작 전 | Mellow Root | 남은 정규화 출력 + 작업 Metadata + Import Reserve | 준비를 시작하지 않음, 초기 부족 안내 |
+| C2 | 두 번째와 그 뒤 각 정규화 항목 직전 | Mellow Root | 아직 쓰이지 않은 모든 출력 + 작업 Metadata + Import Reserve | R4 §3 실패 안내(아래) |
+| C3 | Materialize 직전(모든 정규화 출력이 끝난 뒤) | Mellow Root | 작업 Metadata + Import Reserve | R4 §3 실패 안내(아래) |
+| CR | 모든 Retry Attempt 시작 전(이전 정리 · 복원 확인과 Source · Target 확인 뒤) | Mellow Root | 새 Work Set으로 C1과 같은 요구량(남은 정규화 출력 + 작업 Metadata + Import Reserve) | CR 부족 안내(아래) |
+
+- **C0:** 크기 · 용량을 읽을 수 없거나 산술 Overflow면 Fail-closed다. Phase 5 Admission(이전 100 MiB Reserve와 크기를 읽지 못한 File의 이전 처리 포함)을 명시적으로 개정한다. Provider 자신의 File은 Mellow 소유 Disk 사용으로 계산하지도 건드리지도 않는다.
+- **C0a:** 두 Volume을 하나의 용량 읽기에 함께 청구하지 않고 APFS Clone을 가정하지 않는다. 기존 Move / Copy Fallback 정책은 이 결정으로 바뀌지 않는다.
+- **C2:** 이미 쓰인 출력과 이미 Disk에 있는 Source는 다시 청구하지 않는다.
+- **C3:** Save 전 Target · 파일 · Metadata 확인을 대체하지 않는다.
+- **CR:** 실패해도 Attempt를 시작하지 않으며 유효한 보존 Source를 버리지 않는다.
+- **계산과 신선도:** Estimate · Allowance · Reserve는 따로 유지하며 같으면 통과, 모름 · 무효 · Overflow는 Fail-closed다. 작업 Metadata 입력은 적절한 직렬화 경계 안에서 얻거나 다시 확인한다. 용량 재검사는 Admission 검사이며 읽은 값의 신선도나 쓰기 중 충분한 공간을 보장하지 않는다; Runtime 쓰기 실패는 따로 처리된다. 새 용량 API를 고르지 않으며 그 신선도가 증명되었다고 말하지 않는다.
+
+**Capacity Lookup 결정(2026-11-24, 소유자 승인 — Phase 6 V1):** ROADMAP Phase 6 Pending Technical Gate의 "Filesystem Free-space API · 신선도 · Race 처리"를 다음으로 결정한다.
+
+- **API:** C0 · C0a · C1 · C2 · C3 · CR은 각 경계의 기존 대상 Volume에 대해 `volumeAvailableCapacityForImportantUsage`를 읽는다. 대상 Volume, Estimate, 256 MiB Import Reserve는 바뀌지 않는다.
+- **Mellow가 통제하는 것:** 매 조회 직전에 그 URL에 Cache된 이 Capacity Key의 값을 무효화하고(`removeCachedResourceValue(forKey:)`), 방금 무효화한 바로 그 URL 값에서 읽는다. Mellow는 이전 조회의 값을 저장하거나 재사용하지 않는다.
+- **Mellow가 보장하지 않는 것:** OS가 돌려주는 값이 그 시점의 실제 여유 공간과 일치하는지, OS의 갱신 주기, Purgeable 공간이 실제로 어떻게 계산 · 회수되는지는 검증되지 않았다. Step 5A에서 Run 안의 값이 같았다는 관측은 Caching도 신선도도 증명하지 않는다.
+- **읽을 수 없는 값:** 읽기 실패 · 값 없음 · 음수는 계속 Admission을 거부한다(Fail-closed).
+- **Race:** Preflight 검사는 Disk 공간을 예약하지 않는다. 검사 통과 뒤의 공간 부족은 기존 Runtime 쓰기 실패 처리로만 다룬다 — Accepted Set 이전 Transfer 복사는 OC-6 Option 2, 이후는 R4 §3과 CR. 이 처리는 바뀌지 않는다.
+- **구현:** 여섯 경계는 하나의 Reader `ImportCopyAdmission.usableCapacity(forVolumeOf:)`를 쓴다 — C0는 `ImportTransferCopyGate.transferVolume()`, C0a는 `ProjectMediaStore`의 Copy Fallback Reader, C1 · C2 · C3 · CR은 이 Reader에 위임하는 `ProjectMediaStore.rootUsableCapacity()`를 통한다. 무효화와 읽기는 `ImportCapacityLookup`의 두 단계이며 Production은 Foundation 구현만 쓴다.
+- **Test(Simulator, 2026-11-24):** URL이 값을 보유하는 Model에서 무효화 없는 읽기는 첫 값을 반복하고(100 / 100 / 100) Mellow의 Reader는 매번 새 값을 읽으며(100 / 200 / 300) 조회마다 "무효화 → 같은 URL 읽기" 순서가 한 번씩임을 확인한다; 실패 · 음수는 이전 값으로 대체되지 않고 모름이 된다(`ImportCopyAdmissionTests`). Retry는 CR · C2 · C3에서 각각 새로 조회한다(`ImportRetryControllerTests`의 기존 Read 횟수 검증).
+- **Test의 한계:** 이 Test는 Mellow의 호출 순서를 보이며 Foundation의 실제 URL Cache 동작이나 OS 값의 갱신을 보이지 않는다. System Key에 임시 값을 심어 실제 Cache를 재현하려는 시도는 Foundation이 그 값을 돌려주지 않아 쓸 수 없었다.
+- **열린 항목(변경 없음):** 실제 기기의 C0a Copy Fallback, 실제 Runtime Disk Full, 공간 확보 뒤 Retry, C0–C3 / CR의 Low-storage 동작은 ADR-050 필수 Integration Gate와 ROADMAP Phase 6 Physical Device Test로 남는다. 이 결정은 그 확인을 충족하거나 면제하지 않는다.
+- Phase 5 Commit 시점 Final Guard(`usableCapacityBytes()`, 100 MiB)와 Recording의 200 MiB 규칙은 이 결정의 범위가 아니며 바뀌지 않았다.
+
+**안내:**
+
+- C0 / C0a / C1 부족: 기존 ADR-042 R4 §4 저장 공간 부족 확인 문구(`저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`).
+- C2 / C3 부족: Rollback이 확인되고 Retry 자격이 성립한 뒤에만 기존 R4 §3 준비 실패 문구와 `다시 시도` / `취소`. 복원 · 정리가 실패하면 대신 Accepted D7a U3를 쓰며 Retry를 결코 제공하지 않는다.
+- CR 부족(ADR-042 R4 밖의 새 안내): `저장 공간이 부족해요` / `기기의 저장 공간을 확보한 후 다시 시도해주세요.` / Actions `다시 시도` / `취소`. `다시 시도`를 누를 때마다 자격을 다시 확인하고 CR을 다시 실행하며 자동 반복은 없다. Source는 그 Operation의 Retry 상태가 유효한 동안에만 보존되며 취소는 D7a에 따라 그 상태를 끝낸다.
+- Retry 시점의 Source 무효 · Target 무효 거부 안내는 미결이다. (2026-10-06 갱신: D7b 참조 1항으로 결정.)
+- 성공 또는 미확정 Save 결과는 D8.0 처리를 그대로 따르며 이 부족들은 Save 뒤 파괴적 Rollback을 결코 허용하지 않는다.
+
+**구현(2026-10-06, 내부 · 연결 없음):** C1 / C2 / C3 / CR 경계 검사기 `ImportAttemptBoundaryChecker.check(_:workSet:capacity:)`가 구현되었다 — 기존 `ImportStorageWorkSet.requirement()`와 `ImportStorageEstimator.check`를 그대로 쓰고, 경계와 Work Set이 맞지 않으면(C1 / CR에 쓰인 출력, C2에 이미 쓰인 정규화 출력이 없거나(Ready 항목은 세지 않음) 남은 정규화가 없음, C3에 쓰이지 않은 출력) 용량을 읽지 않고 통과시키지 않으며, 주입된 용량 읽기의 취소는 그대로 전파하고 다른 읽기 실패 · 음수 · nil은 모름(Fail-closed)으로 다루며, 출력 · Metadata · Reserve를 따로 담은 결과와 경계별 실패 경로(C1 초기 부족, C2 / C3 Attempt 실패, CR Retry 용량 거부)를 제안할 뿐 Retry를 허용하거나 Rollback · 정리 성공을 주장하지 않는다. C0 / C0a 연결은 미구현이고, Phase 5 최종 Guard 퇴역 시점, Startup Cleanup, Source · Target 무효 Retry 거부 안내, 일반 Late Result는 그대로 미결이다.
+
+**구현 상태:** 경계 연결, 부족 안내, Phase 5 Admission 개정은 모두 미구현이다(2026-10-06: C0 / C0a와 그 부족 안내는 아래 갱신대로 구현); 현재 코드는 Phase 5 Admission(100 MiB Reserve, File별 Pre-copy 검사)과 Commit 직전 최종 Guard를 그대로 쓴다. (2026-10-06 갱신: C0 / C0a는 구현되어 현재 Phase 5 선택 흐름(Select Clips · Editor Add · Replace)에 연결되었다(2026-10-06): `ReceivedVideoFile.receive`가 Transfer 복사 직전 실제 Logical 크기로 Transfer Directory Volume의 `Source + 256 MiB Import Reserve`를 검사하고(`ImportTransferCopyGate`; 크기 · 용량 불명 · 잘못된 입력 · Overflow는 거부, 같으면 통과; Provider 파일은 계산 · 변경하지 않음), `ProjectMediaStore.adopt`는 Rename이 실패해 Copy로 넘어갈 때만 쓰기 전에 Mellow Root Volume을 한 번 읽어 같은 요구량을 검사한다(Rename 성공 시 용량을 읽지 않음, 두 Volume을 한 읽기에 청구하지 않음); Adopt가 실패하면 그 Operation의 Mellow 소유 Transfer 복사본도 제거한다. 거부는 세 흐름 모두 R4 §4 확인 문구(`저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`)를 쓰고 취소는 따로 남는다. Phase 5 Commit 직전 최종 Guard(100 MiB, 추가 0)와 그 기존 문구는 바꾸지 않았고 퇴역 시점은 미결이다. 내부 정규화 Coordinator · Retry Controller는 여전히 연결되지 않았다. iPhone 12 실제 Picker Transfer · Adopt 검증은 남아 있다.) (2026-10-06 갱신: C1 / C2 / C3은 내부 `ImportAttemptCoordinator`에 연결 · Test되었다 — C1은 Admission Gate Section, C2는 두 번째 이후 정규화 직전의 짧은 Gate Section, C3은 Commit Section에서 매번 Fresh Read의 Metadata로 Work Set을 다시 만든 뒤 검사한다; 사용자 흐름 · CR · 부족 안내 연결은 미구현.) (2026-10-06 추가 갱신: CR은 Retry Attempt의 같은 Admission 지점에서 C1 대신 실행되도록 내부 `ImportRetryController` 경로에 연결 · Test되었다; 사용자 흐름 · 안내 연결은 미구현.) 계산(`ImportStorageEstimator`, `ImportStorageWorkSet`)은 구현 · 연결 없음이다. **남은 명확화:** Phase 6 경로가 세 흐름을 대체할 때 Phase 5 Commit 직전 최종 Guard(추가 0 + 100 MiB)를 퇴역할지는 이 승인에 명시되지 않았다. (2026-10-06 갱신: D7b 참조 3항 — 최종 Guard는 흐름별로 Phase 6 전환 때 퇴역한다.) (2026-10-06 추가 갱신: Select Clips는 C1 / C2 / C3 / CR과 그 안내로 전환되어 최종 Guard를 쓰지 않는다; Editor Add / Replace는 그대로 최종 Guard를 쓴다.)
+
+### OC-6 Option 2 — Transfer 복사 중 확인된 공간 부족의 안내(2026-11-23, 소유자 승인 — Phase 6, 구현됨)
+
+- **범위:** Select Clips · Editor Add · Editor Replace. C0가 Transfer를 허용한 뒤, Accepted Set이 생기기 전, Mellow가 자기 Transfer 복사본(`tmp/ProjectMediaTransfer`)을 쓰는 동안 난 쓰기 오류에만 적용한다.
+- **결정:** 그 쓰기 오류가 확인된 공간 부족이면 기존 ADR-042 R4 §4의 Title · Message · Action을 글자 그대로 쓴다 — `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`. 새 문구는 없다.
+- **Operation 종료:** `다시 시도`는 없다. Operation을 끝내고(부분 복사본 제거 시도, Operation Workspace 폐기, Project 무변경, Replace의 기존 Clip 보존) 사용자는 공간을 확보한 뒤 Photos에서 영상을 다시 선택한다. Attempt도 Retry Source도 아직 없기 때문이다(Provider File은 전송 Closure 안에서만 유효하고 ADR-047은 Source Handle을 보관하지 않는다).
+- **"확인된 공간 부족"의 뜻:** Mellow가 쓰기 오류를 직접 볼 수 있는 복사 경계(`ReceivedVideoFile.receive`)에서 기존 `ImportWriteFailureClassifier`가 `outOfSpace`로 분류한 경우뿐이다(`NSFileWriteOutOfSpaceError`, POSIX `ENOSPC`, `AVError.diskFull` 또는 이를 Underlying Error로 가진 오류). 그 결과는 해당 항목의 전송에 한해 Selector로 전달되며 바깥 Picker API가 오류를 다른 오류로 바꾸거나 `nil`을 돌려줘도 유지된다. Picker의 `nil` 결과나 불투명한 Provider 오류만으로는 공간 부족으로 분류하지 않는다(Mellow의 복사가 실행되지 않은 Provider 쪽 오류는 공간 부족 Code를 담고 있어도 분류 대상이 아니다).
+- **바뀌지 않는 것:** 사용자 취소(무안내); 그 밖의 Transfer 실패(Select Clips는 D8.5b "그 밖의 Save 전 준비 실패", Editor는 기존 `addFailed` / `replaceFailed` 문구); C0 / C0a / C1 부족(R4 §4); Accepted 뒤의 정규화 실패 · C2 / C3 부족 · Commit 전 Runtime Disk Full(R4 §3, `다시 시도` / `취소`, 원인 비표시); CR 부족 안내; Estimate · Reserve · 검사 경계. `adopt`의 Copy Fallback 쓰기 실패는 이 결정에 포함되지 않으며 그대로 일반 Transfer 실패다.
+- **R4 §4 적용 경계의 확장:** R4 §4는 "Media를 생성 / 부분 생성하지 않는" Preflight 부족으로 쓰여 있다. 이 결정은 같은 안내를 복사 도중의 실패 한 가지로 넓힌다 — 이 경우 부분 복사본이 잠시 존재했다가 제거된다. Project-owned Media와 Project는 여전히 만들어지거나 바뀌지 않는다.
+- **구현(2026-11-23):** `ReceivedVideoFile.receive`가 복사 실패 시 부분 File을 제거한 뒤 분류 결과를 전송별 `TransferCopyFailureSlot`에 기록하고 원래 오류를 다시 던진다. `PhotosVideoSelector.transferOutcome`은 항목마다 그 기록을 비운 뒤 읽어 `outOfSpace`일 때만 기존 `.insufficientStorage` 결과로 끝내며 세 흐름은 기존 R4 §4 안내 경로를 그대로 쓴다. `ImportWriteFailureClassifier`가 연결된 곳은 이 한 곳뿐이다.
+- **Test(Simulator Unit Test만):** 실제 복사 처리 경로에 부분 대상 File을 만든 뒤 공간 부족 오류를 주입해 — 세 가지 전달 방식(오류 그대로 · 다른 오류로 대체 · `nil`) 모두에서 안내 결과, 부분 File과 Workspace 정리, Source 보존, Project 무변경을 확인했고(Select Clips · Editor Add · Replace), 대조로 무관한 복사 오류 · 설명 없는 `nil` · 복사가 실행되지 않은 Provider 오류 · 이전 항목의 남은 기록이 일반 실패로 남는 것을 확인했다(`ImportCopyAdmissionTests`, `SelectClipsImportFlowTests`, `EditorImportFlowTests`). 실제 `PhotosPickerItem.loadTransferable`이 Closure 오류를 어떻게 전달하는지는 Test로 확인되지 않았다(두 방식 모두 처리됨).
+- **열려 있는 것:** 부분 복사본 제거는 Best-effort이며 제거가 실패하면 그 File은 `tmp/ProjectMediaTransfer`에 남고 어떤 Startup 경로도 회수하지 않는다 — 050-E의 별도 미결 사항이다. 실제 Runtime Disk Full, 실제 공간 압박, 공간 확보 뒤 재시도와 Recovery 요구사항(ROADMAP Phase 6 Physical Device Test · Exit Criteria, 아래 필수 Integration Gate의 Low-storage 항목)은 이 결정으로 충족되지 않으며 그대로 열려 있다. 이 경로의 기기 확인은 보류 · 미실행이다. (2026-11-23 갱신: 그 잔여 File은 "050-E 좁은 회수 정책"에 따라 다음 실행에서 회수된다.)
+
+### 예시(050-A와 050-B 제안 상수)
+
+- C1, 새 Project(`.replacingSaved` 아님), Mixed(Ready 5 s + HDR-1): `W = 196,608 + 512 × 2 = 197,632`; `0 + 53,509,652 + S_audio + 197,632`; Required `53,509,652 + 197,632 + 268,435,456 = 322,142,740 + S_audio B`.
+- C1, 새 Project(`.replacingSaved` 아님), 5.0 s 무음 정규화 항목 10개: `W = 196,608 + 512 × 10 = 201,728`; `10 × 58,722,152 = 587,221,520`; Required `587,221,520 + 201,728 + 268,435,456 = 855,858,704 B`. 두 번째 항목 직전 C2: `9 × 58,722,152 + 201,728 + 268,435,456 = 797,136,552 B`.
+- 같은 10개를 기존 Project(Durable Clip 200개)를 대체하는 `.replacingSaved`로 만들 때: `W = (196,608 + 512 × 10) + (196,608 + 512 × 200) = 201,728 + 299,008 = 500,736`; C1 Required `587,221,520 + 500,736 + 268,435,456 = 856,157,712 B`.
+- C1, 기존 Durable Clip 40개 Project에 5.0 s 무음 정규화 항목 3개 Add: `W = 196,608 + 512 × (40 + 3) = 218,624`; `3 × 58,722,152 = 176,166,456`; Required `176,166,456 + 218,624 + 268,435,456 = 444,820,536 B`.
+- C3: `W + 268,435,456 B`(위 Add 예시에서 `218,624 + 268,435,456 = 268,654,080 B`).
+- C0, 149,619,684 B Source: Transfer 대상 Volume에서 `149,619,684 + 268,435,456 = 418,055,140 B`. C0a(Fallback이 일어날 때만): Mellow Root Volume에서 같은 418,055,140 B.
+
+---
+
+## Decision Unit 050-D — Transaction, Rollback, Retry, Target 무효화
+
+**Unit Status:** Proposed. 수치와 무관하게 독립 승인 가능한 정확성 규칙이다. (2026-10-05 갱신: D4–D7 가운데 D7a에 적힌 복구 계약만 Accepted — 미구현; 나머지는 Proposed로 남는다.) D1–D3은 승인된 문구(ADR-037 STEP 11 Note, ADR-040 §9, ADR-047 Decision 2 Ownership, ARCHITECTURE Commit 경계)의 개정 제안이다(이 ADR 서두의 예외 참조). 승인되지 않은 Presentation 세 가지(아래 표시)는 별도 소유자 선택이다.
+
+**범위 밖:** ADR-038 Undo / Redo도 `update` + Read-back 검증과 실패 시 현재 State 유지라는 같은 Pattern을 쓰며 Save 성공 뒤 Read-back 실패에서 In-memory 상태와 Store가 어긋날 수 있다. 이 ADR은 Undo / Redo를 다루지 않으며 별도 검토 대상으로 남긴다.
+
+### D1. Durable Commit 경계
+
+- **Durable Commit = 해당 경로의 Repository Save가 오류 없이 반환된 것.** Select Clips(새 Project)는 `repository.create(B)` 안의 `ModelContext.save()`, Editor Add / Replace는 `repository.update` 안의 `ModelContext.save()`다.
+- Save 오류만으로 Commit 여부를 정하지 않는다. Save 오류 뒤에는 D8의 Save Outcome 판정(다시 읽은 Durable 상태)을 따른다. 이는 ADR-040 §9, ADR-037 STEP 11 Note, ROADMAP Task 14의 Persist 실패 분기에 대한 개정 제안이다(서두의 예외). 확인된 이전 상태로 판정된 Save 오류는 그 문구와 ADR-042 Revision 4 §3을 바꾸지 않고 따른다.
+- **Pre-commit 실패:** Durable Save 반환 전에 일어난 모든 실패 — 정규화, C2 / C3 부족, Materialize(부분 포함), Target 무효화, 취소, 그리고 D8이 "확인된 이전 상태"로 판정한 Save 오류. D4 Rollback을 적용한다. D8이 "확인된 새 상태"나 "미확정"으로 판정한 Save 오류에는 D4를 적용하지 않는다.
+- **Post-commit 실패:** Durable Save가 성공한 뒤의 모든 실패 — Read-back 조회 실패, Read-back 불일치, Committed Media 존재 확인 실패, `.replacingSaved`의 이전 Project 삭제 실패, UI 갱신 전 중단. **Read-back 실패는 Save 실패를 증명하지 않는다.** Accepted Set 전체가 한 Save로 Commit되었으므로 Atomicity는 이미 성립했으며, Post-commit 실패는 Rollback 대상이 아니다. 이는 Read-back을 Commit 경계 안에 두는 승인 문구와 충돌하며 그 개정 제안이다(서두의 예외).
+
+### D2. 관찰된 현재 동작과 실패 Trace(이 ADR이 코드를 바꾸지 않음)
+
+- **Select Clips(새 Project / `.replacingSaved`):** `create(B)` Save 성공 → `repository.project(id:)`가 던지거나 Clip 수가 다르거나 Committed File 하나가 보이지 않음 → 현재 코드는 `try? repository.deleteProject(id: B)`를 결과와 무관하게 실행하고 이어서 `removeProjectMedia(B)`를 호출한다. 삭제 Save가 실패하면 Durable B Row가 남은 채 그 Media가 모두 지워진다. `.replacingSaved`에서는 이 경로가 이전 Project A 삭제보다 먼저 반환하므로 A와 B가 함께 남고, 최신 순서 정책상 B(Media 없음)가 현재 저장 Project가 된다. 사용자에게는 `프로젝트를 만들지 못했어요`가 표시되며 B가 남았다면 이 문장은 거짓이다.
+- **Editor Add / Replace:** `update` Save 성공 → Read-back 불일치 또는 조회 실패 → `commit`이 In-memory Project를 이전 상태로 되돌리고 실패 안내를 표시 → 호출자가 `appender.discard`로 새 Clip File을 지운다. 결과: Durable Row가 지워진 File을 참조하고(다음 열기에서 Unavailable Clip), In-memory 상태는 Store와 다르다. 이후의 모든 Edit은 저장된 새 Clip ID가 들어오는 상태에 없으므로 `update`의 `missingDurableClip` 검사에서 실패하며 Editor를 다시 열 때까지 계속된다. Replace에서도 같은 일이 대체 Clip D에 일어난다.
+- **보상 수단 없음:** `update`는 저장된 Clip이 빠진 상태를 `missingDurableClip`으로 거부하므로 "이전 상태로의 Update"는 불가능하고, Undo는 새 Clip을 Pending-deleted로 남길 뿐 Rollback이 아니다.
+
+### D3. 가장 작은 수정(제안)
+
+- Durable Save가 성공한 뒤에는 그 Save가 참조하는 어떤 Media도 지우거나 옮기지 않는다(Read-back · 존재 확인 실패 포함).
+- Post-commit 확인 실패는 Rollback이 아니라 **"Commit됨 · 확인 안 됨"** 상태로 다룬다: Row를 지우지 않고, Media를 보존하며, Workspace의 남은 Source만 Discard한다. Persisted Row가 Source of Truth다(ADR-047 Boundary G와 같은 원리).
+- Editor는 이 상태에서 In-memory Project를 이전 상태로 되돌리지 않고 Store에서 다시 읽으며, 다시 읽기도 실패하면 Editor를 Reload가 필요한 상태로 두어 추가 Edit을 막는다. (2026-10-02 갱신: P2(D8.5a)로 대체 — 자동으로 다시 읽지 않고 Reconciliation 필요 상태로 모든 변경을 막으며 프로젝트 화면으로 돌아가 다시 연다.)
+- `.replacingSaved`는 B가 확인되지 않은 동안 A를 지우지 않는다(현재처럼 A 보존). 이때 A와 B가 함께 남는 것은 Media 안전상 허용하지만 ADR-033 / ADR-034 V1 Single Saved Project의 Safe Atomic Replacement에서 벗어난 결과이며 그 처리는 D8.6의 소유자 선택이다.
+- 이 상태에서 `프로젝트에 변경사항이 저장되지 않았어요`, `프로젝트를 만들지 못했어요`, `프로젝트는 그대로 있어요`를 쓰지 않는다; 사실이 증명되지 않았거나 거짓일 수 있기 때문이다. 이 상태의 Presentation은 D8.5의 U1 제안이며 소유자 선택(UX)이다. (2026-10-02 갱신: U1 문구는 D8.5a P3로 Accepted — 미구현.)
+- Read-back이 `invalidPersistedMetadata` 등으로 던진 경우 보존된 B는 읽을 수 없는 Row일 수 있고, 최신 순서 정책상 현재 저장 Project가 되어 Projects 화면을 막을 수 있다. 이 경우는 D8.3의 "미확정"(Domain 변환 오류)으로 처리하며 D8.5의 U2 제안을 쓴다. (2026-10-02 갱신: 이 일괄 규칙은 승인되지 않았다 — D8.5a P3; D8.0대로 Save 성공 + 확인 불가는 `committedUnverified`다.)
+- 이 수정은 Phase 5 코드에도 같은 위험이 있음을 보여 주지만 이 ADR은 코드를 바꾸지 않는다; 수정의 구현 시점은 별도 결정이다.
+
+### D4. Durable Commit 전 Rollback-to-Workspace
+
+> 2026-10-05: 아래 Rollback 자격 · 복원 · 실패 처리는 D7a로 Accepted되었다(미구현). 1–3항과 5–6항은 D7a와 일치하며 7항의 Rename-back은 D7a 1항(Ready 파일을 원래 Workspace 경로로 복원)과 일치한다; ROADMAP Task 14 문구의 해석 확인(OD-4)은 그대로 남는다. 4항(새 Project의 빈 `Projects/<P>/` 제거)은 D7a에 명시되지 않아 Proposed로 남는다; 5항의 Presentation은 D7a 안내로 결정되었다.
+
+**소유와 경로**
+
+- Operation Workspace `ProjectWorkspace/<op>/`는 Live Registry(`liveWorkspaceIDs`)에 등록된 Operation 소유다.
+- Retry Source는 Adopt된 Source File `ProjectWorkspace/<op>/<S>.<ext>`이며 Adopt 시 Logical 크기를 기록한다.
+- Attempt 출력은 Attempt별 하위 Directory `ProjectWorkspace/<op>/attempt-<n>/`에만 쓰며 Operation이 만든 경로를 그대로 사용한다(열거로 찾지 않는다). ADR-047은 Workspace 하위 Directory를 허용하며 Sweep이 Directory 전체 제거로 이를 포함함을 Test로 고정해야 한다.
+- Materialize 후보는 `Projects/<P>/Media/<C>.mov`이며 Clip ID `<C>`는 Attempt마다 새로 만든다.
+- 각 Ready 항목의 Restoration Record는 `(원래 Workspace 경로, Materialize 경로, 기록된 Logical 크기)`다.
+
+**Rollback 규칙(Pre-commit 실패 시)**
+
+1. **정규화 출력 후보:** Materialize 경로가 이 Attempt의 Canonical 경로와 정확히 같고 `lstat` 기준 일반 File(Symlink 아님)이며 Root 안에 있을 때만 제거하고 부재를 확인한다. 정규화 항목의 Retry Source는 Workspace를 떠난 적이 없다. Materialize 후보는 새 Recovery 정책으로 보존하지 않는다.
+2. **Ready 항목:** 같은 경로 · Type 검사 뒤, 원래 Workspace 경로가 비어 있고(충돌 보호), Workspace가 여전히 Live이고 Symlink가 아닌 실제 Directory일 때 같은 Volume Rename으로 원래 경로에 되돌린다. 되돌린 뒤 원래 경로의 File이 존재하고 기록된 크기와 같으며 Materialize 경로가 비었음을 확인한다.
+3. **부분 Materialize(항목 k / n에서 실패):** 1..k−1은 1–2항을 적용하고, 항목 k는 원래 경로와 Materialize 경로를 모두 확인하여 File이 어느 쪽에 있는지 판정한 뒤 1–2항을 적용한다.
+4. **Project Directory:** 새 Project는 모든 항목의 1–3항이 확인된 뒤에만 비어 있는 `Projects/<P>/`를 제거하며, Restoration이 끝나지 않은 Ready File이 들어 있는 동안 `removeProjectMedia`를 호출하지 않는다. 기존 Project(Add / Replace)의 Directory는 제거하지 않으며 이 Attempt가 만든 정확한 Clip ID의 File만 다룬다.
+5. **Restoration 실패**(충돌, Rename 오류, Workspace 소실, 크기 불일치): Mellow 자신의 Filesystem 연산 실패로 Mellow 소유 Retry Source를 잃은 것이다. 이것은 R4 §3의 "Source 접근이 더 이상 유효하지 않음"(외부 Source Handle의 무효화)으로 분류하지 않는다. Materialize 경로의 File은 1항 규칙으로 제거를 시도하고, 제거도 실패하면 Row 없는 Canonical Media로서 기존 STEP 12B Orphan Recovery가 다음 실행에서 회수한다. 그 Operation의 `다시 시도`는 같은 Accepted Set을 만들 수 없으므로 제공할 수 없으며, 이 내부 실패의 Presentation은 승인 문서에 없다(**소유자 선택**).
+6. **비용 한정:** 같은 Volume Rename은 보통 Data Block을 새로 Allocate하지 않지만 Directory Metadata 갱신이 필요하며 실패할 수 있다. 이 설계는 "추가 비용 0"이나 무조건적 계약 보존이 아니라, Filesystem 연산이 성공하는 한 같은 Accepted Set Retry를 가능하게 하는 설계다.
+7. **승인 문구와의 관계:** ROADMAP Task 14의 "Materialize된 파일 제거, Project 무변경"을 "Project 위치에서 제거"로 해석하면 Rename-back이 이를 만족하면서 Task 13과 ADR-047 Boundary F의 Retry Source 보존도 만족한다. 이 해석은 소유자 확인이 필요하다. 대안인 Hard-link Materialize(Workspace 이름을 Commit까지 유지)는 Restoration 실패 경로를 없애지만 ADR-047의 "Materialize(Rename)" 문구 개정이 필요하므로 이 ADR이 제안하지 않는다.
+
+### D5. 취소
+
+> 2026-10-05: D7a 3항으로 대체 · Accepted(미구현) — Save 호출 직전까지 받은 취소는 Restoration 없는 제거가 아니라 D7a 1항의 확인된 Rollback 뒤에 끝난다.
+
+- 취소는 Durable Save 호출 전까지 받는다. Materialize 이후의 취소는 R4 §2대로 Operation을 끝내므로 Restoration 없이 D4 1항 규칙으로 Materialize 후보 전부(Ready 포함)를 제거 · 확인하고 Workspace를 Discard한다.
+- Save는 MainActor에서 동기로 실행되므로 Save 도중 취소가 끼어들 지점이 없다. 마지막 취소 확인 지점은 Save 직전이다. Save가 성공한 뒤 도착한 취소는 Rollback을 일으키지 않으며 Operation은 성공이다(Editor Add / Replace의 되돌리기는 기존 Undo 경로이며 Select Clips 새 Project에는 Undo가 없다).
+
+### D6. Target 무효화
+
+> 2026-10-05: Target 무효화의 확인 시점 · 거부 · 후보 정리 규칙은 D7a 4항으로 Accepted(미구현). 후보 정리는 D7a 1항의 Rollback 규칙(Ready 파일 복원 포함)을 따르므로 아래 2번째 항목의 "D4 1항 규칙으로 … (Restoration 없음)"은 대체된다. 아래의 Late Result 폐기와 Retry Source Discard 문구는 일반 Late Result 정책과 함께 미결로 남는다.
+
+- Lifecycle Gate 안에서 Materialize 직전과 Durable Save 직전에 Target을 확인한다: Add / Replace는 Project Row 존재와 Orientation, Replace는 대상 Clip이 같은 Identity로 여전히 Active인지. (2026-10-06 갱신: D7b 참조 4항 — Late Result · Navigation의 일부가 결정되었다.)
+- Target이 무효이면 Materialize하지 않거나 D4 1항 규칙으로 후보를 제거하고(Restoration 없음), 삭제된 Project의 `Projects/<P>/`를 다시 만들지 않으며, Operation을 끝내고 `다시 시도`를 제공하지 않는다. Retry Source는 소비자가 없으므로 Discard한다.
+- 삭제된 Project에 대한 결과는 Late Result로 버린다(ROADMAP Task 15). 살아 있는 Editor에서 Replace 대상이 사라진 경우의 안내는 승인 문서에 없다(**소유자 선택**).
+- 구현 의존성: 현재 `materialize`는 Destination Directory를 만들어 주므로 Row 없는 Project Directory를 다시 만들 수 있고, `HomeModel`의 Project 삭제와 Editor Add / Replace는 Lifecycle Gate를 사용하지 않는다.
+- **구현(2026-10-02, 사용자 승인 — 직렬화 전제조건만):** Home의 Project 삭제(`HomeModel.delete(_:)`, `async`; Alert는 표시 중인 Project를 넘기고 `confirmDeletion`은 이를 위임)와 Editor Add / Replace의 Target 재확인 → Materialize → Repository Commit(Commit하지 못한 파일 제거 포함 — 2026-10-02 갱신: Save 시도 전 실패에 한함, D8.0 "Save 뒤 Media 보존 수리")이 같은 `ProjectLifecycleOperationGate`를 잡는다; Picker 전송, 예약 공간 확인과 검증은 Gate 밖에서 실행되며 Workspace는 기존 Live-workspace Registry가 보호한다. Gate 안에서 Materialize 전에 Repository를 다시 읽어 Project Row가 없거나 읽을 수 없으면, 또는 Replace 대상이 Editor와 Store 모두에서 같은 Identity의 Active Clip이 아니면 Materialize하지 않고 끝낸다(Directory 재생성 없음, Save 없음, 기존 `addFailed` / `replaceFailed` 안내 재사용). 알려진 차이: 그 안내의 "다시 시도해주세요. 프로젝트는 그대로 있어요."는 Project가 삭제된 경우 사실과 다르고 D6(`다시 시도` 없음)와 OD-8(삭제된 Project는 안내 없음) 제안과도 어긋나며, 이 임시 재사용을 바꾸는 것은 소유자 결정이다. Gate를 기다린 삭제는 Alert가 잡은 Project에만 적용되고, 끝난 뒤의 Recent 복귀는 확인 시점 이후 Navigation이 바뀌지 않았거나 현재 경로가 삭제된 Project의 Route를 담고 있을 때만 일어난다(기존 `openedProject` Identity 확인 유지; 나중의 무관한 Navigation은 되돌리지 않음). 결과 판정 연결 전 필수 후속: (1) Target 무효 시 재사용 중인 `addFailed` / `replaceFailed` 안내 문구의 소유자 결정, (2) Save 뒤 Media 삭제 결함(`.replacingSaved`에서 A 삭제 실패에도 A Media를 지우는 기존 코드 등) 수정 — 2026-10-02 수리됨(D8.0의 "Save 뒤 Media 보존 수리" 항목; 안내 · 다시 읽기는 Pending). 이 Slice는 둘 다 해결하지 않으며 모든 Editor 변경을 직렬화하지도 않는다(동기 Reorder · Delete · Undo · Redo Commit은 Gate 밖). (2026-10-05 갱신: 모든 Editor 변경이 이제 같은 Gate 안의 하나의 내부 Commit을 쓰며, 재사용되던 `addFailed` / `replaceFailed`의 Target 무효 안내는 D8.5c의 정지 안내로 대체되었다.) Materialize부터 Commit까지는 같은 Gate Section이므로 Save 직전의 별도 재확인은 두지 않았다(Orientation 불변은 기존 `update`가 강제). 이것은 D6 · OD-7의 나머지(Retry 없음 안내, Late Result 폐기, 사라진 Replace 대상 안내)를 승인하지 않는다. Prior Snapshot 시점, `observePersistedState` · 분류기 · `replaceProject` 연결, Save 결과별 처리, Rollback, Retry, 취소 정책, Late Result 처리, 안내 Copy는 Pending · 미승인이다. (2026-10-02 갱신: Prior Snapshot 시점 · Save 결과별 처리 · U1 / U2 문구 가운데 D8.5a P1–P6 · P8에 적힌 부분은 Accepted — 미구현; Rollback · Retry · 취소 · Late Result · U3 / U4는 미결.)
+- **OD-7 Option A — Phase 6 Media Import Target 삭제 · 대체 순서(2026-11-19, 소유자 승인 — 좁은 결정):**
+  - 범위: V1 Phase 6 Media Import(Select Clips · Editor Add · Editor Replace)의 대상 Project가 Import 도중 삭제되거나 대체되는 경우에만 적용한다; Recording · Export · Preview · Thumbnail 등 Import가 아닌 작업의 Late Result는 포함하지 않는다.
+  - 결정: 삭제 · 대체는 진행 중인 Import에 별도의 Invalid Target 표시나 능동 Cancellation을 요청하지 않으며, 공유 `ProjectLifecycleOperationGate` 직렬화와 Gate 안 Target 재확인(D7a 4항)으로 처리한다; 원래 Project Row의 부재가 Target 무효의 증거다.
+  - Commit 전 순서: Gate 밖 준비(정규화) 동안 삭제 · 대체가 끝날 수 있으며, Import는 다음 Target 확인(두 번째 이후 정규화 직전의 C2 Gate Section 또는 Commit Section 첫 확인)에서 원래 Project 부재(`projectAbsent`)를 확인하면 Materialize 전에 멈추고 D7a 1항대로 자기 후보만 정리하며 Retry를 제공하지 않는다(안내는 D8.5c / D8.5b / D7b 그대로).
+  - Commit Section 뒤 순서: Import가 Commit Section을 잡은 뒤 확정된 삭제는 Gate 뒤에서 기다리고, Import의 Save가 먼저 끝나며(D7a 3항 — `completed`는 성공), 그다음 대기한 삭제가 Row를 지운다; 삭제된 Project는 다시 나타나지 않는다.
+  - 대체 Project는 이전 Import의 Clip을 하나도 받지 않는다: 모든 Target 확인은 원래 Project ID로 읽고 대체 Project는 새 ID이며, Add / Replace의 `update`는 Row가 없으면 `projectNotFound`로 실패하고 Row를 삽입하지 않는다.
+  - 추가 정규화 작업: 능동 취소가 없으므로 삭제 · 대체 뒤에도 진행 중인 정규화 항목은 다음 Target 확인까지 계속 실행될 수 있다; 저장 결과는 같고 비용(시간 · 전력)만 추가된다.
+  - 잔여 파일: Commit 전에 멈춘 경우 Source는 Workspace로 복원되어 Workspace와 함께 Process 안에서 해제된다(정리 실패는 D7a대로 보존). Commit Section 뒤 삭제의 경우 Home 삭제는 Row만 지우므로 Import가 추가한 Media는 `Projects/<P>/Media/`에 남고 다음 시작의 Startup Recovery(ADR-039 STEP 12B)가 Orphan으로 회수한다; Row가 0개인 Store에서는 OD-12 최소 빈 Store 보호 때문에 Row가 생길 때까지 남을 수 있다.
+  - 근거: 현재 지원 UI에서는 Import 진행 중과 `다시 시도` 대기 중 Back이 잠겨 삭제 · 대체에 도달하는 경로가 확인되지 않았다(코드 확인; 기기 미확인). 두 선택지의 저장 결과는 같고 차이는 추가 정규화 작업과 잔여 파일 위치뿐이다.
+  - 증거: Simulator Integration Test(iPhone 17 Simulator, iOS 27.2; 실제 SwiftData Store와 실제 Media Store) — Add · Replace Clip 각각에서 준비 중 삭제(뒤이어 다른 새 Project) · Select Clips 대체, Commit Section 중 확정된 삭제, 다음 시작 회수; 기존 `ProjectLifecycleGateCoverageTests`(Admission 전 삭제)와 Select Clips · Retry Target 무효 Test. 이것은 기기 검증이 아니며 ROADMAP Phase 6 Physical Device Test의 "Import 중 Project Delete / Replacement와 늦은 Completion" 확인은 보류 · 미실행이다.
+  - 재검토 조건: 지원되는 UI 흐름이 Import 도중 삭제나 대체를 가능하게 하면 능동 Cancellation을 다시 검토한다.
+  - 미결로 남는 것: Import가 아닌 작업을 포함한 일반 Late Result 정책, 새 Project Identity 확보 실패의 전용 안내(D7b 미결 항목), 위 D6 2번째 · 3번째 항목의 일반 Late Result · Retry Source Discard 문구. ARCHITECTURE "Recording / Import Finalization and Project Delete"의 Import 도중 Cancellation 요청 문장은 이 결정과 아직 맞춰지지 않았다(문서 동기화는 별도 지시 대기). (2026-11-23 갱신: 소유자 지시로 그 Import 문장을 이 결정에 맞췄다; 같은 절의 Recording 문장은 바꾸지 않았다.)
+
+### D7. 같은 Accepted Set Retry
+
+> 2026-10-05: 시작 조건과 정리 실패 시 Retry 금지는 D7a 2항으로 Accepted(미구현). 4항(CR 검사)의 연결과 부족 Presentation은 050-C 결정과 함께 미결이다. (2026-10-06 갱신: CR 위치 · 계산 · 부족 안내는 "050-C 실행 경계 승인"으로 Accepted — 미구현.)
+
+`다시 시도`는 다음이 모두 확인될 때만 새 Attempt를 시작한다.
+
+1. 이전 Attempt Directory와 이전 Attempt의 Materialize 후보가 제거되었고 부재가 확인됨(Operation이 만든 정확한 경로, Symlink 아닌 실제 Directory, Workspace 안).
+2. 모든 Retry Source가 존재하고 `lstat` 기준 일반 File이며 기록된 Logical 크기와 같음.
+3. Target이 유효함(D6).
+4. CR 검사 통과(050-C).
+
+- 1이 실패하면(정리 실패) 미해결 Artifact 위에 새 Attempt를 시작하지 않는다. 2가 Mellow 자신의 연산 실패 때문에 실패하면 D4 5항과 같은 내부 실패다. 두 경우 모두 R4 §3의 외부 Source 무효 조항으로 분류하지 않으며 Presentation은 D4 5항과 같은 **소유자 선택**이다. 남은 Workspace는 Best-effort Discard 뒤 기존 시작 시 Sweep(ADR-047)이 회수한다.
+- 2가 외부 원인(예: Live Session 밖의 Source Handle 무효)이라면 R4 §3의 "Source 접근 무효 → Mutation 없이 안전 실패"가 적용된다. V1 Import의 Retry Source는 Mellow 소유 File이므로 이 경우는 Process 안에서 생기지 않을 것으로 예상하지만 확인되지 않았다.
+- 4가 실패하면 050-C의 Retry 전 검사 부족 처리를 따른다.
+
+### D7a. Accepted 제한된 복구 계약(2026-10-05, 사용자 승인 — 문서만, 미구현)
+
+이 절은 D4–D7 가운데 아래 규칙만 Accepted로 기록한다. Production 구현은 없다. D8.0 분류 규칙, D8.5a–c의 Accepted 처리, 050-B Estimate, 정책 상수는 바뀌지 않는다. 050-C 검사 경계 연결과 부족 Presentation, Startup Cleanup · 빈 Store 보호(OD-12), 일반 Late Result · Navigation 정책, OD-13, 050-E는 이 승인에 포함되지 않는다. (2026-10-06 갱신: Select Clips에 연결 구현 — D7b 구현 항목; Editor Add / Replace는 미전환.)
+
+1. **Rollback 자격:**
+   - Save 시도 전의 실패나 받아들인 취소는 그 Operation이 Materialize한 자기 후보를 되돌릴 수 있다.
+   - Save 시도 뒤에는 `priorConfirmed`일 때만 Rollback할 수 있다; Save 성공, `committedUnverified`, `indeterminate`는 파괴적 Rollback을 결코 허용하지 않는다.
+   - Ready 파일은 원래 Workspace 경로로 되돌리고, 실패한 Attempt가 소유한 정규화 출력은 제거한다; 실패한 항목을 포함한 부분 Materialize도 다룬다.
+   - 기존 Workspace 파일을 덮어쓰지 않고, Symlink를 따라가지 않으며, 관계없는 Media를 건드리지 않는다.
+   - Workspace를 다시 쓸 수 있다고 선언하기 전에 복원과 제거를 확인한다.
+   - 복원이나 정리가 실패하면 Retry를 막고, 풀리지 않은 파일은 안전하게 보존하며, 정리가 성공한 것처럼 말하지 않는다.
+2. **같은 Set Retry:**
+   - Retry는 새 Picker 선택이 아니라 같은 Accepted Set과 유효한 보존 Source를 쓴다.
+   - 확인된 복원 · 정리, 유효한 Source, 유효한 Target이 모두 성립한 뒤에만 시작한다.
+   - 새 Attempt마다 새 Storage Work Set(`ImportStorageWorkSet`, 단일 Attempt 모델)을 만든다.
+   - 용량 재검사 연결과 부족 Presentation은 별도의 미결 050-C 결정이며, 그것 없이 Retry가 Production 준비가 되었다고 보지 않는다. (2026-10-06 갱신: 그 결정은 "050-C 실행 경계 승인"으로 Accepted되었으나 미구현이다.)
+   - Process 종료 뒤 재개는 없고 Durable Journal도 없다(ADR-047).
+3. **취소 경계:**
+   - 취소는 Save 호출 직전까지 받는다; 마지막 취소 확인과 동기 Save 호출 사이에 `await`을 두지 않는다.
+   - Save 호출이 시도되면 관측 · 분류를 끝내며, 취소만으로 참조 가능 Media의 정리를 허용하지 않는다.
+   - `completed`는 성공이다(오류를 던진 뒤 `completed`로 확인된 Save 포함).
+   - `priorConfirmed`에서 이미 취소가 요청되어 있었다면 확인된 Rollback 뒤 Retry를 제공하지 않고 끝낸다.
+   - 미확정 결과는 Accepted U1 / U2 처리를 그대로 따른다.
+4. **Target 무효화:**
+   - 공유 Gate 안에서 Save 전에 감지하고 Operation을 거부한다; Retry도, B만 생성하는 Fallback도 없다.
+   - Add / Replace는 Materialize 전에 확인하고, 필요하면 Save 전에 다시 확인한다.
+   - 후보 준비 뒤 · Save 전에 무효화되면 그 Operation 자신의 후보만 D7a 1항의 Rollback 규칙으로 정리한다.
+   - Save 시도 뒤의 오류는 D8.0을 따르며 오류 이름만으로 Commit되지 않았다고 추론하지 않는다.
+   - 일반 Late Result · Navigation 정책은 넓히지 않는다(미결로 남는다).
+5. **안내:**
+   - 성공한 취소: 안내나 제외 성공 안내 없이 준비 화면을 닫는다.
+   - 확인된 Rollback 뒤 Retry 자격이 있는 준비 실패: 기존 ADR-042 R4 §3 문구와 `다시 시도` / `취소`.
+   - Source 복원 · 정리 실패(Commit되지 않았음이 확정된 경우에만): `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 영상을 다시 선택해주세요.` / Action `확인`; `다시 시도` 없음.
+   - 기존 Editor의 Project 없음 · Replace Clip 없음 Reconciliation 안내(D8.5c)와 Select Clips 대체 Target 무효 안내(D8.5b)는 바뀌지 않는다.
+   - 미확정 Save 결과는 Accepted U1 / U2를 쓰며 "저장되지 않았어요"를 쓰지 않는다.
+   - 이 미래의 준비 · Retry 규칙은 복구 통합이 구현되기 전까지 현재 구현된 D8.5a P6 확인 전용 경로를 조용히 대체하지 않는다.
+
+**구현(2026-10-05, 내부 · 연결 없음):** D7a 1항의 Rollback 실행기 `ProjectMediaStore.rollBackAttempt(_:)`가 구현되었다 — Attempt가 기록한 정확한 Record(`ImportRollbackRecord`: 정규 Materialize 경로, Ready 파일의 Workspace 이름 · 기록 크기 또는 정규화 출력)만 다루고, Ready 파일은 덮어쓰지 않고 원래 Workspace 경로로 되돌리며, 소유한 정규화 출력과 Attempt 자신의 Workspace 하위 Directory를 제거하고, Symlink · 소유 경로 밖 · Live가 아닌 Workspace를 거부하며, 모든 결과를 확인해 `verifiedClean` 또는 Record별 사유를 담은 `unresolved`(Retry 금지)를 돌려준다; 한 Record가 실패해도 나머지를 처리한다. 호출자가 D7a 자격과 직렬화를 먼저 확립해야 하며 실행기는 오류에서 자격을 추론하지 않는다. 빈 Project Directory는 제거하지 않는다(D4 4항 미결). Coordinator · UI · Save 분류 · Retry · Startup Cleanup에 연결되지 않았고 ROADMAP Task 14 해석(OD-4)도 그대로 남는다.
+
+**구현(2026-10-06, 내부 · 연결 없음): 단일 Attempt Coordinator.** `ImportAttemptCoordinator.run(_:events:)`가 이미 분류된 Accepted Set · 일치하는 Plan · Live Workspace · 명시적 Target(새 Project / 현재 저장 Project 대체 / Editor Add / Editor Replace) 하나로 Attempt 하나를 실행한다. Gate 소유는 명시적이다: 입력 확인(Source가 Workspace의 직접 자식인 일반 파일이고 크기가 Preflight Fact와 같으며 중복 없음)은 Gate 밖, Admission Section은 OD-10 Fresh Read로 Target을 확인하고 그 읽기의 Metadata로 `ImportStorageWorkSet`을 만든 뒤 C1을 검사하며, 준비(Attempt 자신의 Workspace 하위 Directory, Accepted 순서의 정규화)는 Gate 밖에서 실행하고 결과가 그 항목의 것이며 ADR-045 §7 범위 안이고 Trim을 덮을 때만 출력을 기록한다. 두 번째 이후 정규화 직전마다 짧은 Gate Section에서 Target을 다시 읽고 현재 Metadata로 C2를 검사한다. Commit Section은 Target 재확인 → 현재 Metadata로 C3 → 대상 경로가 비어 있음을 `lstat`으로 확인한 뒤에만 소유 Record를 기록하고 기존 Store 규칙으로 Materialize → Domain 값과 Expectation → 모든 새 Media가 기대 크기의 일반 파일인지 확인 → Target 재확인 → 마지막 취소 확인과 `await` 없는 단일 Save(`create` / `replaceProject` / `update`) → 관측 · D8.0 분류 → `priorConfirmed`의 Rollback 또는 `completed` 대체의 A Media 제거 순서이며, Section 안의 Helper는 Gate를 다시 잡지 않는다. 기존 계산 · 분류 · Rollback(`ImportStorageWorkSet`, `ImportAttemptBoundaryChecker`, `ProjectSaveOutcomeClassifier`, `rollBackAttempt`)을 그대로 쓴다. 결과는 Typed이며(`refused` / Rollback이 붙은 `failedBeforeSave` / Rollback이 붙은 `notSaved` / `completed` / `committedUnverified` / `indeterminate`) Rollback 결과에 보존 Source Fact(이름 · 기록 크기)와 취소 요청 여부를 담지만 Retry를 허용하지 않는다. 정규화기가 `cleanupFailed`를 보고하면 Attempt Directory를 증거로 남기고 정리를 `unresolved`로 보고한다. 정규화 항목의 Editor Replace는 ADR-040 §6 Revision(2026-10-06)대로 같은 정규화 Clip Metadata 규칙을 쓴다. Store에는 `createAttemptDirectory(named:in:)`, `workspaceFileByteCount(_:in:)`, `mediaNode(_:)`가 추가되었다. CR · Retry 조정, Picker, 안내 Copy, 진행률 정책, Durable Journal, AppEnvironment · View 연결, C0 / C0a, Phase 5 최종 Guard 퇴역, Startup Cleanup 개정, 일반 Late Result는 구현하지 않았다. C2의 매번 다시 읽는 현재 Metadata는 050-C의 신선도 요구를 충족한다. 남은 명확화: 확인되지 않은 Rollback이 Row 없는 `Projects/<B>/`에 남긴 복원 실패 파일을 현재 Startup Recovery가 제거할 수 있다(OD-12와 D7a의 "풀리지 않은 파일 보존"의 관계 미결); 새 Project Rollback 뒤 빈 `Projects/<B>/`는 D4 4항대로 미결로 남는다.
+
+**Retry 자격 분류(2026-10-06, 소유자 승인 — 이 분류에 한정):** 같은 Set Retry는 확인된 Rollback(`verifiedClean`), 받아들인 취소 없음, 유효한 보존 Source, 유효한 Target이 모두 성립할 때만 시작하며, 자격이 있는 직전 결과는 `notSaved`(`priorConfirmed`), C2 또는 C3 부족, `cleanupFailed`가 아닌 `normalizationFailed`, `normalizationResultRejected`, `materializationFailed`, `mediaVerificationFailed`, `attemptDirectoryUnavailable`뿐이다. `completed`, `committedUnverified`, `indeterminate`, 첫 Admission 거부(C1), Source · Target 무효화, 취소, 풀리지 않은 정리, `inconsistentPreparation`, `inconsistentWorkSet`, `metadataInvalid`, `destinationOccupied`는 자격이 없다. Retry Admission은 Coordinator의 기존 직렬화 Admission 지점에서 C1 대신 CR(같은 요구량)을 실행하며 Source → Target → 용량 순서를 지킨다(앞선 "C1 재실행" 제안을 명시적으로 다듬은 것). 이 분류는 Retry 거부 안내, Startup Cleanup, 빈 Directory 처리, 일반 Late Result 등 다른 복구 결정을 해결하지 않는다. (2026-10-06 갱신: D7b 참조 — 2항이 Save 전 Attempt 도중의 Target 읽기 불가를 자격 목록에 더한다.)
+
+**Retry Admission 명확화(2026-10-06, 소유자 승인 — Retry 거부에 한정):** (A) Retry 시점에 Target을 읽을 수 없으면 무효가 증명된 것이 아니라 모르는 상태이므로 별도의 Typed `targetUnavailable`로 돌려주고 직전 자격 Rollback 증거 · 보존된 유효 Source · Retry 대기 상태를 유지한다; 이후의 명시적 Retry가 CR 전에 Source와 Target을 다시 확인하며 자동 반복은 없다. 확인된 Target 부재 · 변경은 그대로 `targetInvalid`이고 Retry 자격을 끝내며, Stale · 불일치 상태를 읽기 불가로 재해석하지 않는다. 이 명확화는 첫 Admission이나 Save 뒤 미확정 결과에는 적용하지 않는다. (B) CR의 `invalidEstimate` · `invalidBoundaryState`는 용량 거부가 아니라 별도의 Typed 결함 결과로 Retry 자격을 끝내며, 풀리지 않은 파일 · 증거는 보존하고 Workspace는 기존 확인된 증거가 안전한 정리를 허용할 때만 놓는다; 부족하거나 모르는 CR 용량은 그대로 용량 거부이며 대기 상태를 유지한다. 계산, D8.0, 경계 검사기의 실패 구분은 바뀌지 않는다. (C) C2 / C3의 모르는 용량은 승인된 Admission 실패 경로를 따르며 확인된 Rollback과 다른 모든 자격 조건 뒤에만 Retry할 수 있고, 결정적인 정규화 오류는 기존 승인 분류를 유지한다. 풀리지 않은 파일의 Startup 처리는 미결이다. (2026-10-06 갱신: D7b 참조 — 2항이 A를 Save 전 Attempt 도중으로 넓히고 1항이 Retry 거부 안내를 정한다.)
+
+**구현(2026-10-06, 내부 · 연결 없음): Retry Controller.** `ImportAttemptRequest`에 Admission 방식(`.initial` / `.retry`)이 추가되어 `.retry`는 같은 Admission Gate Section에서 C1 대신 `crBeforeRetry`를 검사한다(Controller는 용량을 읽지 않는다). `ImportRetryController`는 한 Operation의 원래 Accepted Set · Plan · Workspace · Target을 유지하고 순수 `ImportRetryEligibility.evaluate`와 명시적 상태(`idle` / `running` / `awaitingRetry` / `succeeded` / `uncertain` / `ended` / `retainedUnresolved`)를 쓴다. 진행 상태는 어떤 `await`보다 먼저 예약되고 중복 요청은 `busy`이며, Gate를 잡지 않은 채 `run()`을 호출한다. 부족하거나 모르는 CR 용량(`capacityRefused`)과 읽을 수 없는 Target(`targetUnavailable`)은 직전 자격 증거를 그대로 둔 채 대기 상태를 유지하고(자동 반복 없음), 확인된 Source · Target 무효(`sourceInvalid` · `targetInvalid`)와 CR 결함(`retryAdmissionDefect`)은 Typed 결과로 Retry 자격을 끝낸다. 취소는 Controller가 소유한 Attempt Task로만 전달되며(`cancel()` / `requestCancellation()`; 호출자 Task의 취소는 전달되지 않음) `cancel()`은 결과 처리와 Workspace 해제가 끝난 뒤에 반환한다. 실행 중 취소는 그 Attempt의 결과와 Rollback 처리를 기다린 뒤에만 소유를 놓으며 `completed`는 늦은 취소에도 성공이다. Workspace는 증거에 따라서만 놓는다: `completed`와 미확정 Save 뒤(Workspace 파일은 Durable Row가 참조할 수 없고 Project Media는 건드리지 않음), 확인된 정리 뒤, 변경이 없었을 때만 놓고, 복원 · 정리가 풀리지 않았거나 증거를 보존해야 하면 `retainedUnresolved`로 계속 소유한다(deinit이나 무조건 종료 정리 없음). 같은 Process의 확인된 Rollback 증거와 Coordinator의 현재 Source · Target 확인을 쓰며 파괴적 Rollback 실행기를 검증 질의로 다시 돌리지 않는다. UI · Picker 연결, Retry 거부 안내, C0 / C0a, 최종 Guard 퇴역, Startup Cleanup, 빈 Directory 처리, 일반 Late Result는 미구현 · 미결이다(2026-10-06 갱신: 미해결 후보의 Process 수명 한정 보존, 빈 Directory를 Startup Cleanup에 맡기는 처리, OD-12 최소 빈 Store 보호는 결정 · 구현되었다; 더 넓은 Startup Recovery와 일반 Late Result는 미결). (2026-10-06 갱신: D7b 참조 — Retry 거부 안내와 흐름별 최종 Guard 퇴역이 결정되었다.)
+
+**D7a 1항 명확화 — 미해결 후보의 보존 범위(2026-10-06, 소유자 결정):** 풀리지 않은 Rollback 후보, 보존된(`retainedUnresolved`) Workspace, 정리 증거는 Process 수명 동안 보존하며 `retainedUnresolved`인 동안 Discard하지 않는다. Process가 끝난 뒤에는 기존 Startup Cleanup(ADR-039 STEP 12B, ADR-047 Workspace Sweep)이 이 참조되지 않은 후보를 승인된 규칙대로 회수할 수 있다. Resume, Durable Journal, Quarantine, Marker를 두지 않는다. 이 명확화는 미해결 후보에 관한 것이며 저장된 Row가 참조하는 Media를 지울 권한이 아니다. 새 Project의 빈 `Projects/<B>/`(D4 4항)는 Process 안에서 제거하지 않고 기존 Startup Cleanup에 맡기며(ADR-039 STEP 12B의 OD-12 최소 빈 Store 보호가 적용될 수 있음) 이것은 선택된 처리이지 구현 Blocker가 아니다. 그 Guard가 적용되는 Pass(Row 0개)에서는 빈 Folder뿐 아니라 `Projects/<B>/Media/` 안의 참조 없는 미해결 후보 Media도 회수되지 않으며 Row가 생길 때까지 남을 수 있다.
+
+**남은 안내 공백(결정되지 않음):** 복원이 확인된 뒤 `다시 시도` 시점에 보존 Source가 더 이상 유효하지 않거나(외부 원인 포함, R4 §3의 "Mutation 없이 안전하게 실패"), Retry 시점에 Target이 무효이거나(Select Clips와 Editor의 기존 안내가 그 시점에도 적용되는지), CR 용량 검사가 부족한 경우(050-C)의 Retry 거부 안내는 승인 문서에 없다. (2026-10-06 갱신: CR 부족 안내는 "050-C 실행 경계 승인"으로 결정되었다; Source 무효 · Target 무효 Retry 거부 안내는 그대로 미결.) D4 4항(새 Project의 빈 Directory 제거)도 명시적으로 승인되지 않았다(2026-10-06 갱신: Process 안 제거는 하지 않고 기존 Startup Cleanup에 맡기기로 결정 — 위 D7a 1항 명확화). (2026-10-06 갱신: D7b 참조 — Source 무효 · Target 무효 · Target 확인 불가 Retry 거부 안내가 결정되었다.)
+
+### D7b. Live 연결 결정(2026-10-06, 소유자 승인 — Phase 6 Import 흐름 연결에 한정; 결정 기록, 구현은 흐름별)
+
+이 절은 Phase 6 Import를 사용자 흐름에 연결하기 위한 소유자 결정 다섯 가지만 Accepted로 기록한다. D8.0 분류 규칙, D7a, 050-A / 050-B / 050-C 계산 정책 · 경계, ADR-042 Revision 4의 기존 문구, OD-12 결정은 바뀌지 않는다. 더 넓은 Startup Recovery, Store Identity Marker, OD-13, 050-E는 포함되지 않는다.
+
+**이 절이 좁히거나 넓히는 기존 규칙:** 2항은 위 "Retry 자격 분류"의 자격 목록("…뿐이다")에 Save 전 Attempt 도중의 Target 읽기 불가(`verifiedClean` 뒤)를 더하고 "Retry Admission 명확화" A를 Attempt 도중으로 넓힌다. 2항은 전환된 흐름의 Commit Section 재확인에서 Target을 읽을 수 없을 때 D8.5b의 `확인` 전용 정지(Select Clips)를 Retry 대기 안내로 대체하고, Editor Add / Replace가 전환되면 그 두 흐름에 한해 D8.5c의 Prior 읽기 불가 정지를 대체한다(Reorder · Delete · Undo · Redo는 D8.5c 그대로). 첫 Admission Section의 Target 읽기 불가는 그대로 D8.5b(Select Clips) / D8.5c(Editor) 안내를 쓴다. 3항은 050-C의 "Phase 5 Commit 직전 최종 Guard 퇴역 시점" 미명시를 흐름별로 정한다. 4항은 D6 · D7a가 미결로 둔 Late Result · Navigation 정책 가운데 여기 적힌 부분만 정하며 그 밖의 일반 Late Result 정책은 미결로 남는다.
+
+1. **Retry 거부 안내:**
+   - 보존 Source 무효: Title `영상을 다시 선택해주세요` / Message `선택한 영상을 더 이상 사용할 수 없어요.` / Action `확인`. Retry 자격이 끝난다.
+   - 확인된 Target 무효: 실제 Target에 맞는 기존 Accepted 안내를 쓴다 — Editor는 D8.5c의 Project Row 부재 안내(`프로젝트를 찾을 수 없어요`)와 상태 변경 안내(`프로젝트를 다시 확인해주세요`; 사라진 Replace 대상 Clip도 이쪽), Select Clips는 D8.5b의 대체 Target 무효 안내(`프로젝트를 교체하지 못했어요` / `교체하려던 프로젝트를 찾을 수 없어요.` / `확인`). Retry 자격이 끝난다.
+   - Target 확인 불가(읽기 실패): Title `프로젝트를 확인하지 못했어요` / Message `잠시 후 다시 시도해주세요.` / Actions `다시 시도` / `취소`. 유효한 보존 Source와 Retry 대기 상태를 유지하며 자동 반복은 없다. `취소`는 D7a 3항대로 그 Operation의 Retry 상태를 끝낸다.
+2. **Attempt 중 Target 읽기 불가:** Save 시도 전, Target 읽기 불가는 확인된 Rollback(`verifiedClean`), 유효한 Source, 받아들인 취소 없음이 모두 성립할 때만 Retry 대기로 들어갈 수 있다(위 1항의 Target 확인 불가 안내). 풀리지 않은 정리는 그대로 Retry 불가 · 보존(`retainedUnresolved`)이고, 확인된 부재 · 변경은 그대로 Target 무효다. D8.0은 바뀌지 않으며 Save 뒤의 미확정 결과를 Target 확인 불가로 해석하지 않는다. (2026-10-06 Retry Admission 명확화 A를 Save 전 Attempt 도중으로 넓히는 결정이다.) 풀리지 않은 정리의 안내는 D7a 5항의 U3이다. Accepted 항목이 모두 Ready여서 Sheet가 없을 때도 같은 대기가 적용되어 Alert만 표시된다.
+3. **Phase 5 Commit 직전 최종 Guard(추가 0 + 100 MiB):** Select Clips · Editor Add · Replace 흐름마다 그 흐름이 Phase 6 Coordinator와 그 Accepted 검사(C0 / C0a / C1 / C2 / C3 / CR)로 완전히 전환될 때 그 흐름에서만 퇴역한다. 전환되지 않은 흐름과 관계없는 경로에는 남기며 전역으로 제거하지 않는다.
+4. **Navigation과 늦은 Presentation:** Preparation이 진행되는 동안 Back과 Editor 변경을 막고 `취소`가 지원되는 유일한 나가기다. 시작한 Route가 외부에서 제거되면 그 Operation의 늦은 Navigation과 Alert를 표시하지 않되 안전한 결과 분류와 정리는 끝까지 수행한다. 화면이 사라졌다는 이유로 확인된 Save를 되돌리지 않는다. Operation · Route Identity를 쓰며 Sheet 표시나 일반적인 View 사라짐이 Operation을 무효로 만들지 않는다. Route 제거 시 이 결정을 넘는 자동 취소를 추가하지 않는다.
+5. **Preparation 진행률:** 정규화가 필요한 항목만 센다. 같은 가중치: `aggregate = (끝난 정규화 항목 수 + 현재 항목 진행률) / 정규화 항목 수`. 위치는 현재 정규화 항목의 순번 / 정규화 항목 수(예: `2/5`)이며 ADR-042 R4 §1대로 정규화 항목이 여럿일 때만 표시한다. 실제 정규화기의 Bounded 진행률을 쓰며 Timer나 만들어 낸 진행률을 쓰지 않는다; 잘못되거나 순서가 어긋난 Callback은 안전하게 처리하고(항목 진행률은 `0...1`로 Clamp, 한 항목 안에서 감소하지 않음) 이전 Attempt의 Callback이 Retry에 영향을 주지 못하게 한다. Attempt마다 진행률을 초기화한다. 정규화가 100%가 되어도 Save 성공을 주장하지 않으며 Attempt 결과가 정해질 때까지 Sheet를 유지한다. Accepted 항목이 모두 Ready이면 Sheet를 표시하지 않는다.
+
+**미결로 남는 것(이 결정이 정하지 않음):** Select Clips 새 Project Target의 확인된 무효(새 Project Identity 확보 실패 — 승인된 전용 안내 없음); 시작 Route가 제거된 채 Retry 대기 중인 Operation(안내가 표시되지 않아 `취소`할 수 없고 Workspace는 Process 수명 동안 보존됨); Save 호출 뒤의 `취소`는 D7a 3항대로 결과를 바꾸지 않는다(`completed`는 성공); "보존 Source 무효"는 Coordinator의 Typed Source 무효 결과(사라짐 · 크기 변경)를 원인과 무관하게 가리킨다.
+
+**4항 명확화 — 시작 Route 제거(2026-10-06, 소유자 승인):** (1) Attempt가 진행 중일 때 시작 Route가 제거되면 Attempt를 자동으로 취소하지 않고 Save 분류와 안전한 결과 처리를 끝내되 늦은 Alert · Navigation은 표시하지 않는다. (2) 명시적 `다시 시도`를 기다리는 동안 Route가 제거되면 그 대기 상태를 Controller의 취소 · 정리 경로로 끝낸다. (3) Route 제거 뒤 끝난 Attempt의 결과가 원래 Retry 가능한 것이면 접근할 수 없는 Retry 대기로 들어가지 않고 같은 안전한 경로로 끝낸다. (4) `retainedUnresolved` Workspace와 증거는 보존한다; Route 제거는 추가 삭제, 미확정 Save 뒤 Rollback, 완료된 Save의 되돌림을 허용하지 않는다. (5) 종료 처리 뒤(`retainedUnresolved` 포함) Presentation의 Operation 차단을 풀며 보존해야 할 파일은 놓지 않는다; Projects 화면이 재실행 때까지 막혀 있지 않는다. (6) 일반적인 Picker · Sheet 표시나 View 사라짐은 Route 제거가 아니며 Operation · Route Identity 검사를 유지한다. 이 명확화는 4항의 "자동 취소 금지"를 Retry 대기(사용자가 응답할 수 없는 경우)에 한해 좁힌다.
+
+**구현(2026-10-06, Select Clips만 연결 — Needs Device Test):** Projects 화면의 Select Clips가 Phase 6 경로로 전환되었다: Workspace → System 선택(C0 / C0a) → `ImportSelectionPreflight`(1.0–5.0초 양 끝 포함, Per-item 제외, 단일 선택은 Single-candidate 안내) → 제외 항목의 Mellow 소유 복사본 제거 → `ImportRetryController`(C1, Gate 밖 준비와 C2, C3 · 단일 Save · 관측 · 분류, `다시 시도` 때 CR) → 안내. Select Clips에서는 이전 Phase 5 Commit 직전 최종 Guard와 `Phase5ReadyMediaValidator` / `compose` 경로가 Production에서 더 이상 쓰이지 않으며(3항; `ProjectCompositionCoordinator.compose`와 그 Test는 제거 일정이 정해질 때까지 남는다), Editor Add / Replace는 전환되지 않아 기존 경로와 최종 Guard를 그대로 쓴다. Select Clips의 `priorConfirmed`는 이제 D8.5a P6 확인 전용 안내 대신 D7a의 확인된 Rollback 뒤 R4 §3 `다시 시도` / `취소`를 쓴다. 진행률은 정규화기의 `videoFrameScheduled`(쓰인 Cadence Target / 계획된 Target 수)에서 오며 Video Frame이 끝나 100%가 되어도 Audio · 쓰기 마무리 · Save가 남을 수 있으므로 Sheet는 결과가 정해질 때까지 유지된다. Route Identity는 `AppRouter`의 Projects Route 세대 값이며 Sheet · Picker · Editor Push는 그것을 바꾸지 않는다. 진행 중 · Retry 대기 중에는 Back과 `기존 프로젝트 불러오기`를 막는다. 확인된 성공 뒤의 통합 제외 안내는 `확인`을 누른 뒤 새 Project Editor로 이동한다. 새 Project Identity 확보 실패(미결 항목)는 임시로 D8.5b의 "그 밖의 Save 전 준비 실패" 안내를 쓴다. 첫 Attempt의 Source 무효는 D8.5b의 같은 안내를, Retry Attempt(Admission 또는 Materialize 재확인)의 Source 무효는 1항의 안내를 쓴다. Accepted 항목이 모두 Ready이면 Sheet 없이 진행되며 그동안 Back은 숨겨진다(별도 진행 표시 없음). 시작 Route 제거는 아래 "4항 명확화"대로 처리된다(Router가 Projects Route 제거를 알리고 Model이 자기 Operation · Route Identity로 판단). iPhone 12 실제 Picker · 정규화 검증은 남아 있다. (2026-10-06 갱신: `a38817d` 설치본에서 소유자 수동 관찰로 저장 Project 대체 Select Clips의 Per-item 제외 · 단일 제외 안내 · 선택 순서 · 준비 Sheet와 준비 중 취소가 PASS했다(비공개 기기 증거 기록); 실패 뒤 `다시 시도`, Storage 거부, 불확실한 Save, 강제 Route 제거, 진행률 반응성, HDR / Dolby Vision 실제 Source 범위는 미검증이다.)
+
+**Editor Add / Replace 결정(2026-10-06, 소유자 승인):** (1) `completed`(증거로 확인된 Throw Save 포함)이면 확인된 Project · 선택 · 정확히 하나의 History 항목을 함께 적용하고, 성공한 Add만 Editor에서 통합 제외 안내를 최대 한 번 보인다. 실패 · 취소 안내가 우선하며 Route 제거 뒤의 늦은 안내는 보이지 않는다. (2) Retry Admission에서 확인된 Project 변경은 Retry를 끝내고 D8.5c의 재확인 처리(`프로젝트를 다시 확인해주세요`)를 쓴다. Project가 없으면 기존 Project 없음 처리를 쓴다. 읽을 수 없는 Target은 별도로 유지되며 승인된 Retry 대기 정책을 따른다. (3) Editor Route 제거 시 Import 결과 처리와 Attempt 정리가 끝난 뒤에야 기존 Editor 종료 Pending Clip 정리가 공유 Gate를 통해 실행된다. 그 정리는 저장된 상태를 읽고 대상이 되는 Pending-deleted Clip만 다루며, retainedUnresolved 후보 · Workspace · 증거는 보존된다. Operation 완료를 기다리는 동안 Gate를 잡지 않는다.
+
+**구현(2026-10-06, Editor Add / Replace 연결 — Needs Device Test):** 공유 `ImportOperationPresenter`(Sheet 진행률 · Retry 안내 · Controller 경유 취소 · Route 제거)를 Select Clips에서 추출해 Select Clips와 Editor가 함께 쓴다(Select Clips 동작 · 문구 불변). Editor Add / Replace는 Workspace → System 선택(C0 / C0a) → `ImportSelectionPreflight`(Add 여러 항목은 Per-item 제외, Replace와 한 항목은 Single-candidate) → 제외 복사본 제거 → `ImportRetryController`(Target `.add` / `.replaceClip`, C1 · C2 · C3, 단일 `update`, 관측 · 분류, Retry 때 CR)로 진행되며, Production에서 Add / Replace의 Phase 5 Validator · Materialize 경로와 Commit 직전 100 MiB 최종 Guard는 더 이상 쓰이지 않는다(Phase 6 서비스가 없는 Test 전용 구성과 STEP 12B 충돌 복구 UI Test Seam에는 남는다). 선택부터 종결 처리까지(Retry 대기 포함) 변경 · 선택 · Drag · Back이 막히고, `completed` 전까지 마지막으로 확인된 Timeline이 보인다. Add는 Accepted Set 순서를, Replace는 ADR-040 Identity · 같은 Index · Pending-deleted · ADR-040 §6 Revision 길이 규칙을 따른다. 불확실 Save는 Media를 보존하고 기존 U1 / U2 잠금으로 들어간다. 첫 Admission에서 읽을 수 없는 Target은 D8.5c 재확인 처리를, Retry Admission에서 읽을 수 없는 Target은 Retry 대기를 쓴다. Editor Route Identity는 `AppRouter`의 Route별 세대 값(`.projectEditor(id)`)이며, Router의 Editor Route 제거 알림은 해당 Project의 Import가 진행 · 대기 중이면 대기 중 Retry를 끝내고 Operation이 끝날 때까지(Gate 없이) 기다린 뒤 기존 Editor 종료 정리를 예약한다. 진행 중 Attempt는 Route 제거로 취소되지 않는다. Route Identity와 이 대기 등록은 Picker를 열기 전에 잡히며, Picker가 떠 있는 동안 Route가 제거되면 아직 전송이 시작되지 않은 선택 세션은 취소로 끝나고(Host View가 사라져 닫힘 알림이 오지 않을 수 있으므로) 이미 시작된 전송은 끝까지 진행되지만, 제거된 Route에서는 늦은 Picker 결과나 Preflight 결과로 Attempt를 시작하지 않고 전송된 복사본을 Workspace와 함께 정리한다. 같은 Project의 Editor Route 중 하나만 제거된 경우에는 Editor 종료 정리 없이 해당 Import에만 Route 제거를 알린다. 새 문구 · 저장 상수 · 복구 정책은 추가하지 않았다. 독립 Review(2026-10-06)의 지적은 모두 반영되었고, 재검토와 Picker 단계 · DEBUG Repository 연결에 대한 집중 재검토에서 차단 문제는 남지 않았다. iPhone 12 실제 Picker · 정규화 검증은 남아 있다. (2026-10-06 갱신: `a38817d` 설치본에서 소유자 수동 관찰로 Editor Add의 Ready · 준비 필요 · 1초 미만 · 혼합 선택, 준비 중 취소, Undo / Redo와 다시 열기 유지가 PASS했다(비공개 기기 증거 기록); Replace는 Unavailable Clip 진입점이 없어 실행하지 않았고, 실패 뒤 `다시 시도`, Storage 거부, 불확실한 Save, 강제 Route 제거, 진행률 반응성, Reorder Snap-back과 Back 잠금은 미검증이다.)
+
+### D8. Save Outcome 판정(Save 오류 또는 확인 실패 뒤)
+
+**근거의 범위:** 비공개 기기 증거 기록(Exploratory)에서 DB File과 잘린 WAL로 재구성한 경계는 측정한 경우에 완전한 이전 상태 또는 완전한 새 상태로 다시 열렸다. 이것은 실제 Process 강제 종료, 전원 손실, 모든 Save 오류에 대한 보장이 아니다. 따라서 이 절은 Save 오류를 Commit 여부의 증거로 쓰지 않고, 다시 읽은 Durable 상태로 결과를 정한다.
+
+#### D8.0 Accepted 분류 규칙(2026-10-02, 사용자 부분 승인)
+
+- Save 성공 + Intended 상태 확인 → 완료.
+- Save 성공 + 확인 불가 또는 모순 → Commit됨 · 확인 안 됨: 참조 가능 Media를 보존하고 Rollback을 결코 허가하지 않는다.
+- Save 오류 + Intended 상태 확인 → 완료.
+- Save 오류 + Prior 상태 확인(이 Operation이 만든 Project · Clip ID가 Store 전체에 없다는 확인 포함) → Commit 전 Rollback 대상.
+- Save 오류 + 그 밖의 모든 관측 → 미확정: 참조 가능 Media를 보존하고 `다시 시도`를 금지한다.
+- 이 규칙은 해당 Save / 확인 결과 의미만 개정한다. 실제 독립 Read 방법(OD-10), Lifecycle Gate 연결, Rollback 구현, 안내 Copy(U1–U4), Startup Cleanup 개정은 Proposed다. (2026-10-02 갱신: OD-10 구현 정책은 아래 OD-10 항목대로 Accepted · 구현되었고 그 연결은 Pending이다.) (2026-10-05 갱신: Select Clips에 연결 — D8.5b; Editor 연결은 Pending.) (2026-10-02 갱신: U1 / U2 문구는 D8.5a P3, `priorConfirmed` 문구는 P6으로 Accepted — 미구현; U3 / U4는 Proposed.)
+- **명확화(2026-10-02, 사용자 승인 — 리뷰 F3 (a)):** Save가 오류를 던진 뒤 "완료"는 Intended 상태 확인에 더해, 이 Operation이 만든 모든 Project · Clip ID에 대한 Store 전체 증거가 완전하고 Intended 상태 · 소유와 일치할 것(Project ID는 자기 자신만, Clip ID는 의도한 소유 Project만 보유)을 요구한다. 그 증거가 없거나 일부이거나 읽을 수 없거나 모순되면 미확정이다. 만든 ID가 없는 Operation에서는 이 요구가 대상 없이 충족되지만 Intended 상태 전체 비교는 여전히 필요하다. Save 성공 뒤에는 이후 관측과 무관하게 Rollback이 금지된다.
+- **명확화(2026-10-02, 사용자 승인 — 만든 ID가 없는 Operation):** 이 Operation이 Project · Clip ID를 하나도 만들지 않으면 "Prior 확인"에 필요한 만든 ID의 Store 전체 부재 확인은 대상 없이 충족된다. Prior 상태 전체 비교와 그 밖의 모든 해당 검사(구조 검사, 구분 불가 검사, 읽기 · 관측 검사)는 여전히 필요하다. 이 명확화는 Save가 오류를 던진 경우에만 적용되며 Save 성공 뒤의 Rollback을 허가하지 않는다. 050-D의 다른 부분의 승인 범위는 넓히지 않는다.
+- 빈 Expectation이나 구조가 맞지 않는 Expectation(양쪽 Project ID 불일치, Intended에 없는 소유자 등)은 완료나 Prior 확인을 낳지 않는다(Save 성공이면 Commit됨 · 확인 안 됨, Save 오류면 미확정).
+- **OD-10 승인(2026-10-02, 사용자 승인 — 구현 정책):** 관측마다 기존 `ModelContainer`의 새 전용 `ModelContext`(Autosave 꺼짐, 해당 Fetch에 `includePendingChanges = false`)를 쓰고 Save Context나 공유 `mainContext`의 Object를 다시 쓰지 않는다. 이것은 구현 정책이며 모든 공유 Cache를 우회하거나 모든 실패에서 독립적인 Durable 진실을 확립한다는 보장이 아니다. 관측은 여러 개의 개별 Fetch이며 원자적 Store Snapshot이 아니므로, 한 시점을 나타내려면 호출자가 Lifecycle Gate로 Project 변경과 직렬화해야 한다(연결은 Pending). 구현: `SwiftDataProjectRepository.observePersistedState(for:)`(연결 없음) — 관측마다 같은 Container의 새 `ModelContext`(Autosave 꺼짐, 해당 Fetch에 `includePendingChanges = false`)를 쓰고 Save Context나 공유 `mainContext`의 Object를 다시 쓰지 않는다; Expectation의 모든 Project ID를 `.absent` / `.present` / `.unreadable`(Fetch 실패 또는 Domain 변환 실패)로 관측하고, 만든 Project · Clip ID를 Store 전체에서 정렬된 Bounded Batch(500)로 조회하여 보유 Project를 보고한다(소유 Project가 없는 Clip Row는 `unownedClipHolder`); 실패한 Batch의 ID는 빠진 것으로 남고 성공한 Batch의 충돌은 그대로 보고된다; 만든 ID가 없으면 그 조회를 하지 않는다; Metadata를 바꾸지 않는다.
+- **Proposed로 남는 D8 부분:** D8.1(적용 시점), D8.2 가운데 OD-10 구현 정책을 넘는 부분(예: 별도 `ModelContainer` 대안), D8.3의 Prior Snapshot 시점과 Gate 안 순서, D8.4(동시 변경 · Gate 적용), D8.5의 결과별 Media · Workspace 처리와 안내(U1–U4), D8.7–D8.8. 이 절들 가운데 D8.0의 다섯 규칙과 명확화에 해당하는 분류 의미만 Accepted다. D8.6(두 Save 처리)은 승인되지 않았고 OD-14 (a)로 대체되었으며 그 안의 Save 2 규칙도 승인되지 않았다; D8.6a의 OD-14 (a) 승인 범위는 바뀌지 않는다. (2026-10-02 갱신: D8.1 · D8.3 · D8.4 · D8.5 · D8.6a 가운데 D8.5a P1–P6 · P8에 적힌 부분은 Accepted되었고 나머지는 Proposed로 남는다; P7은 보류.)
+- **Save 뒤 Media 보존 수리(2026-10-02, 사용자 승인 — 이미 Accepted된 D8.0 보존 규칙 적용; 분류기 · 관측 Helper · `replaceProject` 연결 없음):** Select Clips `compose`는 Save 시도 전 실패(Materialize 실패, 값 생성 실패)에서만 B Directory를 지우고, `create`가 오류를 던지거나 성공한 뒤 확인 읽기가 실패하면 B Row를 지우지 않고 B Media를 보존한다; 두 Save `.replacingSaved`는 B 확인 뒤 A 삭제 호출이 반환되고 다시 읽은 결과가 A Row 부재를 확인할 때만 A Media를 지우며, 삭제 오류나 읽기 오류면 A Media를 보존한다; Editor Add / Replace는 Save 시도 뒤(`update` 오류 또는 확인 실패) 새 파일을 지우지 않고, Save 시도 전 실패(Target 거부, Domain 적용 실패)만 기존대로 정리한다. 보존된 파일 가운데 참조되지 않는 것은 기존 Startup Recovery(Row 없는 Project Directory, 참조 없는 Canonical Media; Live Editor는 건너뜀)가 다음 실행에서 정리하며, 실행 중 Cleanup은 Pending-deleted Clip만 다루므로 보존된 파일을 지우지 않는다. 남은 의존성: 실패 안내는 그대로이며 사실과 다를 수 있다(B가 저장되었는데 Select Clips가 실패 안내를 보이거나, Editor가 저장된 변경을 되돌린 것처럼 보임 — D8.5 안내 결정 Pending); Editor는 Save 시도 실패 뒤 이전 메모리 상태로 돌아가므로 Store에 변경이 남았으면 이후 편집이 `missingDurableClip` 등으로 거부될 수 있다(데이터 손실은 없음; 다시 읽기 · 갱신 계약은 D8.5 / D8.4 Prior Snapshot과 함께 Pending); Select Clips 확인 실패 뒤 화면 상태 갱신, 결과 판정 연결(관측 · 분류기), Startup Cleanup 개정(ADR-039 STEP 12B 빈 Store 보호 등)은 Pending이다. `.replacingSaved`에서 B의 Save가 오류를 던졌지만 반영되었거나 Save 뒤 확인이 실패하면 B Row는 보존되고 A는 건드리지 않으므로 A와 B가 함께 저장된 상태로 남을 수 있다(Single Saved Project에서 벗어남, A가 B 뒤에 가려짐) — 이 처리는 OD-13 / D8.5와 함께 Pending이다. (2026-10-02 갱신: 안내와 Editor 처리는 D8.5a P2 · P3 · P6으로 Accepted — 자동 다시 읽기 대신 Reconciliation 필요 상태와 프로젝트 화면으로 돌아가 다시 열기; 미구현.) (2026-10-05 갱신: 이 문단의 Select Clips 부분 — `create` 확인 읽기와 두 Save `.replacingSaved` — 은 D8.5b의 단일 Save · 관측 · 분류로 대체되었다; Editor 부분은 그대로다.)
+- **구현(2026-10-02, 연결 없음):** `MellowApp/Core/Persistence/ProjectSaveOutcome.swift` — `ProjectStateSnapshot`(Identity · Orientation · 두 Timestamp · Active Clip 순서와 모든 Field · Pending-deleted Clip을 ID 기준 집합으로 · 소유 일관성; 소유와 중복 없음은 `VlogProject.init`이 이미 보장), `ExpectedProjectState`(`.absent` = 확인된 부재), `ProjectSaveExpectation`(Private Init; 검증된 Factory `create` / `replace` / `update`만 생성하며 `replace`는 같은 Project ID나 A의 Clip ID 재사용을, `update`는 서로 다른 Project ID를 `ProjectSaveExpectationError`로 거부; DEBUG 전용 `debugUnvalidated`는 구조 검사 Test용), `ObservedProjectRecord`(`.absent` / `.present` / `.unreadable`), `PersistedStateObservation`(호출자가 보고한 관측이며 Cache 독립 Read의 증거가 아님; Store 전체 Identity 조회 결과는 없으면 `nil`), `ProjectSaveOutcomeClassifier.classify`, 결과 `ProjectSaveOutcome`(`completed` / `committedUnverified` / `priorConfirmed` / `indeterminate`)과 진단 사유(`invalidExpectation` 포함). Repository 읽기 · Filesystem · Coordinator · UI 연결은 없다.
+
+#### D8.1 언제 적용하는가
+
+- Repository Save가 오류를 던졌을 때.
+- Save는 성공했지만 Read-back이 실패하거나 Intended 상태와 다를 때.
+- **Save 성공 뒤에는 파괴적 Rollback이 없다(검토 후속 1, 2026-10-02):** Save가 오류 없이 반환되었다면, 나중의 읽기가 Prior와 같아 보이더라도 D4 Rollback · Restoration · 후보 제거를 하지 않는다. 확인된 이전 상태에 따른 Rollback은 Save가 오류를 던진 뒤 D8.3의 확인(새 ID 부재 포함)을 거친 경우에만 가능하다. Save 성공 뒤의 모순된 읽기(Prior와 같음, Intended와 다름, 읽기 · 변환 실패)는 모두 "Commit됨 · 확인 안 됨"으로 처리하여 참조 가능한 Media를 보존하고 Reload 전까지 추가 Edit을 막는다.
+- Save 성공과 Read-back 일치는 정상 완료이며 이 절이 필요 없다.
+
+#### D8.2 독립 Persisted-state Read
+
+**상태(2026-10-02):** OD-10 "같은 Container의 새 `ModelContext`"가 구현 정책으로 Accepted되어 `observePersistedState(for:)`로 구현되었다(D8.0의 OD-10 항목). 아래의 별도 `ModelContainer` 대안은 승인되지 않았다.
+
+- 실패한 `ModelContext`나 그 Object · Cache를 다시 쓰지 않는다. 현재 `SwiftDataProjectRepository.saveOrRollback`은 Save 실패 시 Rollback 뒤 새 `ModelContext`를 만든다.
+- **제안:** 같은 `ModelContainer`에서 새 `ModelContext`를 만들고 `includePendingChanges = false`인 Fetch로 대상 Project Row를 읽는다.
+- **한계:** 같은 Container의 Context들은 같은 Persistent Store Coordinator를 공유하므로 Coordinator 수준 Cache로부터 완전히 독립인지는 이 ADR이 확인하지 않았다.
+- **대안(소유자 선택):** 같은 Store URL에 별도 `ModelContainer`를 열어 읽는다(독립 Coordinator; 열기 비용과 동시 열기 동작은 검증되지 않음). Schema 매핑을 우회하는 원시 SQLite 읽기는 제안하지 않는다.
+- 다음 Process 시작의 Startup Recovery 읽기는 새 Process의 읽기이며 D8.7의 최종 정리 경로다.
+
+#### D8.3 비교 기준
+
+- **Prior Snapshot:** Operation 시작 시, Lifecycle Gate 안에서 Target 확인(D6)과 같은 Section에서 독립 Read로 얻은 대상 Project의 Domain 값. Select Clips 새 Project는 "B Row 없음"이 Prior다; `.replacingSaved`는 "A 값 + B Row 없음"이다.
+- **Intended Snapshot:** Save에 넘긴 `VlogProject` 값(삭제 Save는 "대상 Row 없음").
+- **비교 항목:** `VlogProject` Domain 전체 동등성 — Project ID, Orientation, `createdAt`, `updatedAt`, Active Clip의 ID 순서와 각 Clip의 모든 Field(`sortOrder`, `sourceKind`, `mediaRelativePath`, Duration, Trim, Framing, `createdAt`), Pending-deleted Clip 집합과 각 Deletion Record. 이에 더해 모든 Clip Row가 그 Project에 속하고, 이 Operation의 새 Clip ID가 다른 Project에 나타나지 않아야 한다.
+- **판정:**
+  - 읽기 성공이고 Intended와 같음 → **확인된 새 상태**.
+  - (Save가 오류를 던진 경우에만) 읽기 성공이고 Prior와 같으며, 같은 독립 Read에서 이 Operation의 새 Clip ID와 새 Project ID(Select Clips의 B)가 Store 어디에도 없음이 Fetch로 확인됨 → **확인된 이전 상태**. 이 확인 없이는 파괴적 Rollback(D4)을 하지 않고 미확정으로 본다.
+  - 그 밖의 모든 경우 → **미확정**: 둘 다와 다름(일부 Clip만, 순서 · Field 불일치, 다른 Project에 새 Clip ID), 읽기 오류, Domain 변환 오류(`invalidPersistedMetadata` 등), 상태가 서로 모순됨, Prior와 Intended가 같아 구분할 수 없음.
+- 추측으로 미확정을 이전 또는 새 상태로 바꾸지 않는다.
+
+#### D8.4 동시 변경
+
+- Prior Snapshot 읽기부터 Save와 판정 읽기까지를 같은 Lifecycle Gate Section 안에서 실행한다.
+- 현재 Home의 Project 삭제와 Editor Add / Replace는 Gate를 쓰지 않는다; 이것들이 Gate를 쓰는 것이 이 판정의 선행 의존성이다. (2026-10-02 갱신: 이 선행 의존성은 구현되었다 — D6의 구현 항목. Prior Snapshot을 같은 Section에서 읽는 것과 판정 연결은 Pending이다.)
+- Gate 안에서도 예상 밖 값이 보이면 미확정이다.
+
+#### D8.5 결과별 처리와 안내(제안 — 새 안내는 모두 소유자 결정)
+
+| 결과 | Media · Workspace | `다시 시도` | Editor / 화면 | 안내 |
+| --- | --- | --- | --- | --- |
+| 확인된 이전 상태 | D4 Pre-commit Rollback(Ready Rename-back, 정규화 출력 제거) | 가능(R4 §3) | 이전 상태 유지 | R4 §3 그대로(`영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.`); 이 경우 "저장되지 않았어요"는 확인된 사실이다 (2026-10-02: 이 행은 Proposed로 남는다; 이번 Slice의 임시 경계는 D8.5a P6 — Rollback · Retry 없음, 확인 전용 문구) (2026-10-05: 확인된 Rollback 뒤 Retry 자격이 있으면 R4 §3 문구와 `다시 시도` / `취소` — D7a로 Accepted, 미구현; 복구 통합 전까지 구현된 P6 경로가 유지된다) |
+| 확인된 이전 상태 + Restoration 또는 정리 실패(D4 5항, D7) | D4 5항대로; 새 Attempt 없음 | 없음 | 이전 상태 유지 | **새 안내 제안 U3:** `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 영상을 다시 선택해주세요.` / `확인` (2026-10-05: D7a 5항으로 Accepted — Commit되지 않았음이 확정된 경우에만, Retry 없음, 미구현) |
+| 확인된 새 상태(Save가 오류를 던졌지만 Durable 새 상태) | 참조된 Media 보존; Workspace의 남은 Source Discard | 없음 | Durable 값으로 갱신 | 정상 완료로 처리(R4는 별도 성공 Alert 없음); 오류는 Log에만; "저장되지 않았어요" 금지 |
+| Save 성공 + 확인 불가(Commit됨 · 확인 안 됨, D3) | 참조 가능 Media 보존; Workspace의 남은 Source Discard; A 보존(`.replacingSaved`) | 없음 | Editor는 Reload 필요 상태, 추가 Edit 차단 | **새 안내 제안 U1:** `저장 확인이 필요해요` / `변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트를 다시 열어 확인해주세요.` / `확인` (2026-10-02: 문구는 D8.5a P3로 대체, Editor 처리는 P2) |
+| 미확정 | 이 Operation이 `Projects/` 아래에 둔 모든 File 보존; Rename-back · 후보 제거 · A 삭제 등 파괴적 정리 금지; 어떤 Durable Row도 참조할 수 없는 Workspace 안의 File만 Discard 가능 | 없음(중복 Commit 위험) | Editor는 Reload 필요 상태, 추가 Edit 차단 | **새 안내 제안 U2:** `저장 결과를 확인하지 못했어요` / `영상이 저장되었는지 지금은 알 수 없어요. 같은 영상을 다시 추가하기 전에 프로젝트를 확인해주세요.` / `확인` (2026-10-02: 문구는 D8.5a P3로 대체, Editor 처리는 P2) |
+| Target 무효(D6) — 삭제된 Project | 후보 제거, Workspace Discard | 없음 | 해당 화면 없음 | 안내 없음(Late Result 폐기, Log만) |
+| Target 무효(D6) — 살아 있는 Editor | 후보 제거, Workspace Discard | 없음 | Editor 유지 | **새 안내 제안 U4:** Add `영상을 추가하지 못했어요` / `프로젝트를 찾을 수 없어요.` / `확인`; Replace `클립을 교체하지 못했어요` / `교체하려던 클립을 찾을 수 없어요.` / `확인` |
+
+- U1 문구의 "저장되었지만"은 Save 성공 = Durable Commit(D1)에 근거한다. U2–U4는 "저장되지 않았어요", "그대로 있어요", 성공적인 `다시 시도`를 주장하지 않는다. U3의 "저장되지 않았어요"는 확인된 이전 상태에서만 쓴다.
+- U2의 대안(소유자 선택): `다시 확인` Action을 더해 D8.2 읽기를 다시 하고, 확정되면 위 표의 해당 결과를 적용한다. 이 기록은 Process 안 Memory에만 있으며 Process가 끝나면 D8.7이 처리한다. (2026-10-02 갱신: D8.5a P3가 U2 Action을 `프로젝트 화면으로` / `확인`으로 정했으므로 이 대안은 채택되지 않았다.)
+
+#### D8.5a Accepted 결과 처리(2026-10-02, 사용자 승인 — P1–P6, P8 Accepted, P7 보류)
+
+이 절은 D8.1–D8.5 · D8.6a 가운데 아래 항목만 Accepted로 기록한다. Production 구현은 아직 없다(Accepted 동작이며 미구현). (2026-10-05 갱신: Select Clips 부분 — P1 · P4 · P5 · P6 Select Clips · P8과 U1 / U2 Select Clips — 은 D8.5b대로 연결되었다; Editor 부분 — P1 Editor 정지 · P2 · U1 / U2 Editor · P6 Editor Add / Replace — 과 P7은 미구현이다.) (2026-10-05 추가 갱신: Editor 부분과 P7은 D8.5c대로 결정 · 연결되었다.) D8.0 분류 규칙은 바꾸지 않는다. Rollback(D4 · OD-4), 같은 Set Retry(D7), U3(OD-5), U4와 Target 무효 안내(OD-8), Late Result 처리, Startup Cleanup 개정(OD-12), OD-13, 050-E는 이 승인에 포함되지 않으며 Proposed · 미결로 남는다. (2026-10-05 갱신: Rollback, 같은 Set Retry, U3, 취소 경계, Target 무효화 규칙은 D7a로 Accepted — 미구현; Late Result, OD-12, OD-13, 050-E는 그대로 미결.)
+
+- **P1 — Prior Snapshot 시점(Accepted):** Prior Snapshot은 Accepted Fresh-read 정책(OD-10)으로 Lifecycle Gate 안에서 Materialize 전에 읽는다. Save, 관측, 분류(D8.0)는 Gate를 놓기 전에 끝낸다. Editor의 메모리 상태가 Prior와 다르거나(Stale Editor) Prior를 읽을 수 없으면 Materialize 전에 멈춘다. 이 정지의 안내는 정해지지 않았다(소유자 결정 대기); Prior를 읽을 수 없을 때 Project가 그대로라고 말하지 않는다. (2026-10-05: Select Clips의 Prior 읽기 불가 안내만 D8.5b로 결정되었다; Editor의 Stale · Prior 읽기 불가 정지 안내는 미정.) (2026-10-05 추가: Editor 정지 안내는 D8.5c로 결정.)
+- **P2 — Editor Reconciliation(Accepted):** 결과가 `committedUnverified` 또는 `indeterminate`이면 Editor는 저장되지 않는(Non-persisted) "Reconciliation 필요" 상태가 되고 Add, Replace, Delete, Reorder, Undo, Redo 등 모든 Editor 변경을 막는다. 자동 Reload는 하지 않으며 메모리의 이전 상태를 저장 결과로 보여 주지 않는다. 사용자는 프로젝트 화면으로 돌아가고, 기존 Gate 안 Load로 다시 열면 빈 History의 새 Editor Session이 만들어진다. 다시 열기가 실패하면 기존 Unavailable 상태로 남는다. 다시 열기 성공은 지금 읽을 수 있는 Project가 있다는 사실만 뜻하며 앞선 Save의 결과를 확정하지 않는다. 이 차단은 P7(동기 변경의 결과 처리 연결)이 보류된 동안에도 모든 변경에 적용된다.
+- **P3 — U1 / U2 문구(Accepted, 정확한 문구):**
+  - U1 Editor: `저장 확인이 필요해요` / `변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요.` / Action `프로젝트 화면으로`
+  - U1 Select Clips: `저장 확인이 필요해요` / `새 프로젝트는 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 확인해주세요.` / Action `확인`
+  - U2 Editor: `저장 결과를 확인하지 못했어요` / `변경사항이 저장되었는지 지금은 알 수 없어요. 프로젝트 화면에서 다시 열어 확인해주세요.` / Action `프로젝트 화면으로`
+  - U2 Select Clips: `저장 결과를 확인하지 못했어요` / `새 프로젝트가 만들어졌는지 지금은 알 수 없어요. 다시 만들기 전에 프로젝트 화면에서 확인해주세요.` / Action `확인`
+  - U1은 `committedUnverified`, U2는 `indeterminate`에만 쓴다. "읽을 수 없는 B Row = 미확정"이라는 일괄 규칙(OD-3 제안, D3의 Read-back `invalidPersistedMetadata` 항목)은 승인하지 않는다: D8.0대로 Save 성공 + 확인 불가는 `committedUnverified`, Save 오류 + 결정적이지 않은 증거는 `indeterminate`다. 분류 규칙은 바뀌지 않는다.
+- **P4 — Save 오류 뒤 `completed`(Accepted):** Save가 오류를 던졌어도 D8.0의 모든 증거 요구가 충족되어 `completed`이면 정상 성공으로 처리하고, 오류는 Log에만 남기며 실패 Alert를 보이지 않는다.
+- **P5 — Projects 화면 갱신(Accepted):** `completed`가 아닌 Save 결과 뒤 Projects 상태를 다시 읽는다. Load 실패는 "모름"이며 "저장 Project 없음"이 아니다: 이후의 Load가 성공할 때까지 Project 만들기와 열기를 막는다. Load를 다시 시도하는 명시적 `다시 불러오기` Action을 둔다(화면 표시 Callback에만 기대지 않는다). 성공한 빈 결과는 새 Project 만들기를 허용할 수 있다. "모름" 상태의 제목 · 설명 문구는 정해지지 않았다(소유자 결정 대기; Action 이름만 Accepted). (2026-10-05: D8.5b로 결정.)
+- **P6 — `priorConfirmed`의 임시 경계(이 Slice에 한한 Accepted):** 후보 파일은 기존 Startup Recovery를 위해 남긴다. 이 Slice에는 Rollback-to-Workspace와 같은 Set Retry가 없다. 안내는 `다시 시도해주세요` 없는 확인 전용 문구를 쓴다:
+  - Select Clips: `프로젝트를 만들지 못했어요` / `새 프로젝트가 저장되지 않았어요.` / `확인`
+  - Editor Add: `영상을 추가하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`
+  - Editor Replace: `클립을 교체하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`
+  - 이 "저장되지 않았어요" 주장은 Save가 오류를 던진 뒤의 `priorConfirmed`에만 쓰며 Save 성공이나 `indeterminate`에는 절대 쓰지 않는다. D8.5 표의 "확인된 이전 상태" 행(D4 Rollback, `다시 시도` 가능, R4 §3 문구)은 Proposed로 남는다.
+- **P7 — 동기 Editor 변경(보류):** Reorder · Delete · Undo · Redo의 Gate 없는 동기 처리 예외는 승인하지 않는다. 그 결과 처리 연결은 별도의 범위 제한 Task에서 감사 · 결정한다. 이것이 미결인 동안 Editor 결과 처리 연결이 완료되었다고 말하지 않는다. (2026-10-05 갱신: P7은 D8.5c로 Accepted — 공유 Gate 직렬화, Gate 없는 동기 예외 없음.)
+- **P8 — Select Clips 대체 연결(Accepted):** 이후 구현 Slice에서 Select Clips `.replacingSaved`를 Accepted 단일 Save `replaceProject` 계약(OD-14 (a), ADR-033 Revision 1)에 연결한다: Gate 안에서 A 재확인 → B 파일과 Metadata를 Save 전에 확인 → `replaceProject` → 관측 · 분류 → `completed`이고 A Row 부재가 확인된 경우에만 A Media 제거. Target 무효는 B만 만드는 생성으로 바뀌지 않는다. 이 Slice를 구현할 때 기존 두 Save Production 분기를 제거한다. Accepted 050-B의 보수적 두 Save Metadata Estimate는 바꾸지 않는다.
+
+#### D8.5b Select Clips 추가 안내와 결과 처리 연결(2026-10-05, 사용자 승인 — Select Clips 한정)
+
+이 절은 Select Clips에만 적용되는 소유자 결정 네 가지를 기록하고 D8.5a의 Select Clips 부분 구현을 적는다. Editor Stale 상태 · Editor Prior 읽기 불가 정지의 안내, U3(OD-5; 2026-10-05: D7a로 결정), U4(살아 있는 Editor의 Target 무효, OD-8), P7, Rollback(D4 · OD-4), 같은 Set Retry(D7), Late Result 처리, Startup Cleanup 개정(OD-12), OD-13, 050-E는 이 결정에 포함되지 않으며 미결로 남는다. D8.0 분류 규칙과 Accepted 050-B의 보수적 두 Save Metadata Estimate는 바뀌지 않는다.
+
+- **Save 전 Project 확인 실패(Prior 읽기 불가):** `프로젝트를 확인하지 못했어요` / `프로젝트 화면에서 다시 확인해주세요.` / Action `확인`. 프로젝트 화면에 머물며 Project 상태를 다시 읽는다; 다시 읽기가 실패하면 "모름"으로 남고 부재로 추론하지 않으며 자동 반복 재시도는 없다.
+- **Projects Load 실패 · "모름" 상태:** `프로젝트를 불러오지 못했어요` / `저장된 프로젝트를 확인할 수 없어요. 다시 불러와주세요.` / Action `다시 불러오기`(D8.5a P5의 Action).
+- **대체 Target 무효:** `프로젝트를 교체하지 못했어요` / `교체하려던 프로젝트를 찾을 수 없어요.` / Action `확인`. 프로젝트 화면에 머물며 B만 만드는 생성으로 바뀌지 않는다. (2026-10-05 추가 결정: 이 결과 뒤에도 Projects 상태를 정확히 한 번 다시 읽는다; 다시 읽기 실패는 "모름"이며 Composition은 자동으로 다시 시도하지 않는다.)
+- **현재 대체 대상 판단(2026-10-05 추가 결정):** "A가 여전히 현재 저장 Project인가"는 Accepted Fresh-read 정책(OD-10)과 기존 현재 Project 순서(`recentProjects()`와 같은 정렬 · 모든 Row 변환)로 판단하며 Shared Context의 `recentProjects()`를 쓰지 않는다. 현재 Project를 믿을 수 있게 정할 수 없으면 Fail-closed로 위 첫 문구(Save 전 Project 확인 실패)에서 멈춘다. 이것도 Cache 독립성이나 원자적 Snapshot을 보장하지 않으며 Lifecycle Gate 직렬화가 여전히 필요하다.
+- **대체 호출의 `projectNotFound`(2026-10-05 추가 결정):** Repository 대체 호출이 시도된 뒤의 오류는 이름(`projectNotFound` 포함)과 관계없이 D8.0 분류를 따르며 오류 이름만으로 Commit되지 않았다고 추론하지 않는다. Save 전 Target 무효 처리는 Save가 시도되지 않았음을 구현이 증명할 수 있을 때만 쓸 수 있고 문구를 바꾸기 위한 최적화로 추가하지 않는다. D8.0은 넓어지지 않는다.
+- **그 밖의 Save 전 준비 실패:** `영상을 준비하지 못했어요` / `영상을 다시 선택해주세요.` / Action `확인`.
+
+**구현(2026-10-05, Select Clips만 연결):**
+
+- `ProjectCompositionCoordinator.compose`: 저장 공간 확인과 Media 검증은 Lifecycle Gate 밖에서 실행한다(Workspace는 기존 Live-workspace 보호를 받는다). 한 Gate 구간 안에서 B ID의 부재와 (대체 시) A를 OD-10 정책의 `observePersistedProject(id:)`로 Materialize 전에 읽고(읽을 수 없음 ≠ 부재), `observeCurrentProjectID()`(같은 OD-10 Fresh-read, 기존 현재 Project 순서; 읽기 · 변환 실패 = 읽을 수 없음)로 A가 여전히 현재 저장 Project인지 다시 확인한 뒤, Materialize → B 값과 Expectation(`create` / `replace`) 생성 → B Media 존재와 Expectation 구조 확인 → `create` 또는 `replaceProject` 한 번 → `observePersistedState(for:)` 관측과 D8.0 분류를 마친 다음 Gate를 놓는다. 두 Save 분기는 제거되었다. 호출하는 Helper는 Gate를 다시 잡지 않는다.
+- 결과 처리: `completed`(Save 오류 뒤 포함)는 B로 이동하고 오류는 Log에만 남긴다(P4); 대체이면 관측에서 A Row 부재가 확인된 경우에만 A Media를 지우며 그 정리는 확인된 결과를 바꾸지 않는다. `committedUnverified` → U1 Select Clips, `indeterminate` → U2 Select Clips, `priorConfirmed` → P6 Select Clips 문구이며 셋 모두 Media를 보존하고(후보 파일은 기존 Startup Recovery의 몫) Rollback · `다시 시도`가 없다. Prior 읽기 불가 → 위 첫 문구, Target 무효 → 위 셋째 문구, 그 밖의 Save 전 실패(작업 공간 · 전송 · Materialize · Metadata) → 위 넷째 문구이며 이 경우의 B 자체 Directory 정리는 기존대로다. `completed`가 아닌 Save 결과, Prior 읽기 불가, 대체 Target 무효 뒤에는 Projects 상태를 정확히 한 번 다시 읽으며 Composition을 자동으로 다시 시도하지 않는다. (2026-10-06 갱신: Select Clips의 Production 경로는 D7b 구현 항목으로 대체되었다 — `priorConfirmed`는 D7a의 확인된 Rollback 뒤 `다시 시도`를 쓴다.)
+- `ProjectsEntryModel` / `ProjectsEntryView`: Load 결과를 성공(저장 Project 있음 · 없음)과 "모름"으로 구분하며, 성공한 Load 전까지 만들기 · 열기를 막고, "모름" 상태에서 위 둘째 문구와 `다시 불러오기` Action을 보인다.
+- Repository: `ProjectRepository`에 OD-10 관측 세 가지(`observePersistedProject(id:)`, `observePersistedState(for:)`, `observeCurrentProjectID()`)를 추가했고 SwiftData 구현은 기존 전용 Context 정책을 그대로 쓴다.
+- 구현상의 한계: Gate 안 재확인 직후 `replaceProject`가 `projectNotFound`를 던지는 경우도 위 결정대로 D8.0 분류(관측 결과)에 따른다(Save 전 Target 무효로 바꾸지 않음). 현재 Project 판단은 모든 Row를 변환하므로 무관한 Row 하나를 읽을 수 없어도 대체가 Fail-closed로 멈춘다. Disposable Store에서의 기기 검증은 남아 있다.
+
+#### D8.5c Editor 결과 처리와 P7(2026-10-05, 사용자 승인)
+
+이 절은 Editor에 대한 소유자 결정을 기록한다. D8.0 분류 규칙, D8.5a P2 · P3 · P4 · P6의 Accepted 내용, 050-B Estimate는 바뀌지 않는다. Rollback-to-Workspace, 같은 Set Retry, 일반 Late Result · 취소 정책, Startup Cleanup 개정, OD-13, 050-E는 이 결정에 포함되지 않으며 미결로 남는다. (2026-10-05 갱신: Rollback-to-Workspace, 같은 Set Retry, 취소 경계는 D7a로 Accepted — 미구현; 일반 Late Result 정책과 Startup Cleanup 개정은 그대로 미결.)
+
+- **P7 — 직렬화(Accepted):** Reorder · Delete · Undo · Redo는 Editor Add / Replace와 같은 공유 Lifecycle Gate를 쓴다. Prior 관측, Expectation 생성, Save, 저장 상태 관측, 분류가 그 Gate 안에서 실행된다. Gate 없는 동기 예외는 승인하지 않는다. Gate를 잡은 상태를 전제로 하는 내부 Commit 하나를 쓰며 Add / Replace는 Gate를 두 번 잡지 않는다.
+- **Save 전 정지:** Fresh Prior가 Editor의 기준 상태와 정확히(전체 상태) 같지 않거나 읽을 수 없으면 `프로젝트를 다시 확인해주세요` / `프로젝트 화면에서 다시 열어 확인해주세요.` / Action `프로젝트 화면으로`; Project Row가 없으면 `프로젝트를 찾을 수 없어요` / `프로젝트 화면에서 다시 확인해주세요.` / Action `프로젝트 화면으로`. 모든 변경을 막고 프로젝트 화면으로 돌아가 다시 열어야 한다. 읽을 수 없을 때 저장 상태가 그대로라고 말하지 않는다.
+- **Reorder · Delete · Undo · Redo의 `priorConfirmed`:** `변경사항을 저장하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`. 확인된 이전 상태와 History를 그대로 둔다. 이 확인 전용 문구는 Save가 오류를 던진 뒤의 `priorConfirmed`에만 쓰며 미확정이나 성공한 Save에는 쓰지 않는다. Add / Replace는 D8.5a P6 문구를 유지한다.
+- **진행 중 표시:** 결과가 `completed`가 될 때까지 기존 Timeline / Project 상태를 보이며 시도한 Project를 미리 게시하지 않는다. Gate를 기다리기 전에 진행 중 표시를 세워 모든 변경과 Drag를 막는다. Editor 변경이 진행 중인 동안에만 Back / Editor 밖 Navigation을 막고 처리가 끝나면 되돌린다. 이것은 좁은 Navigation 규칙이며 일반 Late Result · 취소 정책의 승인이 아니다. 대기 시간이 항상 짧다고 말하지 않는다.
+- **`completed`:** 확인된 의도 상태를 채택하고 그 History 전이를 정확히 한 번 적용한다(Delete / Reorder는 한 항목 추가와 Redo 비우기, Undo / Redo는 한 항목 이동). Save 오류 뒤 `completed`는 P4대로 정상 성공이다. Project와 History가 서로 맞지 않는 중간 상태를 드러내지 않는다.
+- **`committedUnverified` / `indeterminate`:** 참조 가능 Media를 보존하고, 보이는 Timeline을 잠그되 확인된 저장 상태로 표시하지 않으며, 정확한 Editor U1 / U2 문구와 `프로젝트 화면으로` Action을 쓴다. Reconciliation이 필요한 동안 프로그래밍 호출을 포함한 모든 변경 진입점을 막는다. 자동 Reload는 없다; 프로젝트 화면으로 돌아가 그 Accepted Load로 갱신하고 기존 Gate 안 Load로 다시 열면 빈 History로 시작한다.
+
+**구현(2026-10-05):**
+
+- `ProjectEditorModel`은 공유 `ProjectLifecycleOperationGate`를 주입받는다(Acquisition 경계와 같은 Instance여야 한다; Release는 주입을 요구). 모든 변경은 Gate 안의 `commitInsideGate`(Expectation `update(from:to:)` → `update` → `observePersistedState(for:)` → D8.0 분류)를 쓰며, 그 앞의 `verifiedPriorInsideGate`가 `observePersistedProject(id:)`의 결과를 `ProjectStateSnapshot`으로 Editor 기준과 비교한다 — 다른 편집은 Save 전, Add / Replace는 Materialize 전.
+- 진행 중 표시(`isCommittingMutation`)는 Gate를 기다리기 전에 세워지고(Drop은 동기 `commitReorder()`에서) 처리가 끝나면 내려간다; 그동안 `isNavigationLocked`로 Back을 숨긴다. `completed`일 때만 Project · 선택 · History가 한 번에 바뀐다.
+- `EditorReconciliation`(U1, U2, 다시 확인, 찾을 수 없음)은 모든 변경 · Drag · 선택 · Acquisition 진입을 막고, 유일한 Action이 `AppRouter.leaveProjectEditor(_:)`로 Editor Route와 그 위를 제거한다(기존 Route 제거 경계와 Cleanup 예약이 그대로 동작한다). Editor를 떠난 뒤의 Cleanup은 저장소를 읽으며 메모리 상태를 권위로 쓰지 않는다.
+- Replace 대상이 저장소에서 사라졌지만 Project는 있는 경우는 Editor 기준과 Prior가 다르므로 "Project 없음"이 아니라 `프로젝트를 다시 확인해주세요`로 정지한다. 대상 전용 안내가 필요한지는 남은 Presentation 질문이다.
+- (Superseded 2026-10-07 — 아래 개정) 미리 게시하지 않으므로 Drag를 놓으면 Timeline은 확인된 순서로 돌아간 뒤 `completed`에서 새 순서로 바뀐다; 진행 중에는 선택 변경도 받지 않는다. 이 확인된 순서 복귀 뒤 이동(Snap-back) 표시와 진행 중 Back 잠금은 iPhone 12 확인이 필요하며 기기 Gate는 해결되지 않았다(Simulator UI Test만 실행). (2026-10-07: iPhone 12 기기 검증 D1-5에서 소유자가 Snap-back을 관찰했고 아래 개정으로 대체되었다; 진행 중 선택 변경 거부는 그대로다.)
+- 남은 것: 기기 검증, 일반 Late Result · 취소 정책, Rollback · Retry.
+
+**개정(2026-10-07, 사용자 승인) — Reorder Drop의 표시 전용 보류 순서:**
+
+- 이 개정은 Drag-and-drop Reorder에만 적용된다. 위 "진행 중 표시"의 "시도한 Project를 미리 게시하지 않는다"는 그대로이며, 화면에 즉시 보이는 배치는 확인된 Project State의 게시와 구별된다.
+- Drop 뒤 저장과 그 확인이 진행되는 동안 Timeline은 Drop한 순서를 표시 전용으로 유지한다(Drop한 Clip은 놓은 자리에 남는다). 시도한 Project, 확정 선택, History는 확인 전에 게시하지 않는다.
+- 저장이 진행 중인 동안 편집과 Navigation은 기존 공유 Lifecycle Gate의 진행 중 표시로 잠긴다(Drag, 선택 변경, Undo / Redo, Delete, Add / Replace, Back 모두 기존대로 막힘).
+- `completed`: 확인된 Project / 순서를 채택하고 표시 전용 순서를 같은 동기 단계에서 해제한다 — 보이는 Snap-back이 없다. History 전이는 기존대로 정확히 한 번이다.
+- 알려진 실패(`priorConfirmed`): 표시 전용 순서를 해제하고 마지막으로 확인된 순서로 돌아가며 기존 `변경사항을 저장하지 못했어요` 안내를 보인다.
+- `committedUnverified` / `indeterminate`와 Save 전 정지(Stale · Prior 읽기 불가 · Project 없음): 표시 전용 순서를 해제하고 기존 잠금 안내 아래에 마지막으로 확인된 순서를 보인다. 이 순서는 마지막으로 확인된 화면이며 현재 저장소 상태의 증거가 아니다. 기존 복구 동작(`프로젝트 화면으로`, 자동 Reload 없음, 다시 열면 빈 History)은 바뀌지 않는다.
+- 같은 자리 Drop, Drag 취소, 거부된 Commit, Non-drag Accessibility 이동(`앞으로 이동` / `뒤로 이동`)은 보류 순서를 만들지 않는다; Accessibility 이동은 기존대로 `completed`에서만 순서가 바뀐다. Delete · Undo · Redo의 표시는 바뀌지 않는다.
+- 이 개정은 DESIGN 19절 STEP 9(Drop은 놓은 자리에 Settle)와 20절(즉시 보이는 배치 vs 확인된 Project State)과의 충돌을 해소한다. 일반 Late Result · 취소 정책, Rollback · Retry, 그 밖의 050-D · 050-E는 바뀌지 않는다.
+- 구현: `ProjectEditorModel.pendingDropOrder`(표시 전용)는 `commitReorder()`에서 진행 중 표시와 함께 설정되고, `orderedClips`가 Drag Preview 다음으로 사용하며, Gate 안에서 결과를 적용하는 같은 동기 단계에서 모든 결과에 대해 해제된다. iPhone 12 재검증(D1-5 재시험)이 필요하다.
+
+#### D8.6 `.replacingSaved`의 두 Save
+
+**상태(2026-10-02):** 아래 두 Save 처리는 승인되지 않았고 OD-14 (a) 승인으로 대체되었다(역사 기록으로 보존). 현재 Production 코드는 아직 두 Save를 쓰며 단일 Save Repository API로의 연결은 Pending이다. (2026-10-05 갱신: 연결되었고 두 Save Production 분기는 제거되었다 — D8.5b.)
+
+- **Save 1(`create(B)`):** Prior = "A 그대로 + B 없음", Intended = "A 그대로 + B 완전".
+  - 확인된 이전 상태 → D4 Rollback, R4 §3, A와 그 Media 무변경.
+  - 확인된 새 상태 → B Commit. Save 2로 진행한다.
+  - Commit됨 · 확인 안 됨 또는 미확정 → Save 2를 실행하지 않는다; A와 그 Media를 보존한다; U1 또는 U2.
+- **Save 2(`deleteProject(A)`):** B가 확인된 새 상태일 때만 실행한다.
+  - Save 성공 → 독립 Read로 A Row 부재를 확인한 뒤에만 A의 Media Directory를 제거한다. 확인할 수 없으면 A Media를 보존한다(A Row가 정말 없으면 다음 시작의 Orphan Recovery가 회수한다).
+  - Save 오류 → 독립 Read: A 없음 → 삭제된 것으로 보고 A Media 제거; A 완전히 그대로 → A와 Media 보존; 그 밖 → 미확정으로 보고 A Media 보존.
+  - Save 2의 결과와 무관하게 B의 Commit은 성공이다; Save 2 실패를 B의 실패로 안내하지 않는다.
+  - A가 남으면 그것은 ADR-033 / ADR-034 V1 Single Saved Project의 Safe Atomic Replacement에서 벗어난 결과다: 사용자는 "마지막 저장 Project를 대체"하기로 확인했는데 A가 Durable Row로 남는다. A는 Durable Row가 참조하므로 STEP 12B Orphan Recovery가 회수하지 않고, 최신 순서 정책상 B 뒤에 가려져 사용자에게 보이지 않으므로 영구적인 숨은 저장 공간이 된다. AGENTS.md의 "Multiple local drafts are supported" Guardrail은 이 결과를 정당화하지 않는다(그 Guardrail과 ADR-033 / ADR-034의 V1 단일 저장 Project 사이의 관계 자체도 소유자가 확인할 사항이다).
+  - 처리 선택지(소유자 선택, ADR-034 계약에 대한 결정): (a) 안내 없음 + Log + 자동 재삭제 없음(숨은 A가 영구히 남음); (b) 다음 Select Clips 대체 또는 다음 시작에서 A 삭제를 다시 시도하는 규칙(Durable Project 삭제이므로 새 Cleanup 규칙이며 ADR-034 / ADR-039 개정이 필요); (c) A가 남았음을 알리는 새 안내. 이 ADR은 어느 것도 권장으로 확정하지 않는다.
+- **검토 후속 2(2026-10-02; Source 감사 결과는 D8.6a, 결정은 OD-14):** B 생성과 A Metadata 삭제를 하나의 `ModelContext.save()`로 묶고 그 뒤 A의 오래된 Media를 안전하게 정리할 수 있는지 감사한다. 이 ADR은 위 두 Save 설계를 승인하지 않으며 숨은 이전 Project 처리 정책(OD-13)도 선택하지 않는다.
+- **관찰된 기존 코드 위험:** 현재 코드는 `deleteProject(A)`가 실패해도 `removeProjectMedia(A)`를 호출하므로 A Row가 지워진 Media를 참조할 수 있다(필수 구현 의존성).
+- Operation 전체는 Save 두 번이며 원자적이지 않다; Save 사이에서 멈추면 A와 B가 함께 남는다(Exploratory 관측).
+
+#### D8.6a `.replacingSaved` 단일 Save 감사 결과(2026-10-02)
+
+**상태:** OD-14 (a)와 ADR-033 Revision 1이 2026-10-02에 승인되었다. 이 절의 나머지(D8 판정 연결, 독립 Read 방법, 안내, 아래 Coordinator 순서의 연결)는 Proposed다. 구현: `ProjectRepository.replaceProject(previousID:with:)`(Dedicated `ModelContext`, `autosaveEnabled = false`, 모든 검증 뒤 Insert · Delete · 명시적 Save 한 번; Coordinator 연결 없음). (2026-10-02 갱신: 판정 연결 · 독립 Read · 안내 · Coordinator 연결 가운데 D8.5a P1 · P3 · P8에 적힌 부분은 Accepted — 미구현; 나머지는 Proposed.)
+
+이 절은 검토 후속 2의 Source 감사 결과와, 소유자가 승인한 하나의 결합 Save 실험(2026-10-02, Exploratory)의 결과다. Production 코드는 바꾸지 않았으며 두 Save 설계도, 단일 Save 설계도, OD-13도 승인하지 않는다(감사 · 실험 시점 기준; 이후의 승인 상태와 구현은 위 상태 줄).
+
+**기술적 가능성(Source 근거):**
+
+- `PersistedVlogProject.clips`는 `@Relationship(deleteRule: .cascade, inverse: \PersistedVlogClip.project)`이고 Active와 Pending-deleted Clip Row가 모두 이 관계에 들어 있다(`PersistedVlogProject.init(project:)`가 `durableClips` 전체를 넣는다). 따라서 `modelContext.delete(A)`는 A의 모든 Durable Clip Row를 Cascade 대상으로 만든다(050-D Probe의 `deleteProject` 경계 관측과 일치).
+- (감사 시점) `SwiftDataProjectRepository`의 유일한 쓰기 경로는 `saveOrRollback()` 안의 `modelContext.save()`이며, 실패 시 `rollback()` 뒤 새 `ModelContext`로 바꾼다. 같은 Context에 B 삽입과 A 삭제를 쌓고 `save()`를 한 번 호출하는 것은 이 구조로 표현할 수 있다. 구현된 `replaceProject`는 대신 Autosave를 끈 전용 `ModelContext`로 Save한다(위 상태 줄).
+- 따라서 "한 번의 명시적 `ModelContext.save()`"는 기술적으로 가능하다. 그러나 Save 호출 하나가 SQLite Transaction 하나나 보편적 Atomicity를 증명하지 않는다. 050-B에서 `create` Save 하나가 SQLite Commit 2개를 쓰는 것이 관측되었고, 050-D Probe는 그중 첫 Commit이 `Z_PRIMARYKEY` Page만 바꾸고 Domain Row는 모두 두 번째 Commit에 있음을 관측했다; 따라서 Commit이 여럿이라는 사실만으로 "A 삭제"와 "B 삽입"이 별도 Domain Commit으로 나뉜다고 볼 수 없다. 결합 Save의 Commit 구조와 경계 상태는 측정됨(Exploratory, 재구성 경계, A ≤ 50 / B ≤ 10 Clip — 아래 결합 Save 실험 결과).
+
+**조기 Save 위험:**
+
+- Production Repository는 `modelContainer.mainContext`를 쓰며 Repository는 실패 뒤 교체 Context에만 `autosaveEnabled = false`를 설정한다. 즉 정상 경로의 Context는 Autosave가 켜져 있다: 결합 Save 실험의 Test Process에서 Production 형태 `mainContext`의 `autosaveEnabled`는 `true`로 읽혔다(그 한 Process에서 읽은 값).
+- 따라서 새 API는 (1) 던질 수 있는 모든 Fetch · 검증을 어떤 삽입 · 삭제보다 먼저 끝내고, (2) 삽입 · 삭제 · `save()`를 중단 지점(`await`) 없이 한 동기 구간에서 실행하며, (3) 그 구간의 어떤 오류에도 `rollback()`해야 한다. 그렇지 않으면 Autosave가 B 삽입만 또는 A 삭제만 저장할 수 있다.
+- `@Attribute(.unique) id`는 같은 ID 삽입을 오류가 아니라 Upsert로 처리할 수 있으므로 기존 `create`처럼 B ID 중복을 먼저 Fetch로 거부해야 한다.
+
+**승인된 계약과의 관계:**
+
+- ADR-033 "Safe Atomic Project Replacement"는 순서를 정한다: B를 완전히 Persist(6) → B Commit 검증(7) → 승격(8) → 그 뒤에만 A와 A의 Media 제거(9), 그리고 `A failed replacement must never destroy the last valid saved Project.` ROADMAP Phase 5(`A 보존 → … → 검증 → 승격 → 그 뒤 A 제거`)도 같다.
+- 단일 Save는 B Persist와 A Metadata 삭제를 같은 Save에 넣으므로 6–9의 순서를 바꾼다. A의 Media는 B 확인 뒤까지 보존할 수 있지만, Save 성공 뒤 B를 확인할 수 없는 경우(Read-back 실패, Domain 변환 실패) A의 Row는 이미 없고, 다음 시작의 STEP 12B Orphan Recovery는 Row 없는 A Directory를 제거한다. 그 경우 B가 실제로 쓸 수 없는 Row라면 마지막 유효 저장 Project가 사라질 수 있다.
+- 반대로 현재 두 Save 설계(D8.6)는 6–9의 순서를 지키지만 Save 2 실패 시 숨은 A가 남아 V1 Single Saved Project에서 벗어난다(OD-13).
+- **측정되지 않은 가설 — 분할된 결합 Save의 최악 경우:** 만약 결합 Save의 Domain 변경이 SQLite Commit 여러 개로 나뉘고 "A 삭제 + Cascade"가 "B 삽입"보다 먼저 Durable해진 뒤 Process가 멈춘다면 Store에는 A도 B도 없을 수 있다. 그 경우 다음 시작에서 STEP 12B(`ProjectStartupRecoveryCoordinator.recoverProjectExclusively`)는 Row 없는 A와 B Directory를 모두 제거하여 두 Project를 모두 잃는다. 이것은 관측이 아니라 가설이다. 현재 두 Save 설계(D8.6)는 050-D Probe가 재구성한 경계(측정한 경우)에서 "A", "A + B" 또는 "B"만 보였고 "A도 B도 없음"은 보이지 않았다. 이는 실제 Process 강제 종료, 전원 손실, 모든 Save 오류에 대한 보장이 아니며 두 Save 설계가 모든 실패에 안전하다는 주장도 아니다.
+- **결합 Save 실험 결과(2026-10-02, Exploratory — 비공개 기기 증거 기록):** 격리된 Store에서 Autosave를 끈 하나의 `ModelContext`에 B 삽입과 A 삭제를 쌓고 `save()`를 한 번 호출했다(Small: A 5 Clip 중 Pending 1 → B 3; Large: A 50 Clip 중 Pending 10 → B 10; 각 3 Run). 매번 SQLite Commit은 2개였고 첫 Commit은 `Z_PRIMARYKEY` Page 하나만, 둘째 Commit은 B 삽입과 A · A의 모든 Clip Row(Pending 포함) 삭제를 함께 썼다. 재구성한 경계는 Save 직전 · 첫 Commit 직후 · 둘째 Transaction 중간이 모두 "A만", 둘째 Commit 직후가 "B만"이었고 "둘 다", "둘 다 없음", 부분, 읽기 불가는 나오지 않았다; 24개 경계 모두 `quick_check` = `ok`, 소유 없는 Clip Row 0. 이것은 측정한 경우의 재구성 경계이며 실제 Process 강제 종료, 전원 손실, 모든 Save 오류 동작의 보장이 아니다. 같은 실험에서 Production 형태 `mainContext`의 `autosaveEnabled`는 `true`로 읽혔다. 실험은 별도 Context에서 직접 삽입 · 삭제했으므로 제안된 `replaceProject` API나 Autosave가 켜진 `mainContext`와의 상호작용을 시험한 것이 아니다.
+- 결론: 단일 Save는 결합 Save가 Crash 경계에서 이전 또는 새 상태만 남길 때에만 V1 단일 저장 Project 불변식을 강화한다; 위 실험은 측정한 경우에 그렇게 관측했지만 보장은 아니다. 단일 Save는 어떤 경우에도 ADR-033 Safe Atomic Replacement의 6–9 순서 문구 개정이 필요하다. 이 감사의 전제(Durable Journal · Durable Operation 기록을 도입하지 않음) 안에서는 두 계약을 동시에 완전히 만족하는 설계를 찾지 못했다. 전제 밖의 대안으로는 B 삽입과 같은 Save에서 A에 Superseded / Tombstone 표시를 남기는 Schema 추가가 있으나 이는 Durable 기록이므로 이 감사가 제안하지 않는다. 어느 쪽을 우선할지는 소유자 결정이다(OD-14).
+
+**단일 Save를 택할 경우의 최소 설계(Proposed):**
+
+- Repository API: `replaceProject(previousID: UUID, with project: VlogProject) throws`.
+  1. B ID가 Store에 없음을 Fetch로 확인(있으면 `duplicateProject`).
+  2. A Row를 Fetch(없으면 `projectNotFound`; 아래 Coordinator가 처리).
+  3. Save 전 사전 검증: 삽입할 `PersistedVlogProject(project:)`를 `domainValue()`로 되돌려 Intended B와 같은지 확인(Mapping 오류를 Save 전에 거부; 저장 장치 오류는 막지 못함).
+  4. 같은 동기 구간에서 `insert(B)`, `delete(A)`, `saveOrRollback()`.
+  - (구현으로 대체됨, 2026-10-02) 구현된 `replaceProject`는 A를 먼저 Fetch하고, Autosave를 끈 전용 `ModelContext`에서 Insert · Delete · `save()`를 한 번 실행하며, 오류 시 그 전용 Context만 Rollback한다; 위 1–4는 감사 시점의 제안이다.
+- (2026-10-02: 아래 Coordinator 순서 가운데 D8.5a P8에 적힌 단계만 Accepted — Gate 안 A 재확인, Save 전 B 파일 · Metadata 확인, `replaceProject`, 관측 · 분류, `completed`이고 A 부재 확인 시에만 A Media 제거; 미구현, 두 Save 분기는 구현 시 제거. 2026-10-05: 구현 — D8.5b. D4 Rollback 부분은 OD-4 미결이며 이번 Slice는 D8.5a P6의 임시 경계를 따른다.) Coordinator 순서(Lifecycle Gate 안): A가 여전히 같은 ID의 현재 저장 Project인지 재확인 → B Media Materialize(D4 Rollback 규칙) → 동기 구간 직전에 모든 B File의 존재 확인(현재 `compose`의 Commit 뒤 `fileExists` 검사를 Save 앞으로 옮김; 없으면 Save 없이 D4 Rollback) → `replaceProject` → D8.2 독립 Read로 "B 완전 + A 없음" 확인 → 확인된 경우에만 A의 Media Directory 제거 → Workspace Discard.
+- Materialize에는 중단 지점이 있고 Home 삭제 · Editor `update`는 아직 Gate 밖이므로(D6 의존성), A의 존재 판정은 `replaceProject` 자신의 Fetch(2단계)가 최종 권위다. 그 Fetch가 `projectNotFound`를 던지면 아무것도 삽입 · 삭제되지 않았다. **대상 처리 제약(2026-10-02, 소유자 지시):** 이때 대체를 B만 만드는 생성으로 조용히 바꾸지 않는다; Target 무효화(D6)로 처리하여 B 후보를 D4 규칙으로 정리하고 Operation을 끝낸다. B만 생성하는 Fallback은 소유자가 따로 승인할 때만 쓴다.
+- Save 성공 뒤 B File이 없다고 확인되면 "Commit됨 · 확인 안 됨"으로 처리하고 파괴적 정리를 하지 않는다(현재 `compose`의 B 삭제 경로를 쓰지 않는다).
+- 현재 `ProjectsEntryModel`은 대체 대상 ID를 Gate 밖에서 미리 읽는다(`savedProjectID`); Lifecycle Gate 안에서 재확인한다. A가 그 사이 없어졌거나 다른 Project가 현재 저장 Project가 되었다면 Target 무효화(D6)로 처리하여 Operation을 끝내고 Retry를 제공하지 않는다(안내는 OD-8 / U4와 같은 범주의 소유자 선택). B만 생성하는 Fallback은 소유자의 별도 승인 없이는 쓰지 않는다.
+- Save 결과 판정은 D8 그대로이며 Prior = "A 그대로 + B 없음(새 ID 부재 포함)", Intended = "B 완전 + A 없음"이다.
+
+| Save 결과(단일 Save) | Metadata | Media | 사용자 결과 |
+| --- | --- | --- | --- |
+| Target 무효(Gate 재확인 실패 또는 `replaceProject`의 `projectNotFound`) | 무변경(아무것도 삽입 · 삭제하지 않음; B만 생성하는 Fallback 없음) | B 후보 D4 규칙으로 정리; A 상태 그대로 | D6 Target 무효화, `다시 시도` 없음, 안내는 OD-8 / U4 범주의 소유자 선택 |
+| 사전 Fetch · 검증 실패(Save 전) | 무변경(아무것도 삽입 · 삭제하지 않음) | B 후보 D4 Rollback; A 무변경 | R4 §3(확인된 이전 상태) (2026-10-02: D4 Rollback은 OD-4 미결; 이 Save 전 실패 경로의 처리 · 안내는 D8.5a P6 범위 밖이며 미결) |
+| Save 오류 → 확인된 이전 상태 | A 그대로, B 없음 | B 후보 D4 Rollback; A Media 보존 | R4 §3, `다시 시도` 가능 (2026-10-02: 이 행은 Proposed; 이번 Slice는 D8.5a P6 — Rollback · Retry 없음, 확인 전용 문구) |
+| Save 오류 → 확인된 새 상태 | B 완전, A 없음 | B Media 보존; A Row 부재 확인 뒤 A Media 제거 | 정상 완료 |
+| Save 성공 → 확인됨 | B 완전, A 없음 | B 보존; 확인 뒤 A Media 제거 | 정상 완료 |
+| Save 성공 → 확인 불가 | B Durable(Save 성공), A Row 없음(가정) | B · A Media 모두 Process 안에서 보존; 다음 시작에서 Row 없는 A Directory는 STEP 12B가 제거 | U1(Commit됨 · 확인 안 됨) |
+| 미확정(Save 오류 + 모순 · 읽기 실패, 예: "A 없음 + B 없음" 또는 "A + B") | 알 수 없음 | Process 안에서는 B · A Media 모두 보존, 파괴적 정리 없음; 다음 시작에서 STEP 12B는 그때 Row가 없는 Directory를 제거하므로 "A 없음 + B 없음"이었다면 A와 B를 모두 잃는다 | U2, `다시 시도` 없음 |
+| Save 전 Crash | A 그대로 | Row 없는 B Directory는 다음 시작에서 제거 | 이전 상태 |
+| Save 도중 Crash · 부분 Commit(측정한 경우의 재구성 경계에서는 관측되지 않음; 보장 아님) | "A 없음 + B 없음" 또는 "A + B" 가능 | 다음 시작에서 STEP 12B가 Row 없는 Directory를 제거: "A 없음 + B 없음"이면 A와 B 모두 손실; "A + B"면 둘 다 보존(숨은 A) | 마지막 유효 Project 손실 가능 |
+| Save 뒤 · A Media 제거 전 Crash | B 완전(Durable), A 없음 | Row 없는 A Directory는 다음 시작에서 제거 | B가 저장 Project |
+
+- Crash / Relaunch는 기존 STEP 12B와 ADR-047 Workspace Sweep만으로 위 표처럼 수렴하며 Durable Journal을 쓰지 않는다. "Save 도중 Crash · 부분 Commit" 행은 결합 Save 실험의 재구성 경계(측정한 경우)에서 관측되지 않았지만, 실제 강제 종료 · 전원 손실 · 더 큰 규모에서 생기지 않는다는 보장은 아니다.
+
+**050-B Metadata Estimate와의 관계:**
+
+- Accepted 050-B는 Save별 합이며 `.replacingSaved`를 Save 2회(`R = n`, `R = D_replaced`)로 계산한다. 단일 Save에 같은 Formula를 적용하면 `W_save` 한 번이 빠져 196,608 B 작아진다. 결합 Save는 측정됨(Exploratory): 관측 WAL 증가 65,920 B 대 두 Save Estimate 397,312 B(A 5 · B 3), 86,520 B 대 423,936 B(A 50 · B 10). 이 비교는 상수를 바꾸지 않으며 상한을 증명하지 않는다.
+- 제안: 단일 Save를 택하더라도 Accepted 050-B의 두 Save 계산(`ImportMetadataOperation.replacingSaved`)을 그대로 쓴다(보수적). 상수나 Accepted 계산을 바꾸지 않는다; 바꾸려면 별도 소유자 결정이 필요하다.
+
+**OD-14 제안 권장(Proposed — 소유자 결정 전, 승인 아님):** (a) 단일 Save. 근거: 측정한 경우에 결합 Save의 Domain 변경은 하나의 SQLite Transaction에 있었고 재구성 경계는 "A만" 또는 "B만"이었다; 두 Save 설계에는 Save 2 실패 시 숨은 A(OD-13)라는 구조적 이탈이 남는다. 남는 위험과 완화: 결합 Save가 성공했는데 B를 확인할 수 없거나 B가 실제로 쓸 수 없는 Row라면 A Row는 이미 없고 다음 시작에서 STEP 12B가 A Directory를 제거하므로 마지막 유효 저장 Project를 잃는다 — 이 잔여 경우를 소유자가 알고 받아들여야 하며, Save 전 B File 존재 확인과 B Metadata 변환 확인으로 줄이고, A Media는 확인 뒤에만 제거한다; 실제 강제 종료 · 전원 손실 · Process 안 Save 오류는 측정되지 않았다. (b)를 택하는 것도 정당한 소유자 결정이다.
+
+**(a)를 택할 경우 필요한 ADR-033 "Safe Atomic Project Replacement" 개정 문구(제안):**
+
+- 현재 5–9:
+  - `5. Project B와 Clip Metadata를 만든다.`
+  - `6. Project B를 완전히 Persist한다.`
+  - `7. B의 Commit 성공을 검증한다.`
+  - `8. B를 새 단일 저장 Project로 승격한다.`
+  - `9. 그 뒤에만 Project A와 A의 App-managed Editing Media를 제거한다.`
+- 제안 5–9:
+  - `5. Project B와 Clip Metadata를 만들고, 저장 전에 B의 모든 Media 존재와 Metadata 변환을 확인한다.`
+  - `6. Lifecycle Gate 안에서 A가 여전히 대체 대상인지 다시 확인한 뒤, B의 삽입과 A Metadata의 삭제를 하나의 Persist로 함께 Commit한다.`
+  - `7. 독립 읽기로 B의 완전한 Commit과 A Metadata의 부재를 검증한다.`
+  - `8. 검증되면 B가 새 단일 저장 Project다.`
+  - `9. 그 뒤에만 A의 App-managed Editing Media를 제거한다; 검증할 수 없으면 A의 Media를 제거하지 않고 ADR-050 050-D D8의 결과 처리를 따른다.`
+- 추가 문장(제안): `Commit 전에 실패한 대체는 A를 그대로 보존한다. 결합 Persist가 Commit된 뒤에는 A Metadata가 이미 제거되었으므로 그 뒤의 검증 실패는 대체 실패가 아니라 ADR-050 050-D D8의 확인 실패로 처리한다.`
+- **불변식 범위 축소(개정):** `A failed replacement must never destroy the last valid saved Project.`의 "failed replacement"를 결합 Persist가 Commit되기 전의 실패로 한정한다. 이것은 명확화가 아니라 승인된 안전 불변식의 범위를 줄이는 개정이다: 결합 Persist가 Commit된 뒤 B를 확인할 수 없거나 B가 쓸 수 없는 Row인 경우 현재 문구로는 A를 파괴하면 안 되는 실패한 대체이지만, 개정 문구로는 대체 실패가 아니며 A는 다음 시작에서 사라진다. 소유자는 이 잔여 경우를 명시적으로 받아들여야 한다.
+- ROADMAP Phase 5의 `A 보존 → B Workspace → Materialize → Persist → 검증 → 승격 → 그 뒤 A 제거` 요약도 같은 순서로 맞춘다.
+
+**남은 불확실성과 가장 작은 확인 방법:**
+
+- **OD-14 결정 전 입력:** 결합 Save의 SQLite Commit 구조, 경계 상태, WAL 증가를 WAL Prefix 방법으로 측정했다(위 실험 결과, 2026-10-02). 남은 불확실성은 실제 강제 종료 · 전원 손실 · Process 안 Save 오류와 측정 규모 밖의 동작이다.
+- `mainContext.autosaveEnabled`: 결합 Save 실험의 한 Test Process에서 `true`로 읽힘(측정됨). 구현된 `replaceProject`는 Autosave를 끈 전용 Context를 쓰므로 이 값에 의존하지 않는다(별도 고정 Test 없음).
+- Save 오류 경로: `ModelConfiguration(allowsSave: false)`로 연 Store에서 `save()`가 던지는지 확인하는 Unit Test(Save 도중 실패의 증거는 아니며 그렇게 표시).
+
+**구현 · Test 계획(1–3과 5는 OD-14가 단일 Save를 택한 경우에만; 4는 결정 전 입력):**
+
+1. `ProjectRepository.replaceProject(previousID:with:)`와 `SwiftDataProjectRepository` 구현, `InMemoryProjectRepository` 대응, DEBUG `UpdateFailingProjectRepository`(`AppEnvironment.swift`)와 Test Double의 전달 구현.
+2. Unit Test(격리된 On-disk Store): 성공 시 B 완전 · A와 A의 Active / Pending Clip Row 모두 없음; B ID 중복 → 아무것도 바뀌지 않음; A 없음 → 정의된 오류이며 B 미삽입; 사전 검증 실패 → 무변경; `allowsSave: false` Store에서 오류 → Rollback 뒤 A 그대로.
+3. Coordinator Test: Gate 안 대상 재확인, `projectNotFound` → Target 무효화이며 `create(B)` Fallback 없음, 확인 전 A Media 미제거, 확인 불가 · 미확정에서 A · B Media 보존, `.replacingSaved` 외 경로 무변경.
+4. 위 WAL Prefix 측정은 OD-14 결정 전 입력이며 2026-10-02에 수행했다(`adr-050d-combined-save-report.md`, Exploratory).
+5. 기존 Phase 5 `compose` 경로 교체 시점은 050-D의 Post-save Media 삭제 결함 수정과 함께 정한다.
+
+#### D8.7 Startup Recovery 감사와 필요한 변경
+
+- **현재 보장(코드 확인, `ProjectStartupRecoveryCoordinator`):** Project Directory 열거 실패 → 전체 중단; Project Row 읽기 오류 → 그 Project 건너뜀; Media 제거 직전 재검증 읽기 실패 → 보존; Live Editor Project 건너뜀; Durable Clip(Active + Pending)이 ID나 Path로 참조하는 Media 보존. 읽기 오류를 "Row 없음"으로 보지 않는다. (2026-10-06 갱신: Project Row 목록 읽기가 실패하면 그 Pass의 모든 Project Directory를 건너뛰고, Row 0개 + Canonical Directory ≥ 1이면 Directory와 참조 없는 Media 제거를 둘 다 건너뛴다 — ADR-039 STEP 12B Implementation Note 아래 "OD-12 최소 빈 Store 보호".)
+- **구분:** Committed Project Media는 `Projects/<P>/Media/<C>.mov`이며 Durable Row 참조 여부로 판정한다. Abandoned Workspace Artifact는 `ProjectWorkspace/<op>/`이며 ADR-047에 따라 Live Registry에 없으면 Discardable이다. 미확정 Operation의 Workspace는 어떤 Durable Row도 참조하지 않으므로 다음 시작에서 회수되어도 Committed Media가 손실되지 않는다.
+- **미확정 결과의 해결:** 다음 시작에서 Store를 읽을 수 있으면 Row가 있는 Project의 Media는 참조로 보존되고 Row가 없는 Canonical Directory는 Orphan으로 제거된다. 이는 그 시점의 Durable 상태와 일치하므로 Journal 없이 정확하다. ADR-047 No Resume는 바뀌지 않는다.
+- **필요한 변경(ADR-039 STEP 12B 개정 제안):** Store는 열리지만 비어 있는 경우(예: Store File이 없어져 새로 만들어진 경우)는 현재 "Row 없음"과 구분되지 않아 모든 Canonical Project Directory가 Orphan으로 제거될 수 있다. 이는 "읽을 수 없거나 바뀐 Store를 비어 있는 것으로 보지 않는다"는 원칙과 충돌한다.
+  - (i) 권장: Project Row가 0개인데 Canonical Project Directory가 1개 이상이면 그 실행의 Orphan Directory 제거를 모두 건너뛰고 Log한다. 새 Durable 상태가 없다. 단점은 Project가 하나도 없을 때의 진짜 Orphan이 남아 저장 공간을 쓰는 것이다(데이터 손실은 아님). 한계: 완전히 빈 Store만 막는다; 비어 있지 않지만 일부 Row가 빠진 교체 · 되돌려진 Store는 그 Project들의 Directory를 여전히 Orphan으로 제거하므로 위 원칙을 완전히 만족하지 않는다. (2026-10-06 갱신: 결정된 최소 보호는 Directory 제거만이 아니라 참조 없는 Media 제거도 함께 건너뛴다 — ADR-039 STEP 12B의 OD-12 항목 참조.)
+  - (ii) 대안: Mellow Root에 Store 식별 Marker를 두어 Store 교체를 감지한다. 비어 있지 않은 교체 Store도 감지할 수 있지만(같은 Store 안에서 Row가 사라진 경우는 감지하지 못한다) 새 Durable 상태이므로 더 큰 개정이다.
+- **범위 밖 관찰:** `MellowModelContainer.shared`는 Store를 열지 못하면 `fatalError`로 끝난다. 파괴적 정리는 일어나지 않지만 App을 쓸 수 없다. 이 ADR은 이를 다루지 않는다.
+
+#### D8.8 Architecture 영향
+
+- Durable Journal, Resumable Import, Background Continuation을 도입하지 않는다. 미확정 Operation의 기록은 Process 안 Memory에만 있고 Process가 끝나면 D8.7의 기존 Recovery가 Durable 상태로 정리한다. ADR-047 No Resume는 바뀌지 않는다.
+- 필요한 개정: (1) Commit 경계(050-D D1–D3, 서두의 예외), (2) ADR-039 STEP 12B의 빈 Store 보호(D8.7), (3) 새 안내 U1–U4(R4 §3 / §4 문구는 바꾸지 않는 추가 Presentation).
+- Storage Estimate와 Reserve(050-A / 050-B / 050-C)는 이 절과 독립이다.
+
+---
+
+## Decision Unit 050-E — `ProjectMediaTransfer` 잔여 File(연기, 승인 요청 없음)
+
+**Unit Status:** 승인 요청 없음. 별도 후속 결정으로 기록한다. — **2026-11-23: 좁은 회수 정책 Accepted · 구현(아래 "050-E 좁은 회수 정책"); Simulator Test만, 기기 확인 보류.**
+
+- Transfer 복사 뒤 Adopt 전에 Process가 끝나면 `tmp/ProjectMediaTransfer/`에 Mellow 소유 복사본이 남을 수 있다. 현재 어떤 Startup 경로도 이를 회수하지 않는다.
+- (2026-11-23 추가) Transfer 복사 쓰기가 실패했을 때의 부분 복사본 제거도 Best-effort다: 제거가 실패하면 같은 Directory에 남고 회수되지 않는다. OC-6 Option 2는 안내만 정했으며 이 잔여 File과 Startup 회수는 이 Unit의 미결 사항으로 남는다.
+- ADR-039 STEP 12B Implementation Note는 `tmp/ProjectMediaTransfer`를 열거조차 하지 않는다고 하고 ADR-047은 "tmp 미열거"를 이미 보장된 속성으로 적는다. 이 Directory의 Startup Cleanup은 승인된 Cleanup 규칙의 확장이며 이 ADR은 그것을 제안하지 않는다. (2026-11-23 갱신: 그 확장이 아래 좁은 회수 정책으로 승인되었다.)
+- UUID 형태의 이름만으로는 소유 증거가 되지 않는다. 후속 결정은 소유 증거(예: Operation Registry 또는 Manifest), Containment, Symlink, Active-use(Startup Maintenance는 Fire-and-forget이고 Picker Transfer는 Lifecycle Gate 밖이다), Registry 수명(Closure 반환부터 Adopt 완료 또는 제거까지)을 정해야 한다. (2026-11-23 갱신: 아래 정책이 각각을 정했다 — 소유 증거는 Mellow만 쓰는 Directory + 정확한 이름 형태 + 일반 File, Active-use는 Process 수명 Registry.)
+- 영향: 남은 복사본은 Occupancy로 Capacity에 반영되므로 Estimate 계산은 바뀌지 않는다. 그러나 ROADMAP Phase 6 Exit Criteria의 Recovery-safe Cleanup Integration 준비는 이 후속 결정(또는 System tmp 정리에 맡긴다는 명시적 결정)이 없으면 완전하지 않다.
+
+### 050-E 좁은 회수 정책(2026-11-23, 소유자 승인 — 구현됨)
+
+- **결정:** 다음 App 실행에서, 이전 Process가 `tmp/ProjectMediaTransfer`에 남긴 Mellow 소유 File을 회수한다 — Adopt되지 못한 Transfer 복사본과, 즉시 제거가 실패해 남은 부분 대상 File을 포함한다.
+- **조사 결과(구현 전 확인):** 이 Directory에 쓰는 Production 코드는 `ReceivedVideoFile.receive` 하나뿐이며 File 이름은 항상 `<Canonical UUID>.<확장자>`다. Startup Maintenance는 App 시작 때 예약되는 Fire-and-forget Task이고 Picker Transfer는 Lifecycle Gate 밖에서 실행되므로, 시작 순서만으로는 Sweep이 새 Transfer보다 먼저 끝난다고 보장할 수 없다. 그래서 순서에 기대지 않고 Process 수명 Registry로 Live Transfer를 배제한다.
+- **Live Transfer 배제:** `receive`는 대상 File의 첫 Byte를 쓰기 전에 그 이름을 `TransferFileRegistry`에 등록하고 Process가 끝날 때까지 등록을 유지한다. Sweep은 등록된 이름을 건드리지 않는다. 따라서 이 Process의 File(전송 중, Adopt 대기 중, 이 Process에서 제거에 실패한 부분 File)은 Sweep과 겹쳐도 보존되고, 등록되지 않은 File은 이전 Process가 남긴 것이다(ADR-047: Process 종료 뒤에는 아무것도 재개하지 않는다).
+- **제거 대상(모두 만족해야 함):** Transfer Directory의 직속 자식; 일반 File(Symlink · Directory 아님); 이름이 정확히 `<Canonical UUID>.<영숫자 확장자>`; 이 Process의 Registry에 없음.
+- **보존:** 그 밖의 이름 · Type(소유를 증명할 수 없음), 이 Process가 등록한 모든 File(Live 여부를 증명할 수 없음), Transfer Directory가 일반 Directory가 아닌 경우(예: Symlink) 그 전체. Directory 자체는 지우지 않으며 Directory 밖은 열거하지 않는다. Provider File, Photos 원본, Project Media, Workspace, `CaptureStaging`은 대상이 아니다.
+- **제거 실패:** File을 그대로 두고 실패로 세며 아무 상태도 기록하지 않는다 — 다음 실행에서 다시 대상이 된다.
+- **실행 위치:** 기존 Startup Maintenance의 첫 단계(Transfer File → Workspace Sweep → STEP 12A → STEP 12B). `ProjectStartupRecoveryCoordinator.sweepAbandonedTransferFiles()`가 `ProjectMediaTransferSweeper`를 호출하며 Lifecycle Gate를 잡지 않는다(Transfer가 Gate 밖이므로 Registry가 배제를 맡는다). Metadata를 쓰지 않는다.
+- **이것이 개정하는 것:** ADR-039 STEP 12B Implementation Note와 ADR-047의 "tmp 미열거"에 `tmp/ProjectMediaTransfer` 직속 자식이라는 예외 하나를 둔다. `tmp`의 나머지는 그대로 열거하지 않는다.
+- **Test(Simulator만):** Production `receive`로 복사를 실패시키고 즉시 제거도 실패하게 만든 뒤, 실제 SwiftData Store와 실제 Media Store 위에서 Production Startup 순서로 다음 실행을 흉내 내어 — 남은 File 회수, Source · 기존 Project Media · Project Row 보존, 소유가 불확실한 항목(다른 이름, 소문자 UUID, Directory, Symlink) 보존, 다시 실행해도 무해함을 확인했다; 같은 Process의 File과 Adopt 대기 중인 Live Transfer 보존(이후 Adopt 성공), 제거 실패 뒤 다음 실행에서의 회수, 이름 규칙과 Symlink Directory 미탐색도 확인했다(`ProjectStartupRecoveryCoordinatorTests`).
+- **한계와 열려 있는 것:** 같은 Process 안에서는 회수하지 않는다(다음 실행까지 남는다). Registry는 Process 메모리에만 있으며 Mellow는 단일 Process App이라는 전제에 선다. 기기에서의 실제 잔여 File 회수, 실제 Runtime Disk Full, 공간 확보 뒤 재시도는 검증되지 않았고 그대로 열려 있다.
+
+---
+
+## 구현 상태(Step 5B(2026-10-02))
+
+- 구현됨(순수, 연결 없음): `MellowApp/Core/Projects/Import/ImportStorageEstimator.swift` — `ImportStoragePolicy`(Accepted 상수), `ImportStorageEstimator.normalizedOutput` / `remainingOutputBytes` / `metadata` / `requirement` / `check`, `ImportWriteFailureClassifier`(2026-10-05 명확화: 구현되었고 연결되지 않은 Typed 분류일 뿐이며 그 Logging · Presentation은 별도로 승인된 정책이 아니다 — 050-C 검사 경계와 함께 Proposed)(2026-11-23 갱신: OC-6 Option 2로 Picker Transfer 복사 경계 한 곳에만 연결되었다); Test `MellowTests/ImportStorageEstimatorTests.swift`.
+- 구현됨(2026-10-05, 순수, 연결 없음): Accepted Set 조합 `ImportStorageWorkSet` / `ImportStorageOperation` — Preflight의 Accepted 항목과 실제 정규화 계획을 기존 Estimator 입력으로 바꾼다(Ready = 0, 정규화 = Accepted 영상 정책 + 계획 기준 Audio 대응, 쓰인 출력 = 0, 모든 정규화 항목에 자기 계획 필수); Metadata는 만들기 · `.replacingSaved`(보수적 두 Save) · Add · Replace를 Durable Row 수(Pending-deleted 포함)로 계산하며 출력 · Metadata · Reserve는 따로 유지된다. 이것은 계산일 뿐이며 C1 / C2 / C3의 연결 · 실행 시점 · Presentation을 승인하지 않는다.
+- 정확한 축약 유리수 / Overflow 검사 정수 계산이며 Floating Point를 쓰지 않는다; Ready 항목과 이미 쓰인 출력은 0을 더하고, 출력 · Margin · Metadata · Reserve를 따로 볼 수 있다.
+- 연결되지 않음: PhotosPicker / `ReceivedVideoFile`, Normalizer, Repository, Coordinator, UI, 기존 Phase 5 Admission. 검사 경계 연결과 Presentation은 Proposed다.
+
+## 미해결 의존성(Import Storage Gate를 닫기 전 필요)
+
+- 050-A: `S_audio` Inspector Fact와 Estimator 연결. (2026-10-05: Inspector Fact와 순수 Estimator 입력 대응 구현 — 실제 검사 경계 연결은 050-C 결정 뒤; 측정 범위 질문은 OA-4 명확화로 해결.)
+- 050-D 검토 후속 2: `.replacingSaved` — OD-14 (a) Accepted와 ADR-033 Revision 1(2026-10-02), 결합 Save 측정(Exploratory), Repository API `replaceProject(previousID:with:)` 구현 · Test 완료; Coordinator 연결, D8 결과 판정, 확인 방법(OD-10), 안내는 Pending. (2026-10-02 갱신: OD-10 구현 정책 Accepted · `observePersistedState(for:)` 구현; 연결은 Pending.)
+- 050-B(선택, Gate를 막지 않음): Operation 도중 Checkpoint, 210 Row를 넘는 큰 기존 Store / WAL(Store 크기 효과), 동시 Reader 조건의 추가 Metadata Evidence. 이 조건들은 Accepted Estimate 밖이며 아래 필수 Integration Gate와 구별된다.
+- 050-C: C0a 구현, U의 신선도와 Purgeable 공간 동작 확인. — **2026-11-24:** Mellow의 조회 방식은 "Capacity Lookup 결정"으로 구현되었다; OS 갱신 주기와 Purgeable 공간 동작은 미검증으로 남는다.
+- 050-D: D8 Save Outcome 판정 구현(독립 Read, 비교, 결과별 처리); `.replacingSaved`에서 A 삭제 실패에도 A Media를 지우는 기존 코드 수정(2026-10-02 수리됨 — D8.0 "Save 뒤 Media 보존 수리"); ADR-039 STEP 12B 빈 Store 보호 개정; Process 안 Save 오류 뒤의 Durable 상태 확인(Crash 경계 Probe는 Save 단위 PRIOR / NEW만 관측했다; 오류를 던진 Save, Commit 뒤 오류, 전원 손실, `synchronous` 설정은 미확인 — 비공개 기기 증거 기록; 가정이 확인되지 않으면 대안은 Save 오류 뒤 새 Context로 다시 읽은 Durable 상태로 Rollback / 보존을 정하는 Gate이며 이는 소유자 결정 후보다); D3 Post-commit 처리와 D4 Rollback 구현, D6의 Lifecycle Gate 적용(Project 삭제, Editor Add / Replace)과 Row 없는 Project Directory 재생성 방지, Disk Full 중 Save의 All-or-nothing 확인. (2026-10-02 갱신: D6의 Gate 적용과 Directory 재생성 방지는 구현되었다 — D6 구현 항목; 나머지 항목은 그대로 남는다.)
+- 050-E: 후속 결정. (2026-11-23 갱신: 좁은 회수 정책 Accepted · 구현 — 기기 확인만 남는다.)
+- 필수 Integration Gate(통과 주장 없음):
+  - 실제 System PhotosPicker Transfer(iPhone 12): Provider File 위치 · Volume · 해제 시점 · Clone 여부, `.current` Encoding. (2026-11-23: OC-5 Option A는 해석만 확정했다; 이 항목은 그대로 필수이며 미실행이고 위 다섯 가지는 미지 사항으로 기록되어 있다.)
+  - 실제 Source: 4K30 SDR, 4K60 HDR / Dolby Vision, 1080p60, Phase-5-ready Camera Clip, Portrait Aspect Mismatch, 고Detail / 고움직임, 저조도 Noise, AAC Passthrough(Stereo 및 2 Channel 초과), non-AAC `audioTranscode`.
+    - 미검증 재생 관측(2026-10-05, 소유자 보고): Mellow 재생이 약간 작게 들렸다고 보고되었으나 비교는 결론이 나지 않았다. 원인은 정해지지 않았고 `S_audio`와 연결하지 않으며 Gain 변경은 없다; 실제 Source 검증에서 확인할 항목이다.
+    - **명확화(2026-11-24, 소유자 승인 — V1의 "실제 Source" 해석):**
+      - Media Format과 Geometry 범주는 검사된 Camera File 또는 결정적 Fixture가, 기록된 실행에서 해당 Import 또는 Normalization 경로를 거치고 요구 결과가 확인되었을 때 충족된다.
+      - File 검사만으로는 입력 속성만 확정된다.
+      - 실행되지 않은 Test는 Test 설계만 확정한다.
+      - 고Detail / 고움직임은 증거가 실제로 보인 속성만 인정한다.
+      - 저조도 Camera Noise는 실제 저조도 촬영본이 필요하다.
+      - iPhone 12 또는 PhotosPicker를 명시적으로 요구하는 별도 요구사항(실제 System PhotosPicker Transfer, Low-storage, ROADMAP Physical Device Test 등)은 이 해석으로 바뀌지 않는다.
+      - 대조 결과(기존 기록과 보관된 File의 가벼운 검사만; 새 Import · Build · 실행 없음):
+        - 충족 — Phase-5-ready Camera Clip: S1, S1080(검사된 Camera File, 기기 Import, Byte 동일 Fast Path).
+        - 충족 — 4K30 SDR: Step 5A `syn-noise4K30` · `syn-pan4K30`(검사된 결정적 Fixture 2160×3840 H.264 SDR 30 fps, iPhone 12 Harness에서 Raster Normalization 각 3 Run)와 M08 기기 Import(출력 1080×1920 SDR 30 fps). M08 Source는 소유자의 육안 식별뿐이며 Source Raster는 Fixture Label에 근거한다.
+        - 충족 — HDR / Dolby Vision(4K, 30 fps): K1, K2(검사된 Camera File, 기기 Import, 출력 1080×1920 SDR Rec.709). 60 fps는 포함하지 않는다.
+        - 충족 — 1080p60: Step 5A `syn-noise1080p60`(검사된 결정적 Fixture 1080×1920 H.264 SDR 60 fps, Frame-rate Normalization 3 Run)와 M05 기기 Import(출력 30 fps, 90 Sample 모두 20/600). M05 Source의 해상도는 Manifest나 Probe가 없어 기록되지 않았다.
+        - 충족 — Portrait Aspect Mismatch: A1, A2(Manifest가 있는 결정적 Fixture, 기기 Import, 전체 Frame 보존 확인).
+        - 충족(보인 속성만) — 고Detail / 고움직임: Step 5A 합성 Random Noise와 Scrolling Noise Texture. 실제 장면의 Detail이나 움직임은 인정하지 않는다.
+        - 충족 — AAC Passthrough(Stereo): 결정적 Fixture Test(`testAACIsPassedThroughUnchanged` — 출력 Audio Format이 Source와 정확히 같고 출력 검증 위반 없음)가 2026-11-19 기록된 Suite 실행(기록 §23.1, Suite 단위 기록)에 포함된다. 기기의 K1 · K2는 Source가 AAC 48 kHz Stereo이고 출력이 AAC 48 kHz Stereo이며 보고된 Data Rate가 같다는 것(K1은 Track 길이도)을 직접 확정할 뿐이고, Packet을 비교하지 않았고 Audio Strategy가 Log되지 않았으므로 Passthrough와 일치할 뿐이다.
+        - 충족 — non-AAC `audioTranscode`: 결정적 LPCM Fixture Test(Stereo, Mono, 6 Channel → Stereo Downmix)가 같은 기록된 Suite 실행에 포함된다. 기기 Import는 없다.
+        - Source는 있으나 실행 증거 없음 — 보관된 Camera File `UHD-1`(검사: 3840×2160 HEVC Main 8-bit Rec.709 SDR, 114 Frame 모두 20/600 = 30 fps, AAC 48 kHz Stereo; "No import was attempted")와 `HDR-2`(1080p HLG / Dolby Vision). 두 범주는 위 증거로 이미 충족되므로 이 File들의 Import는 이 Gate가 요구하지 않는다.
+        - 적합한 Source 없음 — 4K60 HDR / Dolby Vision(60 fps HDR Source 없음), 저조도 Noise(실제 저조도 촬영본 없음), 2 Channel 초과 AAC Passthrough(Source도 Test도 없음; 6 Channel Test는 LPCM Transcode다).
+        - **갱신(2026-11-24, Simulator) — 충족: AAC Passthrough(2 Channel 초과).** 결정적 Fixture(60 fps Video + Encoder가 만든 AAC 6 Channel 48 kHz, Layout Tag `kAudioChannelLayoutTag_MPEG_5_1_D`)를 Production Classifier · Plan Builder · Normalizer로 실행했다(`testSixChannelAACIsPassedThroughPacketForPacket`, iPhone 17 Simulator).
+          - 실행 전 입력 검사: AAC, 6 Channel, 48,000 Hz, Layout Tag `0x7c0006`, 압축 Packet 59개 · 25,735 B.
+          - App이 쓴 Strategy: Normalization 사유는 Frame Rate(60 fps)뿐이고 Plan의 Audio는 `passthroughAAC`다.
+          - 저장된 출력: AAC, 6 Channel, 48,000 Hz, 같은 Layout Tag, 압축 Packet 59개 · 25,735 B이며 Packet Byte 전체의 SHA-256이 입력과 같다(`42b15ebc…3fe9`) — 압축 Audio Packet이 Byte 단위로 그대로다.
+          - 한계: Simulator의 Encoder가 만든 Fixture 하나(5.1 Layout 하나)이며 Camera나 외부 장비가 만든 다채널 AAC File, 다른 Layout, 기기 Import는 실행하지 않았다.
+          - 따라서 "적합한 Source 없음"으로 남는 것은 4K60 HDR / Dolby Vision과 저조도 Noise 둘이다.
+        - **갱신(2026-11-24, Simulator) — 충족: 4K60 HDR / Dolby Vision.** 결정적 Fixture 하나를 Production Classifier · Plan Builder · Normalizer로 실행했다(`testFourK60HLGBecomes1080p30SDRRec709`, iPhone 17 Simulator).
+          - 실행 전 입력 검사(App Inspector와 독립): `hvc1`, 2160×3840, Sample 72개, 저장된 Frame 간격 71개 모두 10/600 s(60 fps), 10 bit, Primaries `ITU_R_2020`, Transfer `ITU_R_2100_HLG`, Matrix `ITU_R_2020`.
+          - Dolby Vision: 입력에 Configuration Atom `dvvC`(v1.0, Profile 8, Level 7, compatibility_id 4)가 있다 — HEVC Main 10 HLG Encoder가 스스로 쓴 것이다. Stream 안의 Dolby Vision RPU 존재 여부는 검사하지 않았고 Atom의 Level 값은 기록만 했다.
+          - App의 판단: HDR Signal은 HLG Transfer · Rec.2020 Primaries · Rec.2020 Matrix · 8 bit 초과 · High-bit-depth Profile · Dolby Vision이고, Normalization 사유는 HDR → Frame Rate → Raster 순서의 세 가지이며 Render Path는 `builtInToneMap`, 계획된 출력은 1080×1920 · Frame Duration 1/30 s다.
+          - 저장된 출력 검사: `avc1` H.264 High(Profile 100), 1080×1920, Sample 36개, 저장된 Frame 간격 35개 모두 20/600 s(30 fps), Primaries · Transfer · Matrix 모두 `ITU_R_709_2`, Dolby Vision Atom 없음, 10,673 B. Format Description에 Bit Depth Extension은 없으며 8 bit는 H.264 High Profile과 출력 검증(위반 없음)으로 확인된다.
+          - 직접 확정하는 것: 4K 60 fps HLG HDR(Dolby Vision Configuration Atom 포함) 입력이 승인된 Working Media 요구(1080p Class, 30 fps 이하, SDR Rec.709 H.264)로 정규화된다.
+          - 확정하지 않는 것: Camera가 촬영한 4K60 Dolby Vision File, RPU를 가진 Stream의 처리, PQ 4K60, 기기에서의 실행 · 성능. Camera Dolby Vision의 증거는 계속 K1 · K2(4K, 30 fps)다.
+          - 따라서 "적합한 Source 없음"으로 남는 것은 저조도 Noise 하나다(실제 저조도 촬영본 필요).
+        - **갱신(2026-12-14, 소유자 승인 — Simulator 증거) — 충족: 저조도 Noise.** 실제 저조도 Camera File 하나를 Production Selection Preflight · Plan Builder · Storage Estimator · Normalizer로 실행했다(iPhone 17 Simulator iOS 27.2, Production 코드 변경 없음, 저장소에 넣지 않은 임시 Test Class, 3 Run).
+          - Source: `LL-1`(iPhone 12 · iOS 27.2.1 촬영, 16,058,314 B); 독립 검사로 QuickTime, HEVC Main 8 bit 4:2:0 Video Range, 3840×2160에 −90° 회전(Portrait 2160×3840), 76 Frame 모두 25/600 s(24 fps), 1900/600 s, BT.709 SDR(HDR · Dolby Vision · MDCV · CLLI · AVE 없음), AAC-LC 48 kHz Stereo다.
+          - 저조도 근거: 평균 Luma 43.2(16–235 범위)이고 모든 Frame이 43.05–43.36이며, 주 광원이 휴대폰 화면 하나인 실내에서 모든 어두운 영역에 Sensor Noise가 보인다; ISO · 노출 값은 File에서 읽지 못했다.
+          - App의 판단: 제외 없음, Normalization 사유는 Raster(2160×3840) 하나, Render Path `builtInToneMap`, 출력 1080×1920, Frame Duration 1/24 s(30 fps로 바꾸지 않음), Audio `passthroughAAC`이며 출력 검증 위반은 없었다.
+          - 저장된 출력: H.264 High, 1080×1920, 76 Frame 모두 25/600 s, BT.709 Primaries · Transfer · Matrix, 8,623,456 B(050-A Estimate 38,147,900 B의 22.6%); 세 Run의 디코드 Frame이 같고 압축 Audio Packet이 Source와 Byte 단위로 같다.
+          - 화질 관측(ffmpeg로 축소한 Source 대비): 검정 눌림 없음(Luma 백분위가 원본과 같고 Y ≤ 16 비율 0.457%는 기준보다 작다), 색 유지(Band별 평균 Chroma 차 0.05 이하), Highlight 유지(휴대폰 화면 Y ≥ 230 9.09% 대 9.08%), Noise는 남되 약간 부드러워진다(그림자 Band Luma Noise가 기준의 85–91%, Chroma Noise 약 70%).
+          - 8 px Block 구조는 4배 Gain에서만 보이고, 처음 약 5 Frame은 Encoder 시작 구간의 Bit 배분 때문에 PSNR이 낮다(41.9–43.6 dB, 이후 약 45 dB).
+          - 증거의 종류: 이 충족은 위 2026-11-24 해석의 "기록된 실행"에 근거한 **Simulator 증거**다; Simulator의 Encoder는 iPhone 12 Hardware Encoder가 아니며 이 실행은 iPhone 12 기기 검증이 아니다.
+          - iPhone 12 기기 확인(같은 Harness의 기기 실행과 실제 PhotosPicker Editor Add)은 ROADMAP Phase 6 "저조도 Source — 2026-12-14"에 따로 기록하며 이 충족 판정의 조건이 아니다.
+          - iPhone 12 기기 결과(2026-12-14, 별도 기기 검증): 같은 Harness의 기기 실행과 실제 PhotosPicker Editor Add 모두 같은 판단 · 24 fps 유지 · Audio Passthrough로 통과했고, 기기 Encoder는 그림자 Grain을 기준의 57–63%로 줄였다(Simulator 85–91%); 상세와 미검증 항목(30 → 24 fps 재생 전환, Phase 8로 이연)은 ROADMAP에 있다.
+          - 영상 · 보고서 · 측정 Data는 위치 · 얼굴 검출 Metadata를 포함하므로 Git 밖 비공개 보관소에만 둔다.
+          - 따라서 이 Gate의 "실제 Source" 범주 가운데 "적합한 Source 없음"으로 남는 것은 없다.
+      - 이 대조는 M08 · K2 · S1080 · A2 Baseline과 CR-K2 취소 실행의 상태를 바꾸지 않는다.
+  - Low-storage: C0–C3 / CR 부족, Runtime Disk Full, 공간 확보 뒤 Retry, Replace 보존, U의 신선도.
+  - Rollback-to-Workspace: 부분 Materialize, Save 실패, Restoration 실패, Mixed Set Retry 성공; Post-commit 확인 실패에서 Media 보존.
+  - Device: Workspace Sweep End-to-end(Attempt 하위 Directory 포함). (2026-11-23 문서 대조: 필수이며 기존 기기 증거로 충족 — 비공개 기기 증거 기록 §20.3 · §20.4에서 `attempt-…/` 하위 Directory의 부분 출력을 포함한 Workspace가 다음 실행에서 제거되었다. 050-E Transfer File 회수는 이 항목과 별개이며 기기 관찰이 없다.)
+
+## 소유자 선택
+
+| ID | 제안 선택 | 기존 승인 규칙 / 새 정책 | 근거와 불확실성 | 의존하는 미해결 작업 | 지금 독립 승인 가능 |
+| --- | --- | --- | --- | --- | --- |
+| OA-1 | `R_video = 7,500,000 B/s` | 새 정책(ADR-024 Formula 공백) | 관측 Logical 최대 7,450,709 B/s; 합성 · 미측정 범주 다수; 상한 아님 | 없음(실제 Fixture로 재검토 권장) | **Accepted** |
+| OA-2 | `m = 1/2` | 새 정책 | 측정에서 유도하지 않음; Run 간 8.5% 변동만 관측 | 없음 | **Accepted** |
+| OA-3 | `C_out = 2 MiB` | 새 정책 | 관측 최대 1,006,513 B(≤ 38 MB 출력) | 없음 | **Accepted** |
+| OA-4 | Passthrough `S_audio`; Transcode `R_tx = 32,000 B/s` + `3136/48000 s` | 새 정책 | `S_audio`는 정확한 Source 값; `R_tx`와 Priming 여유는 측정되지 않음 | `S_audio` Inspector Fact | **Accepted**(Inspector 연결은 Pending) — **2026-10-05: Inspector Fact 구현(`audioPayload`, 정규화와 같은 Track · 읽기 범위); 미결 질문(Proposed 아님 · 결정 필요): 합성 AAC(Priming 정보 없음)에서 Source 저장 21,320 B, Reader 전달(= 측정) 21,080 B, 정규화 출력 저장 21,320 B로 측정이 출력보다 240 B(Priming Packet 2개) 작았다; Encoder가 만든 AAC에서는 세 값이 같았다. 실제 iPhone / Photos AAC에서의 차이는 확인되지 않았다** — **명확화(2026-10-05, 사용자 승인 — Byte 범위만): `S_audio = max(선택된 Source Audio Track의 저장 Sample Data Byte, 정규화와 같은 Passthrough Reader가 전달하는 압축 Sample Data Byte)`; 두 값은 같은 선택 Track을 설명해야 하고 둘 다 성공 · 유효해야 하며, 어느 하나라도 없거나 무효이거나 Overflow면 미측정(0이나 다른 값으로 대체하지 않음, Passthrough 추정은 Fail-closed); 구현은 한쪽이 0이고 다른 쪽이 양수인 경우를 모순(무효)으로 보아 미측정으로 처리하고 양쪽 모두 0은 빈 Track의 유효한 0으로 본다; 보수적 정책 입력이며 증명된 출력 크기 상한이 아니다. 위 관측(21,320 / 21,080 / 21,320 B)은 그대로 보존되며 이 규칙의 `S_audio`는 21,320 B다. 구현됨(연결 없음)** — **추가 관측(2026-11-19, iOS 27.2 Simulator build 24B8117, iPhone 17, Xcode 27.2 / 27B52 — 기록만):** 같은 합성 AAC(기록 20,960 B)에서 Source 저장 20,960 B, Reader 전달 20,960 B, 정규화 출력 저장 20,960 B였고 이 규칙의 `S_audio`는 20,960 B다; 이 환경에서는 세 값 사이의 크기 차이가 관측되지 않았다. 이 관측은 AAC Priming 자체의 변화에 대해 아무것도 보여주지 않으며 위 iOS 26 관측을 대체하지 않는다. 위 미결 질문(실제 iPhone / Photos AAC에서의 차이)은 그대로 열려 있다. 특성 Test는 OS별 합계를 단언하지 않고 기록하며, 승인된 규칙(`S_audio = max(저장, 전달)`)과 결정적 입력만 단언한다 |
+| OB-1 | `W_op = Σ_saves (W_save + W_row × R_s)`, `W_save = 196,608 B`, `W_row = 512 B` | 새 정책(경험적 관측 + 정책 Margin) | 측정점(D ≤ 200, n ≤ 10, Store ≤ 210 Row) 안 관측 최대값 대비 약 1.33배 / 1.57배; Store 크기 효과는 별도 항 없음; 도중 Checkpoint · 큰 Store · 동시 Reader 미측정; 상한 아님 | 없음(위 미측정 조건은 Estimate 밖이며 Reserve가 덮는다고 보장하지 않음; 초과 시 Runtime 쓰기 실패 처리) | **Accepted** |
+| OC-1 | Volume별 Occupancy / Additional 검사, 경계 C0 / C0a / C1 / C2 / C3 / CR, Fail-closed | ADR-024 적용 + 새 정책 | Capacity 값의 신선도 미증명 | C0a 구현; 경계 연결 | 계산 정책(Volume별 계산 · Fail-closed) **Accepted**; 경계 C0 / C0a / C1 / C2 / C3 / CR 연결은 Proposed |
+| OC-2 | `Reserve_import = 256 MiB` | 새 정책(ADR-024: 0 아님) | 측정에서 유도하지 않음; 측정되지 않은 위험을 덮는다고 보장하지 않음 | 없음 | **Accepted** |
+| OC-3 | 초기 부족 = R4 §4; Attempt 중 부족 = R4 §3; CR 부족 = R4 §3 재표시 + Source 보존 | §4 / §3은 기존 승인 규칙; 그 적용 경계는 해석 | Attempt 중 / CR 부족에서 원인이 저장 공간임을 안내하지 못함 | OD-4(Ready Source 보존은 Rename-back이 있어야 성립) | 예(OD-4와 함께; 대안 선택 시 R4 개정) |
+| OC-4 | Phase 5 Admission 변경(256 MiB, 크기 미확인 거부, C0a)과 연결 단계 적용 | Phase 5 Gate 변경 | — | Phase 6 경로 통합(Task 23) | 예 |
+| OC-5 | "Picker Transient 복사본" = Mellow 소유 Transfer 복사본 | 기존 문구의 해석 | Provider File 동작 미관측 | Picker Integration Gate | 예 — **2026-11-23: Option A로 Accepted(050-C "OC-5 Option A"; Phase 6 V1) — Mellow 소유 Transfer 복사본을 C0에서 한 번 계산하고 성공한 Rename 뒤에는 다시 계산하지 않는다; Provider File의 위치 · Volume · 해제 시점 · Block 공유 · 재Encoding 여부는 미지 사항으로 기록; 해석 질문은 종결; 독립적으로 명시된 기기 확인(Picker Integration Gate 항목, ROADMAP Physical Device Test)은 그대로 보류 · 미실행** |
+| OC-6 | Accepted Set 이전 Transfer · Adopt 실패의 Phase 6 Presentation | UX 결정(승인 문서에 없음) | — | 없음 | 별도 결정 — **2026-11-23: Option 2로 Accepted · 구현(050-C "OC-6 Option 2"; Select Clips · Editor Add · Replace) — C0 통과 뒤 Accepted Set 이전에 Mellow Transfer 복사본 쓰기가 확인된 공간 부족으로 실패하면 기존 R4 §4 Title · Message · `확인`을 그대로 쓰고 Operation을 끝낸다; 그 밖의 Transfer 실패 · 취소 · Accepted 뒤 정규화 실패는 그대로; Simulator Unit Test만, 기기 확인 보류; 부분 복사본 제거 실패와 Startup 회수는 050-E로 미결** |
+| OD-1 | Durable Commit = Save 성공; Read-back 실패는 Post-commit(050-D D1) | **ADR-037 STEP 11 Note · ADR-040 §9 · ADR-047 Ownership · ARCHITECTURE Commit 경계의 개정 제안** | Crash 경계에서는 Save 단위 PRIOR / NEW만 관측(첫 Commit은 `Z_PRIMARYKEY`만); 오류를 던진 Save · Commit 뒤 오류 · 전원 손실은 미확인 | 개정 문구; Process 안 Save 오류 뒤 Durable 상태 확인; Integration Test | 예(개정으로서) — **2026-10-02: D8.0 분류 규칙에 담긴 Save / 확인 결과 의미만 Accepted; 나머지(Editor Reload 등)는 Proposed** — **2026-10-02: Editor 처리는 D8.5a P2로 Accepted(미구현)** |
+| OD-2 | Post-commit 확인 실패 = "Commit됨 · 확인 안 됨": Media / Row 보존, Editor Reload, A 보존(050-D D3) | **같은 승인 문구의 개정 제안**(현재 코드와도 다름) | D2 Trace | OD-1; 구현 | 예(개정으로서) — **2026-10-02: D8.0 분류 규칙에 담긴 Save / 확인 결과 의미만 Accepted; 나머지(Editor Reload 등)는 Proposed** — **2026-10-02: Editor 처리는 D8.5a P2로 Accepted(자동 Reload 없음, 모든 변경 차단, 프로젝트 화면으로 돌아가 다시 열기); 미구현** |
+| OD-3 | U1(Commit됨 · 확인 안 됨) · U2(미확정) 안내와 Action(050-D D8.5); 읽을 수 없는 B Row = 미확정 | 새 UX | 기존 `저장되지 않았어요` / `만들지 못했어요` / `그대로 있어요` 사용 불가 | OD-2, OD-9 | OD-2 · OD-9 뒤 — **2026-10-02: U1 / U2의 Editor · Select Clips 정확한 문구와 Action이 D8.5a P3로 Accepted(미구현); "읽을 수 없는 B Row = 미확정" 일괄 규칙은 승인되지 않음(D8.0 유지)** |
+| OD-4 | Pre-commit Rollback-to-Workspace(Ready Rename-back, 정규화 출력 제거)(050-D D4) | Task 13 / 14와 ADR-047 Boundary F의 해석 | Filesystem 실패 시 Retry 불가 | 구현 | 예(Task 14 해석 확인 필요) — **2026-10-02: 미결 유지; 이번 Slice는 D8.5a P6의 임시 경계(Rollback 없음)** — **2026-10-05: D7a 1항으로 Accepted(미구현) — Save 시도 전 실패 · 취소와 `priorConfirmed`에서만 Rollback, Ready 복원 · 정규화 출력 제거 · 확인; D4 4항은 Proposed** |
+| OD-5 | U3: Restoration · 정리 실패(확인된 이전 상태, `다시 시도` 없음) 안내(050-D D8.5) | 새 UX(R4 §3 외부 Source 무효와 구별) | "저장되지 않았어요"는 확인된 이전 상태에서만 | OD-4, OD-9 | OD-4 뒤 — **2026-10-05: 복원 · 정리 실패 안내는 D7a 5항으로 결정(Commit되지 않았음이 확정된 경우에만, Retry 없음); Retry 시점 Source 무효 안내는 미결** |
+| OD-6 | 취소 경계: Save 직전까지 받고 Save 성공 뒤 취소는 성공(050-D D5) | R4 §2 적용 | — | 없음 | 예 — **2026-10-05: D7a 3항으로 Accepted(미구현)** |
+| OD-7 | Target 무효화: Retry 없음, Project Directory 재생성 금지, Late Result 폐기(050-D D6) | Task 15 적용 + 새 규칙 | — | Lifecycle Gate 적용 구현 | 예 — **2026-10-02: Gate 적용 · Materialize 전 Target 재확인(Directory 재생성 금지)만 직렬화 전제조건으로 구현; Retry · Late Result · 안내 결정은 미승인** — **2026-10-05: 감지 · 거부 · 후보 정리는 D7a 4항으로 Accepted(미구현); Late Result 폐기는 일반 정책과 함께 미결** — **2026-11-19: Phase 6 Media Import의 Target 삭제 · 대체 순서만 Option A로 Accepted(D6 "OD-7 Option A" 항목; 능동 Cancellation 없음, Simulator 증거, 기기 확인 보류); 일반 Late Result · Import 아닌 작업 · 새 Project Identity 실패 안내는 미결** |
+| OD-8 | U4: Target 무효 안내(살아 있는 Editor의 Add / Replace); 삭제된 Project는 안내 없음(050-D D8.5) | 새 UX | — | OD-7 | OD-7 뒤 — **2026-10-02: Gate 적용 구현은 Target 무효 시 기존 `addFailed` / `replaceFailed` 안내(재시도 · "그대로" 문구)를 임시 재사용한다 — 이 제안과 어긋나는 알려진 차이이며 결정은 Pending** — **2026-10-05: Select Clips 대체 Target 무효 안내만 D8.5b로 결정; Editor U4는 미결** — **2026-10-05: Editor의 Project 없음 · 다시 확인 정지 안내는 D8.5c로 결정(살아 있는 Editor에서의 별도 U4 문구는 쓰지 않음)** |
+| OD-9 | Save Outcome 판정: Save 오류 · 확인 실패 뒤 독립 Read로 확인된 이전 / 확인된 새 / 미확정을 정하고 결과별 처리(050-D D8.1–D8.5); 확인된 이전 상태는 새 ID 부재 확인 필수 | **ADR-040 §9 · ADR-037 STEP 11 Note · ROADMAP Task 14의 Persist 실패 분기 개정 제안**(확인된 이전 상태의 Save 오류는 기존 문구와 R4 §3 그대로) | 재구성 경계 관측은 측정한 경우에 한함; 독립 Read의 Coordinator Cache 독립성 미확인 | OD-10; Lifecycle Gate 적용(D8.4); 구현 | 예(개정으로서) — **분류 규칙 Accepted(2026-10-02, D8.0); 순수 분류기 구현, 독립 Read · Gate · Rollback 연결은 Pending** — **2026-10-02: 결과별 처리 가운데 D8.5a P1 · P2 · P4 · P5 · P6(임시) · P8이 Accepted(미구현); P7 보류, Rollback · Retry는 Proposed** |
+| OD-10 | 독립 Read 방법: 같은 Container의 새 `ModelContext`(권장) 또는 별도 `ModelContainer` | 구현 정책 | 권장안의 Coordinator Cache 독립성 미검증; 대안의 동시 열기 동작 미검증; 파괴적 Rollback은 새 ID 부재 확인으로 보강(OD-9) | 없음 | 예 — **Accepted(2026-10-02): 새 전용 `ModelContext`(Autosave 꺼짐, `includePendingChanges = false`) — 구현 정책일 뿐 Cache 우회 · 원자적 Snapshot 보장 아님; `observePersistedState(for:)` 구현(연결 없음)** — **2026-10-05: Select Clips에 연결(D8.5b); Editor 연결(D8.5c)** |
+| OD-11 | `.replacingSaved` 두 Save 처리: B 확인 전 Save 2 없음; A Row 부재 확인 뒤에만 A Media 제거; Save 2 실패는 B 성공을 바꾸지 않음(050-D D8.6) | 새 정책(현재 코드와 다름) | Save 사이 정지 시 A + B 공존 관측 | 기존 A Media 삭제 코드 수정; 단일 Save 가능성 감사(검토 후속 2) | 두 Save 설계는 승인 대상 아님(감사 결과 뒤 재제출) — **2026-10-02: OD-14 (a) 승인으로 대체됨(두 Save 설계는 승인되지 않음)** — **2026-10-02: "A Row 부재 확인 뒤에만 A Media 제거"와 Save 오류 · 확인 실패 시 B 보존을 현재 두 Save 경로에 적용(D8.0 보존 수리); 그 밖의 OD-11 · D8.6 처리와 단일 Save `replaceProject` 연결은 미변경 · Proposed; B가 확인되지 않은 채 보존되면 A와 B가 함께 남을 수 있으며 그 처리는 OD-13 / D8.5와 함께 Pending** |
+| OD-12 | Startup Recovery 빈 Store 보호: Row 0개 + Directory ≥ 1이면 Orphan Directory 제거 생략(권장) 또는 Store 식별 Marker(050-D D8.7) | **ADR-039 STEP 12B 개정 제안** | 빈 Store 재생성 시 전체 Directory 제거 위험(코드 분석, 미재현) | 없음 | 예(개정으로서) — **2026-10-06: 최소 보호 결정 · 구현(Directory와 참조 없는 Media 제거 둘 다 생략, 읽기 실패 = 모름); Store 식별 Marker와 부분 손실 보호는 미결** |
+| OD-13 | 남은 A의 처리: (a) 안내 없음 · 자동 재삭제 없음(숨은 A 영구 잔존), (b) 나중 A 삭제 재시도 규칙, (c) 새 안내(050-D D8.6) | **ADR-033 / ADR-034 Safe Atomic Replacement에서의 이탈에 대한 결정**((b)는 ADR-034 / ADR-039 개정 필요) | 남은 A는 STEP 12B가 회수하지 않고 최신 순서로 가려짐 | OD-11 | 별도 결정 — **2026-10-02: 두 Save 경로가 승인되지 않아 결정 보류(단일 Save에서 "A + B"는 측정한 경우 관측되지 않음)** |
+| OD-14 | `.replacingSaved` Save 구조: (a) 단일 `ModelContext.save()`(B 삽입 + A 삭제) — 원자적으로 Commit되면 숨은 A 없음, ADR-033 6–9 순서 개정 필요, Save 성공 뒤 B 확인 불가 또는 B가 쓸 수 없는 Row면 다음 시작에서 A 소실(잔여 위험; ADR-033 "failed replacement" 불변식 범위 축소), 결합 Save의 Domain 변경이 분할 Commit된다면 Crash 시 A와 B 모두 손실 위험(가설; 측정한 경우의 재구성 경계에서는 Domain 변경이 한 Commit이었고 "둘 다 없음"은 관측되지 않음, 보장 아님); (b) 현재 두 Save — ADR-033 순서 유지, Save 2 실패 시 숨은 A(OD-13), 재구성 경계(측정한 경우)에서 "A도 B도 없음"은 관측되지 않음(보장 아님)(050-D D8.6a) | **ADR-033 Safe Atomic Replacement 문구 개정 및 안전 불변식 범위 축소((a)의 경우) 또는 ADR-033 / ADR-034 Single Saved Project 이탈 위험 수용((b)의 경우)** | Source 감사 + 결합 Save 실험(Exploratory, A ≤ 50 / B ≤ 10, 재구성 경계) | (a)를 택하면 ADR-033 개정 · 구현 · Test | 별도 결정; Proposed 권장 (a)(D8.6a), 승인 아님 — **Accepted (a)(2026-10-02, 사용자 승인); ADR-033 Revision 1** |
+| OE-1 | `ProjectMediaTransfer` 잔여 File 정리(050-E) | ADR-039 / ADR-047 확장(후속) | — | 별도 결정 | 이 ADR 범위 밖 — **2026-11-23: 좁은 회수 정책 Accepted · 구현("050-E 좁은 회수 정책") — 다음 실행에서 이전 Process가 남긴 Mellow 소유 Transfer File만 회수, 이 Process의 File과 소유가 불확실한 항목은 보존, 제거 실패는 다음 실행에서 재시도; Simulator Test만, 기기 확인 보류** |
+
+## Consequences
+
+- Unit별 승인이 가능하다. 050-A / 050-C / 050-D의 독립 승인 항목만으로도 Pure Estimator / Check와 Transaction 규칙을 구현 계획에 넣을 수 있지만 050-B가 해결되기 전에는 Import Storage Gate가 닫히지 않는다. — **갱신(2026-10-02):** 050-A · 050-B와 050-C 계산 정책은 Accepted되었고 순수 Estimator / Check로 구현되었다(연결 없음). Import Storage Gate는 검사 경계 연결, 050-D, 필수 Integration Gate 때문에 여전히 열려 있다.
+- Estimate는 관측 출력보다 크게 잡히므로 거의 가득 찬 기기에서 일부 Import가 실제로는 성공했을 상황에서도 차단될 수 있다.
+- Runtime Disk Full은 여전히 가능하며 050-C / 050-D가 처리한다.
+
+## Non-goals
+
+- Production 구현, UI 연결, Encoder Bitrate 설정, Quality Downgrade, Clip-count / Duration Cap, 새 사용자 Copy, `ProjectMediaTransfer` Startup Cleanup 승인, Export Storage, Performance Acceptance Threshold, Pending Gate의 해결 표시.
+
+---
+
+# ADR-051 — V1 App Languages: English and Korean
+
+**Date:** 2026-11-24
+**Status:** Accepted (소유자 승인)
+
+## Context
+
+2026-11-24까지 App Target은 English만 Ship했다(ADR-033 Clarification의 "Localization 상태").
+
+Projects · Editor · Import 안내 · 그 VoiceOver 문구는 Code의 Korean Literal이었고 Camera · Onboarding 문구는 English Literal이어서, 한 사람이 Onboarding에서 편집까지 한 언어로 갈 수 없었다.
+
+## Decision
+
+- V1이 지원하는 App 언어는 English와 Korean 두 개다.
+- Development Language는 English로 유지한다.
+- 언어 선택은 표준 iOS App 언어 설정(System 언어와 App별 언어)을 따르며 App 안에 언어 선택 UI를 두지 않는다.
+- 기존 승인 문구는 원래 언어에서 그대로 유지한다 — Projects · Editor · Import 안내 · VoiceOver의 Korean 문구와 Camera · Onboarding의 English 문구.
+- 다른 언어의 문구는 대응 번역으로 공급한다.
+- 범위는 App이 소유한 Alert Title · Message · Button, 화면 문구, Accessibility Label · Value · Hint, VoiceOver Announcement, Permission Usage Description이다.
+- 진행률 · Clip 위치 · 길이 같은 동적 값은 언어별 Format으로 표시한다(예: `3개 중 2번째` / `2 of 3`, `2.0초` / `2.0s`).
+- Accessibility Identifier와 저장되는 값은 표시 언어와 무관하다.
+- Photos 저장 실패(Clip 보관) 안내는 DESIGN의 승인 문구를 쓴다 — English `Mellow kept this clip and will try to save it to Photos the next time the app starts.`, Korean `촬영한 영상은 Mellow에 보관했어요. 다음에 앱을 실행하면 사진 앱에 다시 저장해 볼게요.`.
+- Photos 권한 거부는 별개의 안내로 유지하며 Settings Action을 가진다.
+
+## Implementation
+
+- `knownRegions`에 `ko`를 추가하고 `MellowApp/Resources/Localizable.xcstrings`(203 Key)와 `InfoPlist.xcstrings`(Camera · Microphone · Photos Add Usage Description)를 App Target에 넣었다.
+- Lookup Key는 원래 승인 문구 그대로다(Korean 문구는 Korean Key, English 문구는 English Key). 따라서 승인 문구가 Key로 남고 다른 언어 값만 Catalog가 공급한다.
+- `MellowLocalization` / `L(_:)`(`MellowDesignSystem.swift`)가 `Bundle.main`을 통해 Lookup한다.
+- Debug Build에만 있는 Original-copy Mode가 있다 — Unit Test Host와 `-uiTestCamera` UI Test 실행에서는 Key를 그대로 돌려주어 기존 Test가 승인 문구를 계속 검증하고, 언어 Test는 `-uiTestLocalizedCopy`로 실제 Catalog Lookup을 쓴다. Release에는 이 Mode가 없다.
+
+## Verification (2026-11-24, Simulator만)
+
+- Build된 App Bundle에 `en.lproj` · `ko.lproj`의 `Localizable.strings` · `InfoPlist.strings`가 있다.
+- Resource 수준: 두 언어의 Key 집합 일치, English 값에 Korean 없음, Korean 값에 English 단어 없음(제품명 제외), Format 지정자 일치, 승인 문구 불변(`MellowLocalizationTests`).
+- 실제 Render(iPhone 17 Simulator, Korean과 English 각각): Onboarding, Camera, Photos 저장 실패 안내, Photos 권한 거부 안내, Projects, 삭제 확인 Alert, Editor.
+- iPhone 기기 확인은 수행하지 않았다.
+
+## Known gaps
+
+- Debug 전용 Recent Projects 화면(`-uiTestLegacyRecentProjects`)은 Production 화면이 아니므로 번역하지 않았다.
+- System이 그리는 UI(권한 Prompt의 Button, PhotosPicker, 뒤로 가기 Button)는 System이 번역한다. Usage Description이 실제 System Prompt에 표시되는 모습은 Simulator Test가 Fake 권한을 쓰므로 Resource 수준에서만 확인했다.
+- Import 안내 · 준비 진행 화면 · Camera 권한 거부 / 사용 불가 화면 · Editor 실패 Alert · VoiceOver Announcement는 Resource 수준에서만 확인했고 두 언어로 Render하지 않았다.
+- 새로 공급한 번역(Camera · Onboarding의 Korean, Projects · Editor · Import의 English)은 기존 문구의 의미를 따른 초안이며 표현 다듬기는 이후 Polish다.
+
+## Non-goals
+
+- 세 번째 언어, App 내 언어 선택 UI, Project 이름 · 날짜의 Locale별 표기 변경, App Store Metadata 번역.
+
+---
+
+# ADR-052 — Editor Preview Playback Structure (Phase 8 Structural UX Gate)
+
+**Date:** 2026-12-14
+**Status:** Accepted (소유자 승인)
+
+## Context
+
+소유자는 2026-12-14에 남은 Phase 6 Exit 항목을 모두 끝내기 전에 Editor Preview 구현을 먼저 진행하기로 결정했다.
+
+Phase 8 "Decision Gate Before Implementation"은 Playback Control 구조, 진입·종료 Navigation, Scrubber, Empty / Unavailable Blocked State Presentation을 사용자 승인으로 해결하도록 요구한다.
+
+DESIGN §19 STEP 8 Editor는 Native Navigation, 9:16 Full Preview Canvas, 약 100pt Timeline Dock으로 구성되어 있으며 Canvas는 재생 없는 Placeholder였다.
+
+## Decision
+
+- **Control 구조:** Canvas와 Timeline Dock 사이에 44pt Transport 줄 하나를 둔다 — 앞쪽 재생 / 일시정지 Button(44pt Target), 가운데 Scrubber, 뒤쪽 `현재 / 전체` 시간(예: `12.3s / 32.5s`).
+- Canvas는 9:16 Aspect-fit을 유지하며 Transport 줄 높이만큼 작아진다.
+- **진입·종료:** Full Vlog Preview는 Editor의 기존 Canvas에서 재생하며 별도 Preview 화면, 진입·종료 Transition이나 Fullscreen을 두지 않는다.
+- **Selection:** 재생 중 Timeline 선택은 재생 위치의 Clip을 따라간다.
+- Clip을 탭하면 그 Clip의 시작 위치로 이동하고 재생 / 일시정지 상태는 유지한다.
+- **편집과 재생:** Reorder Lift, Delete, Add, Replace, Undo / Redo 같은 편집이 시작되면 먼저 재생을 멈춘다.
+- 편집으로 Project State가 바뀌면 이전 Composition을 버리고 새 State로 다시 만든다(ARCHITECTURE §46).
+- **Scrubber:** Project 전체 길이를 나타내는 가로 Slider다.
+- 끄는 동안 영상이 따라 움직이며 빠른 요청은 마지막 요청만 반영하고 손을 떼면 정확한 위치로 이동한다.
+- VoiceOver에서는 조정 가능한(Adjustable) 요소다.
+- **Blocked State:** Unresolved Unavailable Clip이 하나라도 있으면 Full Vlog Preview는 막히고 재생 Button은 선택한 Healthy Clip 하나만 재생한다(Individual Clip Preview, ADR-026).
+- 이때 Transport 줄에 `사용할 수 없는 클립이 있어 전체 재생은 할 수 없어요.`를 표시한다.
+- Unavailable Clip을 선택하면 기존 `클립을 사용할 수 없어요` Shell을 유지하고 재생 Control은 비활성이다.
+- 0 Clip이면 재생 Control은 비활성이다.
+- **Audio:** 미리보기 소리는 iPhone 무음 스위치와 관계없이 재생한다 — 첫 재생 때 Audio Session Category를 `.playback`으로 설정하며 다른 App의 소리는 멈출 수 있다.
+- Background Audio는 없다.
+- App이 Foreground를 떠나거나 Audio Interruption이 시작되면 일시정지하며 자동으로 다시 재생하지 않는다.
+
+## Explicitly Unchanged
+
+- ADR-013 Shared Preview / Export Composition 계약, ADR-026 Unavailable 정책, ARCHITECTURE §45–47.
+- Phase 6 Import Normalization과 Encoding 정책 — 저조도 Encoder 동작(iPhone 12 Grain 감소)은 V1에서 잠정 수용하며 실제 Preview 재생에서 다시 본다(소유자 2026-12-14).
+- Phase 7 Trim / Framing UX Gate — 이 ADR은 Trim · Framing 편집 UI를 결정하지 않는다.
+- Export, Clip Text(ADR-030), Transition, Music, Slow Motion은 범위 밖이다.
+
+## Phase Order
+
+- 이 결정과 그 구현은 소유자가 지시한 순서 예외다 — Phase 6은 In Progress · Needs Device Test로 남고 모든 Exit 항목을 유지한다.
+- Phase 7이 구현되지 않았으므로 현재 Composition은 저장된 Trim(현재 전체 Source 길이)과 Framing Metadata(현재 모두 없음 = 가운데 Fill + Crop)를 그대로 반영한다.
+- Phase 8의 나머지 Gate 항목(Phase 7 Semantics, Clip Text, Physical Device Test)은 Phase 8 Exit에 그대로 남는다.
+
+## Non-goals
+
+- Fullscreen Preview, 재생 속도 변경, Loop 재생, Frame 단위 이동, 재생 Retry 전용 UI.

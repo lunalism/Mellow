@@ -282,9 +282,9 @@ Mellow에서 직접 짧은 영상 클립을 촬영한다.
 
 등의 정보가 포함될 수 있다.
 
-Clip이 0개인 Project도 정상적인 Draft이며 Recent에 존재하고 다시 열 수 있다.
+Clip이 0개인 Project도 정상적인 Draft이며 Projects 화면의 `기존 프로젝트 불러오기`로 다시 열 수 있다.
 
-0 Clip Project는 Project Orientation을 유지한 채 Recording과 Photos Video Import를 시작할 수 있지만 Full Vlog Preview와 Export는 사용할 수 없다.
+0 Clip Project는 Project Orientation을 유지한 채 Editor의 클립 추가(Photos Video Import)를 시작할 수 있지만 Full Vlog Preview와 Export는 사용할 수 없다(Recording은 Project를 대상으로 하지 않는다 — ADR-033).
 
 0 Clip 상태는 Corruption이 아니며 자동으로 삭제하지 않는다.
 
@@ -316,7 +316,7 @@ Clip Thumbnail의 Single Tap은 선택이며 Text Entry를 바로 열지 않는�
 
 Long Press + Drag로 순서를 바꾸고 Move Earlier / Move Later와 같은 Non-drag Accessibility 대안을 제공한다.
 
-Trim / Text / Delete는 명시적인 Clip Action이다. Add Clip은 ADR-037에 따라 System PhotosPicker를 열어 Phase-5-ready Media를 현재 Project 끝에 추가하며 Camera를 열지 않는다(Camera로 촬영한 Clip은 Photos 저장 후 같은 경로로 추가한다). 각 기능은 기존 Owning Phase에서 구현한다.
+Trim / Text / Delete는 명시적인 Clip Action이다. Add Clip은 ADR-037에 따라 System PhotosPicker를 열어 가져올 수 있는 영상을(필요하면 준비를 거쳐) 현재 Project 끝에 추가하며 Camera를 열지 않는다(Camera로 촬영한 Clip은 Photos 저장 후 같은 경로로 추가한다). 각 기능은 기존 Owning Phase에서 구현한다.
 
 Final Output의 정확한 Label과 동작은 Export Phase에서 결정하며 Toolbar Geometry를 이 결정에서 고정하지 않는다.
 
@@ -357,7 +357,11 @@ Mellow의 첫 번째 목표는
 
 →
 
-**여러 Clip 촬영 또는 Photos Video Import**
+**여러 Clip 촬영 → 각각 Photos에 저장(Project 없음)**
+
+→
+
+**Projects → 영상 선택으로 Project 구성(Photos Video Import)**
 
 →
 
@@ -389,7 +393,7 @@ Mellow의 첫 번째 목표는
 
 생성 날짜와 시간을 기반으로 자동 표시 이름을 사용하며 Rename은 MVP에서 제공하지 않는다.
 
-구체적인 날짜 및 시간 표시 Format은 아직 확정하지 않는다.
+구체적인 날짜 및 시간 표시 Format은 아직 확정하지 않는다. (2026-11-23 문서 대조: Domain의 표시 이름은 Locale을 따르는 Medium Date + Short Time으로 구현되어 있지만 V1의 Projects 화면과 Editor는 Project 이름을 표시하지 않는다 — ADR-036.)
 
 #### Orientation Selection
 
@@ -404,7 +408,7 @@ ADR-032에 따라 V1은 형식 선택 단계를 제공하지 않으며 새 프�
 
 Camera는 `1s / 2s / 3s / 4s / 5s` 최대 Recording Duration을 제공하고 기본 선택은 `3s`다.
 
-선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다.
+선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다. 마지막으로 선택한 값은 App-level Camera Preference로 기억되어 다음 실행에서도 유지되며, 저장된 유효한 선택이 없으면 3초다(ADR-029 Clarification 2026-11-24).
 
 선택한 값은 다음 Clip의 최대 길이이며 정확히 그 길이로 출력해야 한다는 뜻이 아니다.
 
@@ -446,7 +450,7 @@ ADR-033에 따라 Direct Recording에는 Camera 권한과 Photos Add 권한이 �
 
 Camera 또는 Microphone Permission 문제는 Photos Video Import를 차단하지 않으며 Audio Track이 없는 Photos Source Video도 Import할 수 있다.
 
-새 Recording은 Device Orientation이 Project Orientation과 일치할 때만 시작하며 Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 상태에서도 시작하지 않는다.
+새 Recording은 Device Orientation이 Project Orientation과 일치할 때만 시작하며 Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 상태에서도 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.)
 
 Orientation이 맞지 않으면 Project 비율을 변경하지 않고 조용한 Rotate Device 안내를 제공하며 Record Action, Progress와 선택한 최대 Duration Timer는 유효한 Orientation이 확인될 때까지 시작하지 않는다.
 
@@ -454,7 +458,7 @@ Recording 시작 후 Device를 회전해도 현재 Recording을 자동 Stop하�
 
 다음 Clip Recording을 시작하기 전에는 Orientation Match를 다시 확인한다.
 
-한 프로젝트에서 여러 클립을 연속해서 추가할 수 있다.
+Project 없이 여러 Clip을 연속해서 촬영할 수 있으며 각 Clip은 Photos에 저장된다(ADR-033).
 
 Recording Interruption은 Successful Manual Stop 또는 Successful Auto-stop으로 표시하지 않으며 생성된 Media는 ADR-020 / ADR-021의 Validation, Recovery와 Project Validity 계약을 따른다.
 
@@ -470,11 +474,11 @@ ADR-042에 따라 Mellow는 **선택한 Photos Video의 전체 길이**가 `1.0s
 
 System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 범위 밖 영상을 탭할 수 있다. Mellow는 Metadata 검사 후 해당 항목을 거부하고 Project-owned Media 생성, Clip Metadata Commit, 부분 Project 변경 없이 Photos 원본을 그대로 둔다. 단일 항목 선택과 Replace 후보에서 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 두 안내는 별개). 여러 영상을 고른 경우(Select Clips / Add)에는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지 유효한 영상으로 계속 진행하며 통합 안내를 한 번 보여준다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. Replace는 한 개 후보만 다루므로 후보가 조건에 맞지 않으면 기존 Clip을 그대로 두고 개별 안내로 거부한다. 세 경로가 같은 규칙을 사용한다.
 
-ADR-043(Revision 1)에 따라 세로 형식이 아닌 영상 — preferredTransform 적용 후 세로가 가로보다 크지 않은 가로 영상과 정사각형 영상 — 은 V1에서 지원하지 않으며 하나의 "세로 형식이 아닌 영상"으로 취급한다(가로 / 정사각형을 구분한 별도 기능이나 안내 없음, 세로 변환 · 잘라내기 · 여백 채우기 · 회전 안내 없음). 여러 영상 선택(Select Clips / Add)에서는 해당 영상만 제외하고 세로 영상으로 계속 진행하며 그것이 유일한 제외 사유면 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.`를 한 번 보여주고(개수 표시 없음), 모두 세로 형식이 아니면 프로젝트를 만들거나 바꾸지 않는다. 단일 선택이나 Replace 후보가 세로 형식이 아니면 `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.`로 거부하고 기존 Clip을 그대로 둔다. 제외된 영상에는 어떤 Media 작업도 하지 않는다. 일반 iPhone 세로 촬영본(자연 크기 1920×1080이지만 세로로 표시되는 영상)과 좌우 반전된 세로 영상은 세로 영상이다. 이 동작은 승인된 정책이며 아직 구현되지 않았다(현재 Phase 5는 세로가 아닌 영상을 만나면 선택 전체를 거부한다).
+ADR-043(Revision 1)에 따라 세로 형식이 아닌 영상 — preferredTransform 적용 후 세로가 가로보다 크지 않은 가로 영상과 정사각형 영상 — 은 V1에서 지원하지 않으며 하나의 "세로 형식이 아닌 영상"으로 취급한다(가로 / 정사각형을 구분한 별도 기능이나 안내 없음, 세로 변환 · 잘라내기 · 여백 채우기 · 회전 안내 없음). 여러 영상 선택(Select Clips / Add)에서는 해당 영상만 제외하고 세로 영상으로 계속 진행하며 그것이 유일한 제외 사유면 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.`를 한 번 보여주고(개수 표시 없음), 모두 세로 형식이 아니면 프로젝트를 만들거나 바꾸지 않는다. 단일 선택이나 Replace 후보가 세로 형식이 아니면 `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.`로 거부하고 기존 Clip을 그대로 둔다. 제외된 영상에는 어떤 Media 작업도 하지 않는다. 일반 iPhone 세로 촬영본(자연 크기 1920×1080이지만 세로로 표시되는 영상)과 좌우 반전된 세로 영상은 세로 영상이다. 이 동작은 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에서 동작한다(`f61e66b` · `a38817d`; iPhone 12 확인은 Phase 6 Gate에 남아 있다).
 
-ADR-044에 따라 V1 Photos Import는 iPhone 촬영 → Photos 선택 → Mellow 준비 Workflow를 위한 것이며 실제 Container가 QuickTime Movie인 영상만 받아들인다(H.264 / HEVC 모두). 가져올 수 있는 영상의 Video Codec은 H.264와 HEVC뿐이며 ProRes / ProRes RAW / Motion JPEG 등 그 밖의 Codec 영상은 같은 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외된다(ADR-046; Codec별 문구 없음, 변환 없음). MP4 등 QuickTime이 아닌 영상은 파일 이름 확장자가 아니라 실제 Container 검사로 판별해 제외하며(`.mp4`를 `.mov`로 바꿔도 허용되지 않고, 진짜 QuickTime 파일은 `.mp4` 이름이어도 제외되지 않는다) 변환 · Remux · 변환 안내를 제공하지 않는다. 여러 영상 선택에서는 해당 영상만 제외하고 QuickTime 영상으로 계속하며 안내는 기존 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`(길이 / 세로 형식 사유와 복합이면 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`)를 쓴다. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. 단일 선택이나 Replace 후보가 읽을 수 없거나 지원하지 않는 영상이면 `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`를 보여주고(ADR-044 Revision 1) Replace는 기존 Clip · Media · 순서를 그대로 둔다. QuickTime이라는 사실만으로 자동 허용되지는 않으며 길이 · 세로 · 읽기 가능 등 다른 규칙을 모두 통과해야 한다. 이 동작은 승인된 정책이며 아직 구현되지 않았다(현재 Phase 5는 Container를 검사하지 않는다).
+ADR-044에 따라 V1 Photos Import는 iPhone 촬영 → Photos 선택 → Mellow 준비 Workflow를 위한 것이며 실제 Container가 QuickTime Movie인 영상만 받아들인다(H.264 / HEVC 모두). 가져올 수 있는 영상의 Video Codec은 H.264와 HEVC뿐이며 ProRes / ProRes RAW / Motion JPEG 등 그 밖의 Codec 영상은 같은 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외된다(ADR-046; Codec별 문구 없음, 변환 없음). MP4 등 QuickTime이 아닌 영상은 파일 이름 확장자가 아니라 실제 Container 검사로 판별해 제외하며(`.mp4`를 `.mov`로 바꿔도 허용되지 않고, 진짜 QuickTime 파일은 `.mp4` 이름이어도 제외되지 않는다) 변환 · Remux · 변환 안내를 제공하지 않는다. 여러 영상 선택에서는 해당 영상만 제외하고 QuickTime 영상으로 계속하며 안내는 기존 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`(길이 / 세로 형식 사유와 복합이면 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`)를 쓴다. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. 단일 선택이나 Replace 후보가 읽을 수 없거나 지원하지 않는 영상이면 `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`를 보여주고(ADR-044 Revision 1) Replace는 기존 Clip · Media · 순서를 그대로 둔다. QuickTime이라는 사실만으로 자동 허용되지는 않으며 길이 · 세로 · 읽기 가능 등 다른 규칙을 모두 통과해야 한다. 이 동작은 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에서 동작한다(`f61e66b` · `a38817d`; iPhone 12 확인은 Phase 6 Gate에 남아 있다).
 
-ADR-042 Revision 4에 따라 남은 세로 영상 중 준비(4K / HDR / Dolby Vision / 30 fps 초과 정규화)가 필요한 영상이 있으면 별도 확인 없이 자동으로 준비를 시작하고 `영상을 준비하고 있어요` / `잠시만 기다려주세요.` Sheet(진행 표시, 여러 개면 `2/5` 위치, `취소`)를 보여준다. 모두 바로 쓸 수 있는 영상이면 Sheet를 보이지 않는다. 준비가 끝나면 Sheet가 자동으로 닫히고 프로젝트 생성 / 추가 / 교체가 완료되며, 앞서 제외된 영상이 있었다면 통합 안내를 한 번 보여준다. 취소하면 임시 파일을 모두 지우고 프로젝트를 만들거나 바꾸지 않는다. 준비 중 실패하면 일부만 저장하지 않고 `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.`와 `다시 시도` / `취소`를 보여준다. 저장 공간이 부족하면 영상을 만들기 전에 `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`를 보여준다. 읽을 수 없거나 지원하지 않는 영상은 그 영상만 제외하고 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`(길이 사유와 함께면 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`)를 한 번 보여준다. 이 동작은 승인된 정책이며 아직 구현되지 않았다. 5.0초 초과 거부는 Phase 5가 이미 구현했고 1.0초 미만 거부는 Phase 6 구현 요구사항이다.
+ADR-042 Revision 4에 따라 남은 세로 영상 중 준비(4K / HDR / Dolby Vision / 30 fps 초과 / AAC가 아닌 소리의 정규화)가 필요한 영상이 있으면 별도 확인 없이 자동으로 준비를 시작하고 `영상을 준비하고 있어요` / `잠시만 기다려주세요.` Sheet(진행 표시, 여러 개면 `2/5` 위치, `취소`)를 보여준다. 모두 바로 쓸 수 있는 영상이면 Sheet를 보이지 않는다. 준비가 끝나면 Sheet가 자동으로 닫히고 프로젝트 생성 / 추가 / 교체가 완료되며, 앞서 제외된 영상이 있었다면 통합 안내를 한 번 보여준다. 취소하면 임시 파일을 모두 지우고 프로젝트를 만들거나 바꾸지 않는다. 준비 중 실패하면 일부만 저장하지 않고 `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.`와 `다시 시도` / `취소`를 보여준다. 저장 공간이 부족하면 영상을 만들기 전에 `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`를 보여준다. 읽을 수 없거나 지원하지 않는 영상은 그 영상만 제외하고 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`(길이 사유와 함께면 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`)를 한 번 보여준다. 선택한 영상을 Mellow로 옮기는 중에 공간이 부족해진 경우에도 같은 저장 공간 안내를 보여주고 프로젝트를 바꾸지 않는다(ADR-050 OC-6 Option 2). 영상 선택부터 작업이 끝날 때까지(`다시 시도` 대기 포함) 뒤로 가기와 다른 변경은 막히며 준비 중에는 `취소`가 유일한 나가기다(ADR-050 D7b). 이 동작은 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에서 동작한다(`f61e66b` · `a38817d`; iPhone 12 확인은 Phase 6 Gate에 남아 있다). 1.0초 미만과 5.0초 초과 거부도 같은 Phase 6 Preflight가 판정한다.
 
 SDR, HDR / Dolby Vision 및 4K를 포함한 고해상도 Source Import를 허용하며 30 fps보다 높은 Source도 가져올 수 있다. (ADR-049: 파일의 표시 영역이 화면 전체와 다르고 변환이 필요한 HDR / Dolby Vision 영상은 예외적으로 제외된다.) (ADR-049 Revision 1: 변환이 필요한데 화면 방향 정보가 기울임 · 임의 각도 회전 같은 비정형이거나 파일 안의 영상 형식 정보가 서로 다른 드문 영상도 같은 안내로 제외된다.)
 
@@ -488,9 +492,9 @@ Working Media를 만들 때 프로젝트 비율에 맞춘 Fill + Crop을 미리 
 
 Photos 원본은 Import, 편집, Export 또는 프로젝트 삭제 과정에서 수정하거나 삭제하지 않는다.
 
-Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며 원본 Source Reference는 유지하지 않는다(ADR-042). Working Media Codec / Container, SDR Color Profile / Tagging 및 Tone-mapping 구현 방법은 ADR-045(2026-09-18)로 확정되었다: 사용자가 고른 Photos 원본은 변경하지 않고, 지원되는 영상은 필요 시 내부 Working Media(세로 1080p급, 30 fps 이하, SDR QuickTime)로 변환되어 프로젝트에 들어가며, 지원하지 않는 Container나 가로 / 정사각형 영상은 명확히 거절된다. 이는 기술 결정이며 Phase 6 구현 완료를 뜻하지 않는다.
+Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며 원본 Source Reference는 유지하지 않는다(ADR-042). Working Media Codec / Container, SDR Color Profile / Tagging 및 Tone-mapping 구현 방법은 ADR-045(2026-09-18)로 확정되었다: 사용자가 고른 Photos 원본은 변경하지 않고, 지원되는 영상은 필요 시 내부 Working Media(세로 1080p급, 30 fps 이하, SDR QuickTime)로 변환되어 프로젝트에 들어가며, 지원하지 않는 Container나 가로 / 정사각형 영상은 명확히 거절된다. 이 변환은 Production 경로에 구현되어 있으며(`da1f337`, 연결 `f61e66b` · `a38817d`) Phase 6 완료는 iPhone 12 확인을 남겨 두고 있다.
 
-1080p-class는 고해상도 Source를 제한·정규화하는 Working Target이며 ADR-047에 따라 저해상도 Source는 절대 확대하지 않는다(1080p급 안의 영상은 원래 크기 그대로, 초과 영상만 비율을 유지하며 축소). 정규화 도중 앱이 종료되면 작업을 재개하지 않고 프로젝트는 변경되지 않으며 사용자는 영상을 다시 선택한다(ADR-047). ADR-048에 따라 AAC가 아닌 소리를 가진 영상도 거절하지 않고 내부 Working Media용 AAC로 변환하며(AAC 소리는 그대로 유지, 소리가 없으면 소리 없이), 1080p급 크기로 맞추고 짝수로 내림하면 세로가 아니게 되는 거의 정사각형 세로 영상과 소리 정보를 신뢰성 있게 읽을 수 없는 영상은 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외한다. 출력 Frame Rate는 30 fps를 넘지 않으며 24 fps 같은 낮은 Frame Rate는 유지한다. 이는 승인된 정책이며 구현 완료를 뜻하지 않는다. ADR-049에 따라 파일에 기록된 표시 영역이 저장된 화면 전체와 다른 드문 영상은, 변환이 필요 없으면 그대로 들어가고, 변환이 필요하면 일반 SDR 색일 때만 화면을 자르거나 여백 없이 변환되며, HDR / Dolby Vision처럼 색 변환이 필요하거나 일반 SDR임을 확인할 수 없으면 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외된다. 새 안내 문구는 없으며 이는 승인된 정책이고 구현 완료를 뜻하지 않는다.
+1080p-class는 고해상도 Source를 제한·정규화하는 Working Target이며 ADR-047에 따라 저해상도 Source는 절대 확대하지 않는다(1080p급 안의 영상은 원래 크기 그대로, 초과 영상만 비율을 유지하며 축소). 정규화 도중 앱이 종료되면 작업을 재개하지 않고 프로젝트는 변경되지 않으며 사용자는 영상을 다시 선택한다(ADR-047). ADR-048에 따라 AAC가 아닌 소리를 가진 영상도 거절하지 않고 내부 Working Media용 AAC로 변환하며(AAC 소리는 그대로 유지, 소리가 없으면 소리 없이), 1080p급 크기로 맞추고 짝수로 내림하면 세로가 아니게 되는 거의 정사각형 세로 영상과 소리 정보를 신뢰성 있게 읽을 수 없는 영상은 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외한다. 출력 Frame Rate는 30 fps를 넘지 않으며 24 fps 같은 낮은 Frame Rate는 유지한다. 이 정책은 Production 경로에 구현되어 있다(Phase 6 완료는 기기 확인 대기). ADR-049에 따라 파일에 기록된 표시 영역이 저장된 화면 전체와 다른 드문 영상은, 변환이 필요 없으면 그대로 들어가고, 변환이 필요하면 일반 SDR 색일 때만 화면을 자르거나 여백 없이 변환되며, HDR / Dolby Vision처럼 색 변환이 필요하거나 일반 SDR임을 확인할 수 없으면 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외된다. 새 안내 문구는 없으며 이 정책도 Production 경로에 구현되어 있다.
 
 #### Imported Orientation and Framing
 
@@ -508,23 +512,23 @@ Fit과 Background Blur는 MVP에서 제공하지 않는다.
 
 Launch의 Upper Trailing 영역에 작은 Projects Button을 조용한 Secondary Access로 두고 Accessibility Label은 `Projects`로 제공한다.
 
-ADR-033에 따라 탭하면 저장 Project가 없을 때 `Select Clips`, 있을 때 `Load Last Saved` / `Select Clips`를 제공하며 기존 Project를 열기 위해 새 Format을 선택할 필요가 없다.
+ADR-033에 따라 탭하면 저장 Project가 없을 때 `Select Clips`, 있을 때 `Load Last Saved` / `Select Clips`를 제공하며 기존 Project를 열기 위해 새 Format을 선택할 필요가 없다. (2026-11-23 문서 대조: 화면의 실제 Action은 `새 프로젝트 시작`과 `기존 프로젝트 불러오기`이며 두 Action을 항상 표시하고 저장 Project가 없으면 `기존 프로젝트 불러오기`를 비활성화한다 — ADR-036; `Select Clips` / `Load Last Saved`는 의미상의 명칭이다.)
 
 큰 Existing-project Text CTA와 Launch의 Project Thumbnail / Metadata / Recent Grid는 제공하지 않으며 정확한 Iconography는 Phase 3 Visual 구현에서 정한다.
 
 내부 Domain에서는 `Draft`라는 기술 용어를 사용할 수 있다.
 
-여러 개의 Draft를 동시에 지원하며 별도의 Save Action 없이 프로젝트 상태를 자동 저장한다.
+Domain은 여러 Draft를 표현하지만 ADR-033에 따라 V1 Product는 편집 가능한 저장 Project를 하나만 유지하며 별도의 Save Action 없이 프로젝트 상태를 자동 저장한다.
 
 Draft는 사용자가 삭제하기 전까지 자동 만료하지 않으며 앱 재실행과 기기 재부팅 후에도 로컬에 유지한다.
 
 Export 후에도 Draft를 유지하여 다시 열고 수정하거나 재Export할 수 있다.
 
-Clip이 0개인 Project는 유효한 Draft로 Recent에 표시되고 다시 열 수 있으며 자동으로 삭제하지 않는다.
+Clip이 0개인 Project는 유효한 Draft로 Projects 화면의 `기존 프로젝트 불러오기`로 다시 열 수 있으며 자동으로 삭제하지 않는다.
 
-0 Clip Project에서는 Recording과 Photos Video Import를 계속 사용할 수 있지만 Full Vlog Preview와 Export는 비활성화한다.
+0 Clip Project에서는 Photos Video Import(Editor의 클립 추가)를 계속 사용할 수 있지만 Full Vlog Preview와 Export는 비활성화한다.
 
-Recent의 Project Representative Thumbnail Source는 현재 Project의 logical Clip Order에서 첫 번째 Healthy / Usable Clip이다.
+Projects 화면에 표시하는 Project Representative Thumbnail의 Source는 현재 Project의 logical Clip Order에서 첫 번째 Healthy / Usable Clip이다.
 
 Representative Source의 `첫 번째`는 Clip 생성 시각이나 Filename이 아니라 현재 logical Clip Order를 기준으로 판단하며 Unavailable Clip은 Representative Source가 될 수 없다.
 
@@ -538,9 +542,9 @@ Replace가 완료되기 전 또는 실패한 경우에는 기존 Unavailable Pla
 
 Representative Thumbnail은 가능한 범위에서 current effective edited appearance와 일치해야 하므로 Project Orientation, Framing, Transform, Direct-recorded Front Mirror Semantics 또는 SDR Interpretation이 바뀌면 기존 Derived Representation을 최신 결과로 영구 사용하지 않는다.
 
-Thumbnail의 정확한 frame timestamp, Placeholder Visual, Image Format / Dimensions와 Cache Policy는 아직 확정하지 않는다.
+Thumbnail의 정확한 frame timestamp, Placeholder Visual, Image Format / Dimensions와 Cache Policy는 아직 확정하지 않는다. (2026-11-23 문서 대조: Phase 5에서 구현되었다 — 첫 Usable Clip의 Effective Range 중간 Frame, Memory Cache만 사용, Usable Source가 없으면 `film` Placeholder(`ff42ad2`).)
 
-프로젝트 전체 삭제에는 Confirmation이 필요하다.
+프로젝트 전체 삭제에는 Confirmation이 필요하다. V1에서는 Projects 화면의 `더 보기` Menu에 있는 `프로젝트 삭제`로 저장 프로젝트를 지울 수 있으며 Mellow에 저장된 프로젝트 영상만 지워지고 사진 앱의 원본은 그대로다(ADR-036 Revision 1, 2026-11-23). 삭제한 뒤에는 저장 프로젝트가 없는 화면으로 돌아가며, 이전 버전이 남긴 더 오래된 프로젝트가 있더라도 다시 열리지 않는다 — 그 프로젝트의 데이터와 영상은 지워지지 않고 기기 저장 공간을 계속 차지하지만 V1 화면에서는 접근할 수 없다(ADR-033 Clarification, 2026-11-24).
 
 앱 삭제 또는 기기 교체 이후의 복구는 MVP에서 보장하지 않으며 iCloud 동기화와 복구는 향후 검토 대상으로 유지한다.
 
@@ -560,7 +564,7 @@ Mellow는 Unavailable Clip을 자동 삭제하거나 숨기거나 다른 Media�
 
 Replace는 기존 Logical Timeline Position을 유지하는 사용자 주도 동작이며 성공하기 전까지 Unavailable Placeholder를 유지한다.
 
-Replace가 취소, Validation 실패, Storage 부족, Import 또는 Recording 실패, App Interruption으로 완료되지 않아도 Placeholder, Project와 다른 Clip은 유지한다.
+Replace가 취소, Validation 실패, Storage 부족, Import 실패, App Interruption으로 완료되지 않아도 Placeholder, Project와 다른 Clip은 유지한다.
 
 Photos Video Import를 Replacement Source로 선택해도 Photos 원본은 수정하거나 삭제하지 않는다.
 
@@ -568,15 +572,15 @@ Photos Video Import를 Replacement Source로 선택해도 Photos 원본은 수�
 
 Replacement Media와 기존 Trim, Framing, Transform 또는 Thumbnail Metadata의 Preserve / Reset 정책은 Replacement 구현 전에 별도 Technical / UX Gate에서 결정한다.
 
-필요하지 않은 개별 Clip을 삭제하면 즉시 UI에서 제거하고 짧은 Undo Opportunity를 제공한다.
+필요하지 않은 개별 Clip을 삭제하면 확인 없이 즉시 UI에서 제거하며 Editor 우상단의 상시 `실행 취소` / `다시 실행`으로 되돌릴 수 있다(ADR-038).
 
 **ADR-038 (2026-09-16):** Editor는 우상단 상시 Undo / Redo로 이번 Session의 편집(Reorder, Delete, 이후 편집)을 시간 역순으로 되돌리고 다시 적용한다. (Superseded) MVP에서 사용자에게 노출되는 Undo는 가장 최근 Clip Delete Action 한 건이며 새로운 Clip을 삭제하면 이전 삭제의 Undo Opportunity는 종료된다.
 
 Undo는 삭제했던 동일한 Clip과 기존 영상을 복원하며 같은 Clip을 중복 생성하지 않는다.
 
-Undo Window 중 App Process가 종료되면 Undo Opportunity를 다음 실행까지 유지하지 않으며 재실행 시 해당 삭제는 확정된 것으로 취급하여 Clip을 다시 표시하지 않는다.
+Undo / Redo History는 Editor Session 안에만 있으며 Editor를 떠나거나 App Process가 종료되면 사라지고 재실행 시 해당 삭제는 확정된 것으로 취급하여 Clip을 다시 표시하지 않는다.
 
-Undo 전에 다른 Clip의 순서를 변경했더라도 그 순서 변경을 되돌리지 않는다.
+Undo는 시간 역순(LIFO)이므로 삭제 뒤에 한 순서 변경이 먼저 되돌려진다(ADR-038: 순서 변경을 보존하는 선택적 Undo는 더 이상 사용자 모델이 아니다).
 
 삭제한 Clip은 현재 Project 상태와 다른 Clip의 상대 순서를 존중하면서 삭제 당시 위치에 최대한 가깝게 일관된 기준으로 복원한다.
 
@@ -977,7 +981,7 @@ Mellow는 Vertical Slice 방식으로 개발한다.
 
 ### First Vertical Slice
 
-**App Launch / Orientation Selection (New Vlog)**
+**App Launch → Portrait Camera(형식 선택 없음, ADR-032)**
 
 →
 
@@ -1087,7 +1091,7 @@ Mellow MVP의 성공을
 
 사용자가 실제 iPhone에서
 
-**프로젝트 생성 → 여러 클립 촬영 → 정리 → Preview → Export**
+**여러 클립 촬영(Photos 저장) → Projects에서 영상을 선택해 프로젝트 구성 → 정리 → Preview → Export**
 
 과정을 정상적으로 완료할 수 있다.
 
@@ -1197,18 +1201,18 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - 5초 이하 전체 Source의 Project-owned Working Media는 1080p-class / 30 fps / SDR을 기준으로 한다.
 - Project Fill + Crop을 Working Media에 미리 적용하여 저장하지 않으며 이후 사용자 Framing에 필요한 Source의 유효 화면 영역을 보존한다.
 - Trim / Fill + Crop / Framing은 가능한 한 Metadata 기반 비파괴 편집으로 유지한다.
-- 프로젝트는 Portrait 9:16과 Landscape 16:9를 모두 지원한다.
-- 화면 비율은 프로젝트를 생성할 때 선택한다.
+- Domain은 Portrait 9:16과 Landscape 16:9를 표현하지만 V1이 만드는 프로젝트는 항상 9:16 Portrait이다(ADR-032).
+- V1에는 화면 비율 선택 단계가 없으며 Landscape 프로젝트의 생성과 촬영은 Post-V1 결정이다(ADR-032).
 - 하나의 프로젝트에서는 하나의 화면 비율을 유지한다.
 - 촬영 중 기기의 회전만으로 프로젝트 화면 비율을 자동 변경하지 않는다.
 - Imported Video의 Aspect mismatch 기본 정책은 Fill + Crop이며 사용자가 Framing 위치를 조정할 수 있어야 한다(ADR-043 Revision 1: 세로 Presentation 영상의 비율 불일치에 한하며 가로 / 정사각형 영상은 V1 Photos Import에서 제외된다).
 - Fit과 Background Blur는 MVP에서 제공하지 않는다.
 - MVP의 핵심 편집 기능은 Clip 관리, 순서 변경, Trim이다.
-- 개별 Clip 삭제는 즉시 UI에 반영하고 짧은 Undo Opportunity를 제공하며 프로젝트 전체 삭제에는 Confirmation이 필요하다.
+- 개별 Clip 삭제는 즉시 UI에 반영하고 Editor의 상시 Undo / Redo로 되돌릴 수 있으며(ADR-038) 프로젝트 전체 삭제에는 Confirmation이 필요하다.
 - 사용자에게 노출되는 Undo / Redo는 Editor Session 편집 History(ADR-038)이며 Process 종료 후에는 유지하지 않는다.
 - Undo는 삭제했던 동일한 Clip과 기존 영상을 복원하며 Clip을 중복 생성하지 않는다.
-- Undo Window 중 App Process가 종료되면 다음 실행에서 Undo를 제공하지 않고 해당 Clip 삭제를 확정된 상태로 유지한다.
-- 재정렬 후 Undo는 다른 Clip의 순서 변경을 보존하며 현재 Project 상태를 존중하여 삭제 당시 위치에 최대한 가깝게 결정적으로 복원한다.
+- Undo / Redo History는 Editor Session-local이며 Editor를 떠나거나 Process가 종료되면 다음 실행에서 Undo를 제공하지 않고 해당 Clip 삭제를 확정된 상태로 유지한다.
+- Undo는 시간 역순(LIFO)이며 삭제 뒤의 순서 변경이 먼저 되돌려진다(ADR-038).
 - 전체 Vlog Duration과 Clip Count에는 임의의 고정 Maximum을 두지 않는다.
 - Recording, Photos Import / Normalization과 Export는 각각 Estimated Peak Additional Storage와 Safety Reserve를 사용하는 Operation-aware Storage Preflight를 수행한다.
 - Storage 부족은 기본적으로 해당 Operation만 차단하며 앱 전체를 Low-storage Fatal State로 만들거나 다른 사용 가능한 기능을 자동 차단하지 않는다.
@@ -1217,14 +1221,14 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - Runtime Disk Full 또는 Write Failure의 Partial / Incomplete Output을 정상 결과로 Commit하지 않고 기존 Committed Media와 Photos 원본을 보호한다.
 - Domain은 Multiple Drafts를 표현하지만 V1 Product는 편집 가능한 저장 Project를 하나만 유지하며(ADR-033) 자동 저장하고 사용자가 대체 / 삭제하기 전까지 자동 만료하지 않는다.
 - 로컬 Draft는 앱 재실행과 기기 재부팅 이후에도 유지한다.
-- Clip이 0개인 Project는 정상적인 Draft이며 Recent에 표시되고 다시 열 수 있고 자동으로 삭제하지 않는다.
-- 0 Clip Project는 Recording과 Photos Video Import를 허용하지만 Full Vlog Preview와 Export는 비활성화한다.
+- Clip이 0개인 Project는 정상적인 Draft이며 Projects 화면의 `기존 프로젝트 불러오기`로 다시 열 수 있고 자동으로 삭제하지 않는다.
+- 0 Clip Project는 Photos Video Import(Editor의 클립 추가)를 허용하지만 Full Vlog Preview와 Export는 비활성화한다.
 - 일부 Clip Media가 Unavailable이어도 Project와 Healthy Clip을 보호하며 해당 Clip을 기존 Timeline 위치에 남기고 사용자가 Replace 또는 Delete할 수 있게 한다.
 - Unresolved Unavailable Clip은 Full Vlog Preview와 Export를 차단하며 Mellow는 해당 Clip을 자동 삭제, 자동 대체 또는 조용히 생략하지 않는다.
-- All-unavailable Project도 Draft로 유지하며 새 Direct Recording, Photos Video Import, Replace와 Delete를 허용한다.
-- 프로젝트 이름 입력 Prompt 없이 생성 날짜와 시간 기반 자동 표시 이름을 사용하며 Rename은 MVP에서 제공하지 않는다.
-- V1 Projects Entry는 `Select Clips` / `Load Last Saved`이며 Multi-project `Recent Projects` Browser는 Post-V1 복원 결정으로 남긴다(ADR-033). 내부 Domain에서는 `Draft` 용어를 사용할 수 있다.
-- Recent Project Representative Thumbnail은 current logical Clip Order의 첫 번째 Healthy / Usable Clip을 Source로 사용하고 Unavailable Clip을 건너뛰며 0 Clip 또는 All-unavailable Project에는 unrelated Media가 아닌 Placeholder를 사용한다.
+- All-unavailable Project도 Draft로 유지하며 Photos Video Import, Replace와 Delete를 허용한다.
+- 프로젝트 이름 입력 Prompt 없이 생성 날짜와 시간 기반 자동 표시 이름을 사용하며 Rename은 MVP에서 제공하지 않는다. V1의 Projects 화면과 Editor는 이 이름을 표시하지 않는다(ADR-036).
+- V1 Projects Entry는 `Select Clips` / `Load Last Saved`이며 Multi-project `Recent Projects` Browser는 Post-V1 복원 결정으로 남긴다(ADR-033). 내부 Domain에서는 `Draft` 용어를 사용할 수 있다. 화면에 표시되는 Action은 `새 프로젝트 시작`과 `기존 프로젝트 불러오기`다(ADR-036).
+- Projects 화면의 Project Representative Thumbnail은 current logical Clip Order의 첫 번째 Healthy / Usable Clip을 Source로 사용하고 Unavailable Clip을 건너뛰며 0 Clip 또는 All-unavailable Project에는 unrelated Media가 아닌 Placeholder를 사용한다.
 - Representative Thumbnail은 Derived / Cache Data이므로 Thumbnail Missing, Corruption, Generation Failure 또는 Cache Cleanup이 Project / Clip Corruption, Delete 또는 사용 차단을 의미하지 않는다.
 - Clip Add, Delete, Undo Restore, Replace 성공, Reorder, Availability Change, Project Reload 또는 Reconciliation 뒤에는 Representative Source를 다시 평가하고 Editing Appearance가 바뀌면 이전 Thumbnail을 영구 current Representative로 사용하지 않는다.
 - Individual Clip Preview는 Raw Source가 아닌 현재 effective Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, SDR 및 Audio를 반영한 effective edited result를 제공한다.
@@ -1257,21 +1261,21 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 
 다음 항목은 확정된 MVP 결정의 세부사항 또는 향후 검토 사항이며 아직 확정하지 않는다.
 
-- 세로/가로 프로젝트 선택 UI
+- 세로/가로 프로젝트 선택 UI — Post-V1(ADR-032: V1에는 선택 UI가 없다)
 - 프로젝트 자동 표시 이름의 구체적인 날짜 및 시간 Format
 - Draft 저장 실패 처리 및 자동 복구의 세부 정책
 - Unavailable Clip의 정확한 Visual Design과 Replace UI Flow — Resolved by ADR-040 / DESIGN 19절 STEP 13
 - Replacement가 동일 Clip Identity를 유지할지 여부와 Trim, Framing, Transform, Thumbnail Metadata의 Preserve / Reset 및 사용자 Reset 안내 정책
 - Project Metadata Corruption의 정확한 Recovery Algorithm과 안전한 Failure State의 UI Copy
-- Representative Thumbnail의 정확한 frame timestamp, Placeholder Visual, Image Format / Dimensions, Cache Directory와 Eviction / Retry Policy
+- Representative Thumbnail의 정확한 frame timestamp, Placeholder Visual, Image Format / Dimensions, Cache Directory와 Eviction / Retry Policy — 구현됨(Phase 5 `ff42ad2`: 중간 Frame, Memory Cache, `film` Placeholder)
 - (Resolved by ADR-038: Undo Window 불필요, 상시 Undo / Redo Control) Delete / Undo의 Animation, Haptic 및 세부 시각 처리
 - Media의 Physical Deletion과 Active Usage Tracking의 구체적인 구현 방식
 - Individual Clip Preview와 Full Vlog Preview의 정확한 Playback Controls, Scrubber, Navigation, Entry / Exit Transition 및 Fullscreen Behavior
 - Preview Composition Cache의 정확한 정책과 Optimization Strategy
 - Rear Zoom Maximum Product Quality Limit — Resolved: 2.0×, Minimum 1.0×
 - Rear Zoom Interaction / Indicator — Resolved: 1.0×–2.0× Pinch, Gesture 중 Transient Numeric Indicator 허용, Persistent Button / Slider 없음
-- 정확한 Orientation Detection API / Threshold / Debounce
-- Camera / Microphone Permission 안내의 정확한 화면 구성과 Copy
+- 정확한 Orientation Detection API / Threshold / Debounce — 구현됨: UIDevice Orientation과 150 ms 안정화(구현 세부사항)
+- Camera / Microphone Permission 안내의 정확한 화면 구성과 Copy — 구현됨: 한 화면 Onboarding(DESIGN 6.1절의 2026-11-23 기록)
 - Minimum Valid Clip Duration — Direct Capture는 Resolved by ADR-033(1.0초); Imported Photos Source는 Resolved by ADR-042(1.0초)
 - Recording Interruption에서 Valid Partial Clip의 최종 보존 / Commit / 폐기 정책 — Resolved by ADR-033
 - Recording Error / Interruption Haptic 정책

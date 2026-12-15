@@ -3,17 +3,20 @@ import SwiftUI
 /// Bottom editing dock (ADR-034 §3 hierarchy: Preview → ordered strip → clip / project actions). A
 /// persistent dark surface holding the leading Add Clips action (ADR-037, PhotosPicker append), the
 /// leading-aligned ordered clip timeline (tap to select, long press + horizontal drag to reorder)
-/// and, in its trailing column, the quiet Total metadata above the selected Clip's explicit Delete
-/// action (ADR-034 §3 level 4: Clip-level Action / Project Summary).
+/// and, in its trailing column, the quiet selected-Clip position (`6 / 9`) above the selected Clip's explicit
+/// Delete action (ADR-034 §3 level 4: Clip-level Action / Project Summary). The project's total duration is
+/// shown by the preview transport (`elapsed / total`), not repeated here.
 struct EditorTimelineDock: View {
     let model: ProjectEditorModel
     /// Explicit delete of the selected Clip; the dock only presents it.
     var deleteSelected: () -> Void = {}
     /// Add Clips ("+"); the dock only presents it. Shown whenever the model has an acquisition boundary.
     var addClips: () -> Void = {}
+    /// True while the preview scrubber is dragged: the strip follows the selection once the scrub completes.
+    var suspendsTimelineFollow = false
 
     /// Compact dock (≈100 pt from the fixed cell geometry): add slot + clip row vertically centred,
-    /// Total as quiet caption metadata in the top-trailing corner, in its own column so it never
+    /// The Clip position as quiet caption metadata in the top-trailing corner, in its own column so it never
     /// overlaps scrolled cells. No header row.
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -21,14 +24,18 @@ struct EditorTimelineDock: View {
                 AddClipsButton(isEnabled: model.canAddClips, isBusy: model.isAddingClips, action: addClips)
                     .frame(height: ProjectEditorModel.thumbnailPointSize.height)
             }
-            ClipThumbnailStrip(model: model)
+            ClipThumbnailStrip(model: model, suspendsFollow: suspendsTimelineFollow)
             VStack(alignment: .trailing, spacing: 0) {
-                Text("Total \(ClipDurationText.string(model.totalDuration))")
+                let position = model.selectedClipPosition
+                Text(L("%lld / %lld", position.index, position.count))
                     .font(.caption2).monospacedDigit().foregroundStyle(EditorWorkspace.secondaryText)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .fixedSize()
-                    .accessibilityIdentifier("projectTotalDuration")
-                    .accessibilityLabel("Total duration \(ClipDurationText.string(model.totalDuration))")
+                    // As wide as the Delete target below it, trailing-aligned: the column keeps its width
+                    // when the numbers change (`9 / 9` → `10 / 10`).
+                    .frame(minWidth: 44, alignment: .trailing)
+                    .accessibilityIdentifier("selectedClipPosition")
+                    .accessibilityLabel(position.count == 0 ? L("클립 없음") : L("%lld개 중 %lld번째", position.count, position.index))
                 Spacer(minLength: 0)
                 DeleteClipButton(isEnabled: model.canDeleteSelectedClip, action: deleteSelected)
             }
@@ -63,8 +70,8 @@ private struct DeleteClipButton: View {
         .disabled(!isEnabled)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityIdentifier("deleteSelectedClip")
-        .accessibilityLabel("클립 삭제")
-        .accessibilityHint("선택한 클립을 삭제해요. 실행 취소할 수 있어요.")
+        .accessibilityLabel(L("클립 삭제"))
+        .accessibilityHint(L("선택한 클립을 삭제해요. 실행 취소할 수 있어요."))
     }
 }
 
@@ -96,8 +103,8 @@ private struct AddClipsButton: View {
         .disabled(!isEnabled)
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityIdentifier("addClips")
-        .accessibilityLabel("클립 추가")
-        .accessibilityHint("사진 보관함에서 프로젝트에 클립을 추가합니다.")
+        .accessibilityLabel(L("클립 추가"))
+        .accessibilityHint(L("사진 보관함에서 프로젝트에 클립을 추가합니다."))
     }
 }
 
@@ -126,6 +133,26 @@ enum ClipReorderInteraction {
     static let autoScrollInterval: Duration = .milliseconds(16)
 }
 
+/// Viewport follow of the active Clip (ADR-052, DESIGN §23): centred tracking. The active Clip is centred in
+/// the strip's own viewport, clamped to the content edges, so early Clips leave the strip at its leading
+/// edge and the last ones at its trailing edge, with no artificial empty space. Pure, so the rule is
+/// unit-tested apart from the scroll view; it uses the measured viewport and cell frames, so it holds for
+/// every screen width.
+enum TimelineFollowPolicy {
+    /// After the user scrolls the strip, follow waits this long before moving it again.
+    static let manualScrollGrace: TimeInterval = 2
+    static let animation: Animation = .easeInOut(duration: 0.22)
+
+    /// The content offset that centres `active`, or nil when the strip is already there (or not measured).
+    /// Frames are in content coordinates.
+    static func targetOffset(active: CGRect, offset: CGFloat, viewport: CGFloat, content: CGFloat) -> CGFloat? {
+        guard viewport > 0, active.width > 0 else { return nil }
+        let centred = active.midX - viewport / 2
+        let target = min(max(0, centred), max(0, content - viewport))
+        return abs(target - offset) < 0.5 ? nil : target
+    }
+}
+
 /// Leading-aligned ordered filmstrip: one compact real-thumbnail cell per clip in logical order,
 /// left → right; scrolls horizontally once cells exceed the available width. Short projects are
 /// never centred.
@@ -137,6 +164,8 @@ enum ClipReorderInteraction {
 /// Switch Control reorder through the per-cell "앞으로 이동" / "뒤로 이동" actions instead.
 struct ClipThumbnailStrip: View {
     let model: ProjectEditorModel
+    /// Viewport follow of the selection (ADR-052 playback follow) is paused while true.
+    var suspendsFollow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Layout slot of every cell in timeline-content coordinates (the HStack's own space). Cells are
@@ -149,6 +178,16 @@ struct ClipThumbnailStrip: View {
     /// Bookkeeping of the drag in flight; nil when no clip is lifted.
     @State private var drag: DragSession?
     @State private var autoScrollTask: Task<Void, Never>?
+    /// False until the session offset has been restored, so the rebuilt strip's initial 0 never overwrites it.
+    @State private var restoredScrollOffset = false
+    /// Sync trace: the Clip whose follow scroll is in flight.
+    @State private var traceFollowClip: Int?
+    /// The Clip the same-update follow already handled; its `onChange` then does not repeat it.
+    @State private var followMemo = FollowMemo()
+    /// The user is dragging or flinging the strip: follow never fights the finger.
+    @State private var isUserScrolling = false
+    /// When the last manual scroll came to rest; follow waits `manualScrollGrace` after it.
+    @State private var lastManualScrollEnd: Date?
 
     private static let viewportSpace = "clipTimelineViewport"
     private static let contentSpace = "clipTimelineContent"
@@ -191,7 +230,46 @@ struct ClipThumbnailStrip: View {
             scrollOffsetX = metrics.offset
             scrollContentWidth = metrics.content
             scrollViewportWidth = metrics.viewport
+            if restoredScrollOffset { model.timelineScrollOffsetX = metrics.offset }
         }
+        .onAppear {
+            // A strip rebuilt after the Preparation Sheet returns to where the timeline was (clamped by the scroll view).
+            if model.timelineScrollOffsetX > 0 { scrollPosition.scrollTo(x: model.timelineScrollOffsetX) }
+            restoredScrollOffset = true
+        }
+        .onScrollPhaseChange { _, phase in
+            if PreviewSyncTrace.isEnabled, let clip = traceFollowClip {
+                if phase == .animating { PreviewSyncTrace.record("scrollStart", clip: clip) }
+                if phase == .idle {
+                    PreviewSyncTrace.record("scrollEnd", clip: clip)
+                    traceFollowClip = nil
+                }
+            }
+            switch phase {
+            case .interacting, .decelerating:
+                isUserScrolling = true
+            case .idle:
+                if isUserScrolling {
+                    isUserScrolling = false
+                    lastManualScrollEnd = .now
+                }
+            case .tracking, .animating:
+                break
+            @unknown default:
+                break
+            }
+        }
+        // Follow: only a change of the selected Clip (playback crossing a boundary, a completed scrub, a tap)
+        // can scroll, centring it — never per playback tick.
+        .onChange(of: FollowKey(clipID: model.selectedClipID, suspended: suspendsFollow)) { old, key in
+            let handled = followMemo.clipID
+            followMemo.clipID = nil
+            if handled != nil, key.clipID == handled, old.suspended == key.suspended { return }
+            revealIfNeeded(key)
+        }
+        .onAppear { registerSameUpdateFollow() }
+        .onChange(of: suspendsFollow) { registerSameUpdateFollow() }
+        .onChange(of: reduceMotion) { registerSameUpdateFollow() }
         .coordinateSpace(name: Self.viewportSpace)
         .frame(height: cellSize.height)
         // Horizontal clipping stays exact (scrolled-off cells never draw over the dock's leading
@@ -199,7 +277,10 @@ struct ClipThumbnailStrip: View {
         .scrollClipDisabled()
         .clipShape(VerticalOverflowRect(overflow: 11))
         .accessibilityIdentifier("clipThumbnailStrip")
-        .onDisappear { if model.draggingClipID != nil { abandonDrag() } }
+        .onDisappear {
+            model.followSelectionNow = nil
+            if model.draggingClipID != nil { abandonDrag() }
+        }
         #if DEBUG
         // Visual-evidence hook only: `-uiTestFreezeReorderDrag=<position>,<viewportX>` lifts the clip
         // at `position` and holds it at `viewportX` (no touch involved) so the mid-drag presentation
@@ -223,6 +304,45 @@ struct ClipThumbnailStrip: View {
     }
     #endif
 
+    private struct FollowKey: Equatable {
+        let clipID: UUID?
+        let suspended: Bool
+    }
+
+    final class FollowMemo {
+        var clipID: UUID?
+    }
+
+    /// Lets a playback selection change centre its Clip inside the same UI update (the model calls it right
+    /// after `select`), instead of in the later update that runs `onChange`. Same rules as `onChange`.
+    private func registerSameUpdateFollow() {
+        let memo = followMemo
+        model.followSelectionNow = { [self] in
+            let key = FollowKey(clipID: model.selectedClipID, suspended: suspendsFollow)
+            if revealIfNeeded(key) { memo.clipID = key.clipID }
+        }
+    }
+
+    /// True when the follow rules allowed acting on `key` (whether or not the strip had to move).
+    @discardableResult
+    private func revealIfNeeded(_ key: FollowKey) -> Bool {
+        guard !key.suspended, model.draggingClipID == nil, !isUserScrolling, let clipID = key.clipID,
+              let active = slotFrames[clipID] else { return false }
+        if let lastManualScrollEnd, Date.now.timeIntervalSince(lastManualScrollEnd) < TimelineFollowPolicy.manualScrollGrace { return false }
+        guard let target = TimelineFollowPolicy.targetOffset(active: active, offset: scrollOffsetX,
+                                                             viewport: scrollViewportWidth, content: scrollContentWidth) else { return true }
+        if PreviewSyncTrace.isEnabled, let index = model.orderedClips.firstIndex(where: { $0.id == clipID }) {
+            traceFollowClip = index + 1
+            PreviewSyncTrace.record("scrollCommand", clip: index + 1)
+        }
+        if reduceMotion {
+            scrollPosition.scrollTo(x: target)
+        } else {
+            withAnimation(TimelineFollowPolicy.animation) { scrollPosition.scrollTo(x: target) }
+        }
+        return true
+    }
+
     private struct ScrollMetrics: Equatable {
         var offset: CGFloat
         var content: CGFloat
@@ -242,9 +362,12 @@ struct ClipThumbnailStrip: View {
             select: { model.select(clip.id) },
             canMoveEarlier: model.canMoveEarlier(clip.id),
             canMoveLater: model.canMoveLater(clip.id),
-            moveEarlier: { announce(model.moveClipEarlier(id: clip.id)) },
-            moveLater: { announce(model.moveClipLater(id: clip.id)) }
+            moveEarlier: { Task { announce(await model.moveClipEarlier(id: clip.id)) } },
+            moveLater: { Task { announce(await model.moveClipLater(id: clip.id)) } }
         )
+        // A selection change re-renders only the two cells whose outline changes, so the update at a
+        // playback Clip boundary fits in one frame on iPhone 12 (profiled: all cells re-ran their bodies).
+        .equatable()
         .opacity(isLifted ? 0 : 1)
         .background {
             // Measures the layout slot (never the lifted copy): a sibling, so no transform leaks in.
@@ -351,6 +474,8 @@ struct ClipThumbnailStrip: View {
 
     private func finishDrag() {
         stopAutoScroll()
+        // The dropped order is held for display while its save is pending (presentation only; nothing is
+        // published before `completed`), so the copy settles onto the dropped slot without snapping back.
         settle { model.commitReorder() }
     }
 
@@ -359,11 +484,11 @@ struct ClipThumbnailStrip: View {
         settle { model.cancelReorder() }
     }
 
-    /// Ends the drag in the model (`resolve`: commit or cancel — synchronous, so the resulting
-    /// committed order is known here) and lets the lifted copy settle onto the clip's final slot
-    /// with a short, highly damped spring before the real cell takes over. A rollback (persistence
-    /// failure) reflows the neighbours with the same spring. Under Reduce Motion the copy is
-    /// dropped in place at once.
+    /// Ends the drag in the model (`resolve`: commit request or cancel — synchronous) and lets the lifted copy
+    /// settle onto the clip's slot in the order now shown with a short, highly damped spring before the real
+    /// cell takes over. A drop settles onto the held dropped order (`pendingDropOrder`, display only), which a
+    /// `completed` save adopts without movement; a cancel, a same-slot drop or a refused commit settles onto the
+    /// last confirmed order. Under Reduce Motion the copy is dropped in place at once.
     private func settle(_ resolve: @escaping () -> Void) {
         guard let session = drag else { return resolve() }
         let finish = {
@@ -418,7 +543,7 @@ struct ClipThumbnailStrip: View {
     /// Brief VoiceOver confirmation of the new position after a Move action; nothing on refusal.
     private func announce(_ newPosition: Int?) {
         guard let newPosition else { return }
-        AccessibilityNotification.Announcement("\(newPosition)번째 위치로 이동").post()
+        AccessibilityNotification.Announcement(L("%lld번째 위치로 이동", newPosition)).post()
     }
 }
 
@@ -457,7 +582,7 @@ private struct VerticalOverflowRect: Shape {
     func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: 0, dy: -overflow)) }
 }
 
-private struct ClipTimelineCell: View {
+private struct ClipTimelineCell: View, Equatable {
     let clip: VlogClip
     let position: Int
     let total: Int
@@ -472,6 +597,13 @@ private struct ClipTimelineCell: View {
     private let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
     private var size: CGSize { ProjectEditorModel.thumbnailPointSize }
 
+    /// Everything the cell draws or speaks. The actions are left out: they act on the cell's own
+    /// `clip.id` through the long-lived editor model, so a cell equal in these values behaves the same.
+    static func == (lhs: ClipTimelineCell, rhs: ClipTimelineCell) -> Bool {
+        lhs.clip == rhs.clip && lhs.position == rhs.position && lhs.total == rhs.total && lhs.thumbnail == rhs.thumbnail
+            && lhs.isSelected == rhs.isSelected && lhs.canMoveEarlier == rhs.canMoveEarlier && lhs.canMoveLater == rhs.canMoveLater
+    }
+
     var body: some View {
         // The image-only tap target carries selection; the duration tag is a decorative overlay drawn
         // (not a text node) because the cell label already speaks the duration — it must never be
@@ -481,7 +613,7 @@ private struct ClipTimelineCell: View {
         thumbnailBox
             .contentShape(shape)
             .onTapGesture(perform: select)
-            .overlay { DurationTag(text: ClipDurationText.string(clip.effectiveDuration)).allowsHitTesting(false) }
+            .overlay { DurationTag(text: ClipDurationText.string(clip.effectiveDuration)).equatable().allowsHitTesting(false) }
             .frame(minWidth: 44, minHeight: 44)
             .accessibilityElement(children: .ignore)
             .accessibilityAction(.default) { select() }
@@ -489,12 +621,12 @@ private struct ClipTimelineCell: View {
             .accessibilityLabel(accessibilityLabel)
             // Selection is exposed both as the standard trait (VoiceOver) and as an accessibility value
             // ("Selected") so it is conveyed non-visually and is deterministically assertable.
-            .accessibilityValue(isSelected ? "Selected" : "Not selected")
+            .accessibilityValue(isSelected ? L("Selected") : L("Not selected"))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             // Non-drag reorder (ADR-034): only the actions that are valid at this position exist.
             .accessibilityActions {
-                if canMoveEarlier { Button("앞으로 이동", action: moveEarlier) }
-                if canMoveLater { Button("뒤로 이동", action: moveLater) }
+                if canMoveEarlier { Button(L("앞으로 이동"), action: moveEarlier) }
+                if canMoveLater { Button(L("뒤로 이동"), action: moveLater) }
             }
     }
 
@@ -532,12 +664,12 @@ private struct ClipTimelineCell: View {
     }
 
     private var accessibilityLabel: String {
-        var label = "Clip \(position) of \(total), \(ClipDurationText.string(clip.effectiveDuration))"
+        var label = L("Clip %lld of %lld, %@", position, total, ClipDurationText.string(clip.effectiveDuration))
         switch thumbnail {
         case .ready: break
-        case .loading: label += ", loading"
-        case .unavailable: label += ", thumbnail unavailable"
-        case .mediaUnavailable: label += ", unavailable"
+        case .loading: label += L(", loading")
+        case .unavailable: label += L(", thumbnail unavailable")
+        case .mediaUnavailable: label += L(", unavailable")
         }
         return label
     }
@@ -545,7 +677,8 @@ private struct ClipTimelineCell: View {
 
 /// Quiet bottom-trailing duration tag over a timeline cell. Rendered in a `Canvas` so it is pure
 /// presentation (no accessibility node); the text still resolves through the environment font.
-private struct DurationTag: View {
+/// Equatable: a cell redrawn for its outline keeps its tag's drawn layer.
+private struct DurationTag: View, Equatable {
     let text: String
 
     var body: some View {

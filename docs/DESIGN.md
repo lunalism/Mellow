@@ -176,7 +176,7 @@ Camera 권한은 설명 상태에서 요청되며, 안내 자체와 시스템 �
 
 ADR-033에 따라 첫 실행 Onboarding은 `Camera → Microphone → Photos Add`를 각각 설명한 뒤 한 번에 하나씩 시스템 요청하며 iOS 권한 Sheet를 동시에 띄우지 않는다. Microphone은 선택(거부 시 무음 Recording), Photos는 가장 좁은 Add-to-library 권한이며 Location은 요청하지 않는다. Phase 3 구현의 Camera-only 요청은 Phase 4에서 이 순서로 확장한다.
 
-카메라가 허용된 기존 설치는 Onboarding을 건너뛸 수 있으며, 완료 상태는 앱 재실행 간에 유지되는 app-level flag로 추적한다.
+Onboarding은 완료 기록이 없고 Camera, Microphone, Photos Add 가운데 하나라도 아직 결정되지 않은 경우에 표시하고 세 권한이 모두 결정되어 있으면 건너뛰며(ADR-033), 완료 상태는 앱 재실행 간에 유지되는 app-level flag로 추적한다.
 
 Onboarding은 첫 실행에서만 강하게 제시되며, 앱 전체에서 반복되지 않는다.
 
@@ -232,7 +232,7 @@ ADR-032에 따라 V1에는 별도의 New Vlog Action과 형식 선택 단계가 
 2. 첫 실행에서는 Permission Onboarding
 3. Portrait Camera 진입
 
-App Launch만으로 비어 있는 Project를 저장하지 않으며 새 Portrait Project의 정확한 생성 시점은 Recording / Capture 구현 Phase가 소유한다.
+App Launch만으로 비어 있는 Project를 저장하지 않으며 Camera 표시와 Recording 성공도 Project를 만들지 않고 Project는 Projects 화면의 영상 선택이 Commit될 때만 만들어진다(ADR-033).
 
 사용자가 촬영 전에 입력해야 하는 필수 Text Field는 두지 않는다.
 
@@ -294,7 +294,9 @@ Orientation mismatch 상태를 오류처럼 강하게 표현하지 않는다.
 
 9:16 Project는 Portrait Posture, 16:9 Project는 Landscape Left 또는 Landscape Right에서 Recording을 시작할 수 있다.
 
-Face Up, Face Down, Unknown 또는 아직 안정적으로 판단할 수 없는 Orientation에서는 새 Recording을 시작하지 않는다.
+Face Up, Face Down, Unknown 또는 아직 안정적으로 판단할 수 없는 Orientation에서는 새 Recording을 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.)
+
+Shutter는 이 판정에 따라 활성 / 비활성으로 표시되고 Tap도 같은 판정을 쓴다: 새로 실행한 직후에는 기기를 세워 물리적 Portrait가 확인될 때 활성화되며, Face Up / Face Down이나 전환 밖의 Unknown 상태에서는 `Rotate your iPhone` 안내 없이 비활성으로 남는다.
 
 Recording을 시작할 수 없는 상태임은 이해 가능해야 하지만 Project Aspect Ratio를 바꾸거나 Camera를 자동 회전시키지 않고 quiet / subtle / content-first Rotate Device Guidance를 제공한다.
 
@@ -318,7 +320,7 @@ ADR-032에 따라 V1 Camera는 Portrait 9:16 전용이며 Camera가 기본 Appli
 
 Splash / Onboarding 단계에서 Camera Foundation 준비가 완료되어도 Camera Preview는 실제 Camera 진입 전에 시작하지 않는다.
 
-출력 비율은 Project Orientation을 기준으로 소프트 가이드나 외곽 틴트로 표시하여 프레이밍 의도를 유지한다.
+Camera Surface는 9:16 Framing Guide나 외곽 Dim 없이 Edge-to-edge Live Preview를 사용하며 Portrait 9:16은 내부 Output Policy로만 유지한다(ADR-032 Phase 3 Physical Gate Resolution).
 
 ### Projects Access
 
@@ -337,21 +339,25 @@ Projects는 Native NavigationBar(중앙 Inline Title `프로젝트`, 시스템 B
 **공통 구조(순서 고정):** ① 작은 상단 Visual(~80pt Rounded Square, Radius 20, 장식용 / Tap 불가 / VoiceOver 제외) ② 상태별 Headline(title2 Semibold) ③ 상태별 Supporting Copy(subheadline, `.label`) ④ Compact Primary `+ 새 프로젝트 시작` ⑤ Quiet Secondary `기존 프로젝트 불러오기`. Supporting Copy → Primary 간격이 Primary → Secondary 간격보다 크며 두 Action은 하나의 선택 단위로 읽힌다.
 
 - **저장 Project 없음:** Visual = 중립 Placeholder(`tertiarySystemFill` + `film` Symbol). Headline `아직 프로젝트가 없어요`. Supporting `촬영한 순간들을 골라 / 첫 번째 Vlog를 만들어보세요.`. Primary Enabled, Secondary **Disabled**(같은 위치, 감소된 강조, 사용할 수 없음 Accessibility State).
-- **저장 Project 있음:** Visual = Project Representative Visual Contract — 이후 Thumbnail Slice가 ① Canonical Representative Project Thumbnail ② 첫 Usable Clip Thumbnail ③ Placeholder 우선순위로 공급하며(Aspect Fill, Rounded Square Clip), 공급되기 전에는 결정적으로 Placeholder를 사용하고 Thumbnail이 존재한다고 주장하지 않는다. Headline `이어서 만들래요?`. Supporting `마지막으로 저장한 프로젝트가 있어요.`. Primary / Secondary 모두 Enabled; Secondary는 List / Card / 추가 확인 없이 ProjectEditor를 직접 연다.
+- **저장 Project 있음:** Visual = Project Representative Visual Contract — 이후 Thumbnail Slice가 ① Canonical Representative Project Thumbnail ② 첫 Usable Clip Thumbnail ③ Placeholder 우선순위로 공급하며(Aspect Fill, Rounded Square Clip), 공급되기 전에는 결정적으로 Placeholder를 사용하고 Thumbnail이 존재한다고 주장하지 않는다. Headline `이어서 만들래요?`. Supporting `마지막으로 저장한 프로젝트가 있어요.`. Primary / Secondary 모두 Enabled; Secondary는 List / Card / 추가 확인 없이 ProjectEditor를 직접 연다. (2026-11-23 문서 대조: Representative Thumbnail은 Phase 5에서 구현되어 이 Visual에 공급된다 — `ff42ad2`.)
 - **Primary Style:** Compact Rounded Rectangle(Radius 16, ~260pt 폭, ≥52pt, Capsule / Edge-to-edge 아님), Decorative `plus` Symbol + Label(Accessibility Label은 `새 프로젝트 시작`). Background는 Light / Dark 동일한 Mellow Signature Gradient(§30 Mellow Signature Colors, `#FF8A65 → #FF7A45 → #FF5E3A` Horizontal), Foreground는 `plus`와 Label 모두 Near-black Signature Foreground. Glow / Shadow / Border / Gradient Animation 없음 — 이 CTA가 Appearance를 가로지르는 Brand Anchor다.
 - **Secondary Style:** Border / Background 없는 중앙 Text Button(subheadline Semibold, `.primary`, ≥44pt Target). Disabled는 같은 자리에서 감소된 강조(Contrast Audit 통과 수준)로 남고 VoiceOver가 사용할 수 없음을 알린다. Destructive Styling은 대체 확인 Alert에만 있다.
 - **표시하지 않음:** `최근 프로젝트` / `마지막 프로젝트` Section, Project Card, Project 날짜 / 이름, Clip 수, 길이, `이어서 편집`, Recent List / Grid, Caption / Badge / Overlay, Illustration, Dashboard.
-- VoiceOver 순서: Navigation → Headline → Supporting → `새 프로젝트 시작` → `기존 프로젝트 불러오기`. 화면 Copy는 임시 Korean V1 Copy이며 Localization은 이후 Polish다.
+- **Project 삭제(ADR-036 Revision 1, 2026-11-23):** 저장 Project가 있을 때만 Navigation Bar Trailing에 `더 보기` Menu가 나타나고 그 안에 `프로젝트 삭제`가 있다(22절). 두 Primary 선택의 위치와 Style은 그대로다.
+- VoiceOver 순서: Navigation → Headline → Supporting → `새 프로젝트 시작` → `기존 프로젝트 불러오기`. 화면 Copy는 임시 Korean V1 Copy이며 Localization은 이후 Polish다. (2026-11-24 갱신, ADR-051: V1은 English와 Korean을 지원하며 이 Korean Copy는 Korean App 언어의 문구로 유지되고 English에서는 `Start New Project` / `Load Existing Project`로 표시된다.)
 
 ### Primary Controls
 
 Control은 미리보기 위에 오버레이로 배치한다.
 
-- Record
+- Record(Shutter)
+- 최대 Duration Picker(1s–5s, 기본 3s)
 - Front / Rear Camera Switch
-- Recorded Clips 진입
-- Import Video
-- Back 또는 Project Exit
+- Projects(Upper Trailing)
+- `mic.slash` 상태 Control(Microphone을 사용할 수 없을 때만, Upper Leading)
+- Latest-capture Slot(좌하단, Tap 동작 없음 — ADR-041)
+
+Root Camera에는 Back, Import Video와 Recorded Clips 진입을 두지 않는다(ADR-033 / ADR-041).
 
 Primary Record Button은 촬영 화면에서 가장 명확한 Action이어야 한다.
 
@@ -383,7 +389,7 @@ Mirror Toggle은 MVP에서 제공하지 않는다.
 
 Camera는 `1s / 2s / 3s / 4s / 5s` 최대 Recording Duration을 제공하고 기본 선택은 `3s`다.
 
-선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다.
+선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다. 마지막으로 선택한 값은 App-level Camera Preference로 기억되어 다음 실행에서도 유지되며, 저장된 유효한 선택이 없으면 3초다(ADR-029 Clarification 2026-11-24).
 
 Preset은 정확한 Output 길이를 강제하지 않으며 3s 선택 후 1.4초에 수동 종료할 수 있다.
 
@@ -399,7 +405,7 @@ Microphone이 Denied / Restricted이면 `mic.slash` 형태의 조용한 Muted �
 
 ## 13. Recording Feedback
 
-Record Button 주변에 선택한 최대 Duration Recording Progress를 표현하는 Circular Progress 형태를 우선 검토한다.
+Record Button 주변에 선택한 최대 Duration Recording Progress를 표현하는 Circular Progress 형태를 우선 검토한다. (구현됨: Shutter 주변 Progress Ring이며 숫자 Timer는 표시하지 않는다 — ADR-033.)
 
 Progress 표현은 Timer를 읽지 않아도 촬영 종료가 가까워지고 있음을 직관적으로 알 수 있게 해야 한다.
 
@@ -435,30 +441,49 @@ Rear Zoom은 Front / Rear Camera Switching과 다른 Interaction이며 Recording
 
 Import 기능은 Camera 촬영보다 숨겨져서는 안 되지만 Record Button보다 높은 시각적 우선순위를 갖지 않는다.
 
+다중 선택 PhotosPicker(Select Clips, Editor Add)는 선택한 영상마다 선택 순서 번호 배지를 표시하는 Ordered Selection(`selectionBehavior: .ordered`)을 사용하며, 선택을 해제했다가 다시 선택한 영상은 마지막 번호를 받고 그 최종 번호 순서가 Clip 순서가 된다(ADR-037 Picker 선택 순서).
+
+Replace(`클립 교체`)는 영상 하나만 고르므로 기존 단일 선택 동작을 유지하고 번호 배지를 쓰지 않는다.
+
+번호 배지와 순서 표시는 System PhotosPicker가 그리며 Mellow는 별도 선택 UI, 선택 수 제한, 확인 단계를 추가하지 않는다.
+
 ADR-042에 따라 Photos에서 선택한 영상은 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들인다.
 
 1.0초보다 짧거나 5.0초보다 긴 영상은 가져오지 않으며 Segment Selection 화면을 두지 않는다. System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 범위 밖 영상을 탭할 수 있고, Mellow는 Metadata 검사 후 거부하며 프로젝트와 Photos 원본을 변경하지 않는다. 단일 항목 / Replace 후보의 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 의미상 별개). 다중 선택(Select Clips / Add)에서는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지로 계속 진행하며 항목별 반복 Alert 대신 통합 안내를 한 번 표시한다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`(항목 개수 표현 없음). 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. 읽을 수 없거나 지원하지 않는 영상이 섞인 경우의 안내는 아래 Normalization-required Import Presentation(ADR-042 Revision 4)을 따른다. 안내는 Select Clips / Add / Replace 세 경로에서 동일하다.
 
 범위 안의 영상은 전체 영상이 그대로 Clip이 된다.
 
-### Normalization-required Import Presentation — ADR-042 Revision 4 (2026-09-17 승인, Phase 6 구현 요구)
+### Normalization-required Import Presentation — ADR-042 Revision 4 (2026-09-17 승인; 2026-10-06 Production 연결, iPhone 12 확인 대기)
 
-ADR-043 Revision 1에 따라 세로 형식이 아닌 영상(preferredTransform 적용 후 `presentationHeight > presentationWidth`가 아닌 가로 / 정사각형 영상)은 V1 미지원이며 Preflight에서 제외된다. 가로와 정사각형을 구분한 안내는 없고 하나의 Non-portrait Copy만 사용한다: 다중 선택에서 세로 형식이 아닌 영상만 제외되었으면 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.`를 한 번(개수 표시 없음), 단일 후보 선택 / Replace 후보가 세로 형식이 아니면 `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.`를 표시하고 기존 Clip을 보존하며, 길이 / Invalid 복합 사유는 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`를 사용한다. 취소 / 실패는 여전히 제외 안내보다 우선한다. 일반 iPhone 세로 촬영본은 자연 크기가 가로여도 세로 영상이다. 이 안내는 승인되었으나 아직 구현되지 않았다.
+ADR-043 Revision 1에 따라 세로 형식이 아닌 영상(preferredTransform 적용 후 `presentationHeight > presentationWidth`가 아닌 가로 / 정사각형 영상)은 V1 미지원이며 Preflight에서 제외된다. 가로와 정사각형을 구분한 안내는 없고 하나의 Non-portrait Copy만 사용한다: 다중 선택에서 세로 형식이 아닌 영상만 제외되었으면 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.`를 한 번(개수 표시 없음), 단일 후보 선택 / Replace 후보가 세로 형식이 아니면 `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.`를 표시하고 기존 Clip을 보존하며, 길이 / Invalid 복합 사유는 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`를 사용한다. 취소 / 실패는 여전히 제외 안내보다 우선한다. 일반 iPhone 세로 촬영본은 자연 크기가 가로여도 세로 영상이다. 이 안내는 2026-10-06부터 Production에서 동작한다(`f61e66b` · `a38817d`).
 
-Phase-5-ready가 아닌 1.0–5.0초 세로 영상(4K / HDR / Dolby Vision / 30 fps 초과)이 Accepted Set에 하나라도 있으면 선택 / 제외 직후 확인 화면 없이 Preparation을 자동으로 시작하고 **Blocking Preparation Sheet**를 표시한다.
+Phase-5-ready가 아닌 1.0–5.0초 세로 영상(4K / HDR / Dolby Vision / 30 fps 초과 / AAC가 아닌 Audio)이 Accepted Set에 하나라도 있으면 선택 / 제외 직후 확인 화면 없이 Preparation을 자동으로 시작하고 **Blocking Preparation Sheet**를 표시한다.
 
 - Sheet Title `영상을 준비하고 있어요`, Message `잠시만 기다려주세요.`, 가시적 Progress, 다중 항목이면 현재 위치를 `2/5` 형태로 표시, Button `취소` 하나.
 - Accepted Set 전체가 Phase-5-ready이면 Sheet를 표시하지 않는다.
 - 완전 성공 시 Sheet를 자동으로 닫고 Project 생성 / Add / Replace를 완료하며, 사전에 제외된 항목이 있었다면 통합 제외 안내를 한 번 표시한다. 별도 성공 Alert는 없다.
 - `취소`: Operation을 취소하고 임시 / 부분 생성 파일을 모두 제거하며 Project를 만들거나 바꾸지 않고(Replace의 기존 Clip 보존) 제외 성공 안내를 보이지 않은 채 사전 Operation UI로 복귀한다.
 - Runtime Preparation 실패(Preflight를 통과한 뒤 실패): Alert Title `영상을 준비하지 못했어요`, Message `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.`, Primary `다시 시도`, Secondary `취소`. 부분 집합을 Commit하지 않고 파일을 정리하며 Project는 무변경이다. `다시 시도`는 같은 Accepted Set을 다시 시도하고 `취소`는 정리 후 종료한다.
-- Storage 부족 Preflight(Media 생성 전): Alert Title `저장 공간이 부족해요`, Message `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.`, Action `확인`. Settings Deep Link 없음. Project / Media 무변경.
-- 단일 항목 / Replace 후보가 Preflight에서 판별된 Unreadable / Unsupported(실제 Container가 QuickTime이 아닌 MP4 등 포함)일 때: `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`(ADR-044 Revision 1; Replace는 기존 Clip 보존, MP4 전용 Alert 없음, 승인 · 미구현).
+- Storage 부족 Preflight(Media 생성 전): Alert Title `저장 공간이 부족해요`, Message `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.`, Action `확인`. Settings Deep Link 없음. Project / Media 무변경. — **명확화(2026-11-23, 소유자 승인 — ADR-050 OC-6 Option 2):** C0 통과 뒤 Accepted Set이 생기기 전에 Mellow의 Transfer 복사본 쓰기가 확인된 공간 부족 오류로 실패한 경우에도 같은 Title · Message · `확인`을 그대로 쓰고 Operation을 끝낸다(부분 복사본과 Workspace 정리, Project 무변경, Photos에서 다시 선택).
+- 단일 항목 / Replace 후보가 Preflight에서 판별된 Unreadable / Unsupported(실제 Container가 QuickTime이 아닌 MP4 등 포함)일 때: `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`(ADR-044 Revision 1; Replace는 기존 Clip 보존, MP4 전용 Alert 없음).
 - 다중 선택에서 Preflight에서 판별된 Unreadable / Unsupported 항목(ADR-044: 실제 Container가 QuickTime이 아닌 MP4 등 포함 — MP4 전용 Alert 없음)만 제외되었을 때: `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`. Duration 사유와 복합이면 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`(Revision 3의 Duration 복합 안내와 Title이 같고 Message가 다르다). ADR-048(2026-09-30): 짝수 정렬 후 세로가 아니게 되는 거의 정사각형 세로 영상(예: 1080×1081)과 Audio 정보를 신뢰성 있게 읽을 수 없거나 모순된 영상도 이 Unreadable / Unsupported 범주의 기존 Copy를 그대로 사용하며(단일 / Replace 후보는 `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`) 새 문구 · Audio 전용 Alert · Non-portrait Copy를 쓰지 않는다. AAC가 아닌 Audio 변환은 사용자에게 별도로 안내하지 않는다.
 - 우선순위: 완료된 선택 Operation당 통합 제외 안내는 최대 1회이며 항목 개수 표현이 없다. 취소 / 실패가 발생하면 제외 성공 안내를 표시하지 않는다.
 - Accessibility: Sheet / Alert / 통합 안내는 33절 기준을 따른다 — Title / Message / Button의 VoiceOver Label, Sheet 표시 · Progress 갱신 · 완료 / 실패의 Announcement, `2/5`의 읽기 가능한 Label, 44pt Touch Target, Dynamic Type, Color-only가 아닌 상태 표현, Reduce Motion 시 Progress Animation 축소.
 
-Preparation Sheet, 취소, Retry, Storage 부족 안내, Invalid Filtering, 통합 안내는 모두 아직 Production 코드에 없으며 Phase 6 구현 요구사항이다.
+Preparation Sheet, 취소, Retry, Storage 부족 안내, Invalid Filtering, 통합 안내는 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에서 동작한다(`f61e66b` · `a38817d`; iPhone 12 확인은 Phase 6 Gate에 남아 있다).
+
+**구현된 추가 Presentation(2026-11-23 문서 대조; 근거는 ADR-050 050-C / 050-D의 승인 항목과 Production 코드):**
+
+- Navigation: 영상 선택부터 작업 종결까지(`다시 시도` 대기 포함) Back과 다른 변경 Action을 막으며 준비 중에는 `취소`가 유일한 나가기다. `취소`를 누른 뒤 정리가 끝날 때까지 `취소`는 비활성화된다(D7b 4항).
+- Retry 전 Storage 부족(CR): Title `저장 공간이 부족해요`, Message `기기의 저장 공간을 확보한 후 다시 시도해주세요.`, `다시 시도` / `취소`.
+- Target 확인 불가: Title `프로젝트를 확인하지 못했어요`, Message `잠시 후 다시 시도해주세요.`, `다시 시도` / `취소`(D7b 1항).
+- 보존한 영상을 더 쓸 수 없음: Title `영상을 다시 선택해주세요`, Message `선택한 영상을 더 이상 사용할 수 없어요.`, `확인`(D7b 1항).
+- 정리 미확인: Title `영상을 준비하지 못했어요`, Message `프로젝트에 변경사항이 저장되지 않았어요. 영상을 다시 선택해주세요.`, `확인`, `다시 시도` 없음(D7a 5항).
+- Select Clips의 그 밖의 Save 전 준비 실패: `영상을 준비하지 못했어요` / `영상을 다시 선택해주세요.` / `확인`(D8.5b).
+- Select Clips 대체 대상 무효: `프로젝트를 교체하지 못했어요` / `교체하려던 프로젝트를 찾을 수 없어요.` / `확인`(D8.5b).
+- 저장 결과를 확인할 수 없음: `저장 확인이 필요해요` 또는 `저장 결과를 확인하지 못했어요`를 표시한다; Editor는 모든 변경을 막고 `프로젝트 화면으로` Action만 제공한다(D8.5a / D8.5c).
+- Projects 화면이 저장 Project를 읽지 못함: Headline `프로젝트를 불러오지 못했어요`, `저장된 프로젝트를 확인할 수 없어요. 다시 불러와주세요.`, Action `다시 불러오기`; `새 프로젝트 시작`은 비활성화된다(D8.5a P5 / D8.5b).
+- Transfer 복사 중 확인된 공간 부족: 위 Storage 부족 Preflight와 같은 문구와 `확인`(OC-6 Option 2).
 
 ---
 
@@ -494,7 +519,7 @@ MVP의 기본 동작은 **Fill + Crop**을 사용한다.
 
 Project Screen / Lightweight Editor는 현재 Vlog를 구성하는 Clip을 관리하는 공간이다.
 
-ADR-032 이후 V1 구조는 Portrait Camera → Short Clip Capture → Clip Review / Management → Editor → Export를 하나의 Persisted Vlog Project 안에서 연결한다.
+ADR-033 이후 V1 구조는 Portrait Camera → Clip 촬영과 Photos 저장 → Projects → 영상 선택으로 Project 구성 → Editor → Export이며 Camera Recording은 Project에 속하지 않고 Projects → Editor → Export만 같은 Persisted Vlog Project 안에서 연결된다.
 
 Camera Chrome은 두 Affordance를 분리한다(ADR-041): Upper-trailing `Projects`(§11 Projects Access)가 저장 Project 접근이고, 좌하단 Compact Content Slot(38 × 64pt)은 Direct-capture 피드백 — 현재 Session의 마지막 성공 Recording Thumbnail(`Last recording preview`) 또는 빈 Content(`Project content, empty`) — 이며 Non-navigable이다. 좌하단 Slot은 저장 Project Representative나 Editor 바로가기가 아니다. Latest Capture Review는 별도 Gate(ADR-041 §6) 전까지 구현하지 않는다.
 
@@ -506,7 +531,7 @@ Clip Thumbnail의 Single Tap은 선택이며 Text Entry를 바로 열지 않는�
 
 Long Press + Drag로 순서를 바꾸고 Move Earlier / Move Later와 같은 Non-drag Accessibility 대안을 제공한다.
 
-Trim / Text / Delete는 명시적인 Clip Action이다. Add Clip은 ADR-037에 따라 System PhotosPicker를 열어 Phase-5-ready Media를 현재 Project 끝에 추가하며 Camera를 열지 않는다(Camera로 촬영한 Clip은 Photos 저장 후 같은 경로로 추가한다). 각 기능은 기존 Owning Phase에서 구현한다.
+Trim / Text / Delete는 명시적인 Clip Action이다. Add Clip은 ADR-037에 따라 System PhotosPicker를 열어 가져올 수 있는 영상을(필요하면 준비를 거쳐) 현재 Project 끝에 추가하며 Camera를 열지 않는다(Camera로 촬영한 Clip은 Photos 저장 후 같은 경로로 추가한다). 각 기능은 기존 Owning Phase에서 구현한다.
 
 Final Output의 정확한 Label과 동작은 Export Phase에서 결정하며 Toolbar Geometry를 이 결정에서 고정하지 않는다.
 
@@ -525,7 +550,7 @@ Final Output의 정확한 Label과 동작은 Export Phase에서 결정하며 Too
 
 전문적인 Video Timeline Interface를 그대로 복제하지 않는다.
 
-0 Clip Project는 Recording과 Video Import를 시작할 수 있지만 Full Preview와 Export는 사용할 수 없음을 Error Screen이 아닌 정상적인 Project 상태로 전달한다.
+0 Clip Project는 Editor의 클립 추가(Photos Video Import)를 시작할 수 있지만 Full Preview와 Export는 사용할 수 없음을 Error Screen이 아닌 정상적인 Project 상태로 전달한다.
 
 0 Clip Project에는 Individual Clip Preview 대상도 없음을 정상적인 Project 상태로 전달한다.
 
@@ -559,15 +584,15 @@ Unavailable 상태의 정확한 Icon, Thumbnail Placeholder, Label, Color, Butto
 
 아래 Phase 5 STEP 항목의 "Physical Review Pending" 표기는 각 STEP 구현 시점의 역사 기록이다. Phase 5는 2026-09-17 `main`(`ff42ad2`)에 병합되어 완료되었으며 이 표기는 Active Blocker가 아니다.
 
-Phase 5 STEP 8 Editor Baseline(V4.1 Full-canvas Timeline, 승인 2026-09-15 — Simulator Visual Review + LunaTestphone Physical Review): ProjectEditor는 앱의 Light / Dark Appearance와 무관하게 Editor 전용 Dark Media Workspace(Black Canvas, Dark Elevated Dock, Light Foreground)를 사용한다 — Projects는 일반 App Surface, Editor는 집중형 작업 공간이며 Global Appearance는 바꾸지 않는다. 구성은 Native Navigation(`Back` / `Project`) → Navigation과 Dock 사이의 모든 Flexible 공간을 차지하는 Full Preview Canvas(Workspace와 같은 Black, Card / 가시 경계 없음, 좌우 Inset ≈ 4pt, 상하 Gap 8pt) → Compact Bottom Timeline Dock(≈100pt, 좌우 여백 10pt, Radius 20, Bottom Safe-area 위 6pt)이다. Canvas는 Overlay 가능한 ZStack이며 이후 Project Media는 Canvas 안에 9:16 `aspectRatio(.fit)`으로 놓이고, 이후 Text / Sticker 등 Editor Control은 Canvas 위에 Overlay로 얹혀 Preview 크기를 줄이지 않는다(이번 STEP에서는 어떤 Control도 렌더링하지 않으며 Text / Sticker 기능은 존재하지 않는다). STEP 8의 Canvas는 Placeholder Shell로 희미한 `film` Glyph만 보이고 Engineering Copy가 없으며 Accessibility는 `Preview, selected clip N`이다. Dock 안의 Clip Navigation은 Leading 정렬 Ordered Timeline / Filmstrip으로 좌 → 우 논리 순서를 유지하고 짧은 Project를 중앙 정렬하지 않으며 넘치면 Horizontal Scroll한다. Dock에는 Heading이 없고 `Total 7.0s`는 Dock 우상단의 Caption2 Secondary Metadata다. Cell은 44 × 78pt 9:16(Radius 7, 간격 4pt) Aspect Fill Thumbnail이고 Duration은 Cell 우하단의 작은 불투명 Near-black Tag(`3.0s`, Caption2 Monospaced, Decorative — Accessibility Label이 Duration을 말함)로 표시한다. 선택 Clip은 Mellow Signature Orange 500 Outline 2pt + Accessibility Selected State(Checkmark / Scale / Lift / Glow 없음, Geometry 고정), 비선택은 Quiet Hairline이다. Production Timeline은 Dock의 Leading Inset(10pt)에서 바로 시작하며 Dead Add Control이나 빈 Slot을 두지 않는다. 이후 Leading `+`(Add Clip, 40pt Circle)은 ADR-037에 따라 System PhotosPicker로 Media 선택을 열어 Phase-5-ready Clip을 현재 Project 끝에 추가하며, 기능이 구현된 뒤에만 Production에 나타나고 같은 Timeline HStack 앞에 Prepend된다(DEBUG Build만 `+` Reference Visual을 Staging하며 `-uiTestProductionTimeline`이 Release 표현을 재현한다). Reorder는 같은 Timeline에서 Long Press + Horizontal Drag로 구현하며(아래 STEP 9 Reorder Interaction) Clip Identity는 Stable Clip ID, Cell Geometry는 고정이다. Thumbnail 생성 실패 Cell은 같은 크기 / Radius / 위치에 Neutral Dark Surface + `film` Symbol + Duration Tag를 유지한다(ADR-026 Unavailable Replace / Delete UX는 별도 Slice).
+Phase 5 STEP 8 Editor Baseline(V4.1 Full-canvas Timeline, 승인 2026-09-15 — Simulator Visual Review + iPhone 12 테스트 기기 Physical Review): ProjectEditor는 앱의 Light / Dark Appearance와 무관하게 Editor 전용 Dark Media Workspace(Black Canvas, Dark Elevated Dock, Light Foreground)를 사용한다 — Projects는 일반 App Surface, Editor는 집중형 작업 공간이며 Global Appearance는 바꾸지 않는다. 구성은 Native Navigation(`Back` / `Project`) → Navigation과 Dock 사이의 모든 Flexible 공간을 차지하는 Full Preview Canvas(Workspace와 같은 Black, Card / 가시 경계 없음, 좌우 Inset ≈ 4pt, 상하 Gap 8pt) → Compact Bottom Timeline Dock(≈100pt, 좌우 여백 10pt, Radius 20, Bottom Safe-area 위 6pt)이다. Canvas는 Overlay 가능한 ZStack이며 이후 Project Media는 Canvas 안에 9:16 `aspectRatio(.fit)`으로 놓이고, 이후 Text / Sticker 등 Editor Control은 Canvas 위에 Overlay로 얹혀 Preview 크기를 줄이지 않는다(이번 STEP에서는 어떤 Control도 렌더링하지 않으며 Text / Sticker 기능은 존재하지 않는다). STEP 8의 Canvas는 Placeholder Shell로 희미한 `film` Glyph만 보이고 Engineering Copy가 없으며 Accessibility는 `Preview, selected clip N`이다. Dock 안의 Clip Navigation은 Leading 정렬 Ordered Timeline / Filmstrip으로 좌 → 우 논리 순서를 유지하고 짧은 Project를 중앙 정렬하지 않으며 넘치면 Horizontal Scroll한다. Dock에는 Heading이 없고 `Total 7.0s`는 Dock 우상단의 Caption2 Secondary Metadata다. Cell은 44 × 78pt 9:16(Radius 7, 간격 4pt) Aspect Fill Thumbnail이고 Duration은 Cell 우하단의 작은 불투명 Near-black Tag(`3.0s`, Caption2 Monospaced, Decorative — Accessibility Label이 Duration을 말함)로 표시한다. 선택 Clip은 Mellow Signature Orange 500 Outline 2pt + Accessibility Selected State(Checkmark / Scale / Lift / Glow 없음, Geometry 고정), 비선택은 Quiet Hairline이다. Production Timeline은 Dock의 Leading Inset(10pt)에서 바로 시작하며 Dead Add Control이나 빈 Slot을 두지 않는다. 이후 Leading `+`(Add Clip, 40pt Circle)은 ADR-037에 따라 System PhotosPicker로 Media 선택을 열어 Phase-5-ready Clip을 현재 Project 끝에 추가하며, 기능이 구현된 뒤에만 Production에 나타나고 같은 Timeline HStack 앞에 Prepend된다(DEBUG Build만 `+` Reference Visual을 Staging하며 `-uiTestProductionTimeline`이 Release 표현을 재현한다). Reorder는 같은 Timeline에서 Long Press + Horizontal Drag로 구현하며(아래 STEP 9 Reorder Interaction) Clip Identity는 Stable Clip ID, Cell Geometry는 고정이다. Thumbnail 생성 실패 Cell은 같은 크기 / Radius / 위치에 Neutral Dark Surface + `film` Symbol + Duration Tag를 유지한다(ADR-026 Unavailable Replace / Delete UX는 별도 Slice).
 
-Phase 5 STEP 9 Reorder Interaction(V4.1 Timeline, 2026-09-16 구현 — Physical Review Pending): Short Tap은 선택만 한다(절대 Drag를 시작하지 않는다). Long Press **0.4초**(가만히 누름, 이동 허용 10pt)가 Reorder Mode를 활성화하며 이때 **가벼운 Impact Haptic 한 번**(`sensoryFeedback(.impact(weight: .light))`)이 울리고 해당 Clip이 선택되며 살짝 들린다(Scale 1.05 + 부드러운 그림자, Opacity 유지, 이웃 위에 표시; 이 Lift는 Drag 중에만 존재하고 Drop 시 정확한 44 × 78 Cell Geometry로 돌아온다 — Glow / Pulse 없음). 이어지는 Horizontal Drag에서 Clip은 손가락을 따라가고(Timeline 양 끝 밖으로는 나가지 않음) 들린 Clip의 중심이 다른 Slot의 중점을 지날 때 이웃 Clip이 부드럽게 자리를 내준다(STEP 9.1 Motion: Reflow `.spring(response: 0.28, dampingFraction: 0.86)`, Drop / Cancel Settle `.spring(response: 0.24, dampingFraction: 0.9)`, Lift Scale / Shadow만 `.spring(response: 0.2, dampingFraction: 0.9)`; Drag 위치 자체는 절대 Animate하지 않아 손가락과 1:1이며 Reduce Motion 시 Animation 없음). 별도의 삽입 Bar / Badge / 번호는 없으며 Live Preview Order 자체가 Insertion Feedback이다. Drop은 최종 순서를 한 번 Commit하고 Autosave한다(Save Button 없음, 완료 Haptic 없음); 같은 자리에 놓으면 아무것도 쓰지 않는다. Drag 중 Timeline Viewport 좌우 **32pt** Edge Band에 손가락이 머물면 Timeline이 ≈180pt/s로 점진적으로 Auto-scroll하며 Band를 벗어나거나 끝에 닿으면 멈춘다(Drag 중 수동 Scroll은 비활성). 선택은 Clip Identity를 따른다 — Drop 후에도 옮긴 Clip이 선택 상태이며 Thumbnail은 Clip과 함께 이동한다(Regeneration 없음). Cancel / Interruption / 화면 이탈 시 Committed Order로 복귀하고 저장하지 않는다. 저장 실패 시 순서를 되돌린 뒤 Native Alert `순서를 저장하지 못했어요.` / `다시 시도해주세요.` / `확인`을 보여준다(Undo 없음, 다시 Reorder). Accessibility(VoiceOver / Switch Control)는 각 Cell의 Custom Action `앞으로 이동`(N → N-1, 첫 Clip에는 없음) / `뒤로 이동`(N → N+1, 마지막 Clip에는 없음)으로 같은 Reorder / Autosave 경로를 사용하며 성공 시 `N번째 위치로 이동`을 짧게 Announce한다.
+Phase 5 STEP 9 Reorder Interaction(V4.1 Timeline, 2026-09-16 구현 — Physical Review Pending): Short Tap은 선택만 한다(절대 Drag를 시작하지 않는다). Long Press **0.4초**(가만히 누름, 이동 허용 10pt)가 Reorder Mode를 활성화하며 이때 **가벼운 Impact Haptic 한 번**(`sensoryFeedback(.impact(weight: .light))`)이 울리고 해당 Clip이 선택되며 살짝 들린다(Scale 1.05 + 부드러운 그림자, Opacity 유지, 이웃 위에 표시; 이 Lift는 Drag 중에만 존재하고 Drop 시 정확한 44 × 78 Cell Geometry로 돌아온다 — Glow / Pulse 없음). 이어지는 Horizontal Drag에서 Clip은 손가락을 따라가고(Timeline 양 끝 밖으로는 나가지 않음) 들린 Clip의 중심이 다른 Slot의 중점을 지날 때 이웃 Clip이 부드럽게 자리를 내준다(STEP 9.1 Motion: Reflow `.spring(response: 0.28, dampingFraction: 0.86)`, Drop / Cancel Settle `.spring(response: 0.24, dampingFraction: 0.9)`, Lift Scale / Shadow만 `.spring(response: 0.2, dampingFraction: 0.9)`; Drag 위치 자체는 절대 Animate하지 않아 손가락과 1:1이며 Reduce Motion 시 Animation 없음). 별도의 삽입 Bar / Badge / 번호는 없으며 Live Preview Order 자체가 Insertion Feedback이다. Drop은 최종 순서를 한 번 Commit하고 Autosave한다(Save Button 없음, 완료 Haptic 없음); 같은 자리에 놓으면 아무것도 쓰지 않는다. (2026-10-07 개정, D8.5c: Drop한 Clip은 저장이 확인되는 동안 놓은 자리에 Settle하고 그대로 표시되며 확인된 순서로 되돌아갔다가 다시 옮겨지는 Snap-back은 없다; 이 표시는 저장 대기 동안의 표시 전용 순서이고 확인된 Project State는 `completed`에서만 바뀐다 — 20절.) Drag 중 Timeline Viewport 좌우 **32pt** Edge Band에 손가락이 머물면 Timeline이 ≈180pt/s로 점진적으로 Auto-scroll하며 Band를 벗어나거나 끝에 닿으면 멈춘다(Drag 중 수동 Scroll은 비활성). 선택은 Clip Identity를 따른다 — Drop 후에도 옮긴 Clip이 선택 상태이며 Thumbnail은 Clip과 함께 이동한다(Regeneration 없음). Cancel / Interruption / 화면 이탈 시 Committed Order로 복귀하고 저장하지 않는다. 저장 실패 시 순서를 되돌린 뒤 Native Alert `순서를 저장하지 못했어요.` / `다시 시도해주세요.` / `확인`을 보여준다(Undo 없음, 다시 Reorder). Accessibility(VoiceOver / Switch Control)는 각 Cell의 Custom Action `앞으로 이동`(N → N-1, 첫 Clip에는 없음) / `뒤로 이동`(N → N+1, 마지막 Clip에는 없음)으로 같은 Reorder / Autosave 경로를 사용하며 성공 시 `N번째 위치로 이동`을 짧게 Announce한다. (2026-11-23 문서 대조: 저장 실패 문구는 ADR-050 D8.5c로 바뀌었다 — Reorder / Delete / Undo / Redo의 저장 실패(확인된 이전 상태)는 `변경사항을 저장하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`을 보여주며 `순서를 저장하지 못했어요.`는 더 이상 표시되지 않는다(`8e06ece`).)
 
-Phase 5 STEP 11 Add Clips(V4.1 Timeline, ADR-037, 2026-09-16 구현 — Physical Review Pending): Dock Leading의 `+`(승인된 40pt Circle, 44pt Target, Accessibility Label `클립 추가`, Hint `사진 보관함에서 프로젝트에 클립을 추가합니다.`)는 이제 Production Action이며 Timeline은 그 바로 뒤(Leading Inset 10 + 40 + 8)에서 시작한다. 탭 → System PhotosPicker(Video, 다중 선택) → 전부 Phase-5-ready일 때만 현재 Project 끝에 Picker 순서로 Append, 첫 번째 새 Clip 선택, Total 증가, Undo Enabled. Batch가 진행되는 동안 `+`는 Disabled + Progress 표시이고 Reorder / Delete / Undo / Redo도 Disabled다. Cancel은 조용히 아무것도 바꾸지 않으며 Non-ready / Invalid / Storage / 실패는 Select Clips와 같은 Typed Alert 한 번(공통 `ProjectMediaValidationCopy`: 5초 초과는 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` — 5초 상한은 Mellow 제품 규칙이므로 "현재는" 같은 일시적 표현을 쓰지 않는다; HDR / 해상도 / Frame-rate / Orientation은 이후 Import 준비 대상이므로 "바로 사용할 수 없어요" 표현 유지 —, `클립을 추가하지 못했어요.`)으로 끝나고 Project는 그대로다. 한 Picker Session = 한 History Entry: Undo는 새 Clip 전부를 제거하고 Add 이전 Selection을 복원하며(Media는 보존), Redo는 같은 Clip을 같은 순서로 되살리고 첫 새 Clip을 다시 선택한다(Picker 재표시 없음). VoiceOver: 성공 시 `클립 N개를 추가했어요.`, Undo / Redo Hint `클립 추가 실행 취소` / `클립 추가 다시 실행`.
+Phase 5 STEP 11 Add Clips(V4.1 Timeline, ADR-037, 2026-09-16 구현 — Physical Review Pending): Dock Leading의 `+`(승인된 40pt Circle, 44pt Target, Accessibility Label `클립 추가`, Hint `사진 보관함에서 프로젝트에 클립을 추가합니다.`)는 이제 Production Action이며 Timeline은 그 바로 뒤(Leading Inset 10 + 40 + 8)에서 시작한다. 탭 → System PhotosPicker(Video, 다중 선택) → 전부 Phase-5-ready일 때만 현재 Project 끝에 Picker 순서로 Append, 첫 번째 새 Clip 선택, Total 증가, Undo Enabled. Batch가 진행되는 동안 `+`는 Disabled + Progress 표시이고 Reorder / Delete / Undo / Redo도 Disabled다. Cancel은 조용히 아무것도 바꾸지 않으며 Non-ready / Invalid / Storage / 실패는 Select Clips와 같은 Typed Alert 한 번(공통 `ProjectMediaValidationCopy`: 5초 초과는 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` — 5초 상한은 Mellow 제품 규칙이므로 "현재는" 같은 일시적 표현을 쓰지 않는다; HDR / 해상도 / Frame-rate / Orientation은 이후 Import 준비 대상이므로 "바로 사용할 수 없어요" 표현 유지 —, `클립을 추가하지 못했어요.`)으로 끝나고 Project는 그대로다. 한 Picker Session = 한 History Entry: Undo는 새 Clip 전부를 제거하고 Add 이전 Selection을 복원하며(Media는 보존), Redo는 같은 Clip을 같은 순서로 되살리고 첫 새 Clip을 다시 선택한다(Picker 재표시 없음). VoiceOver: 성공 시 `클립 N개를 추가했어요.`, Undo / Redo Hint `클립 추가 실행 취소` / `클립 추가 다시 실행`. (2026-11-23 문서 대조: Production `+`는 2026-10-06부터 Phase 6 경로를 쓴다(`a38817d`) — 조건에 맞지 않는 영상만 제외하고 나머지를 추가하며 준비가 필요한 영상은 15절의 Preparation Sheet로 준비한 뒤 함께 추가하고 통합 제외 안내를 한 번 보여준다. "전부 Phase-5-ready일 때만" 규칙과 `이 영상은 바로 사용할 수 없어요` / `다른 영상을 선택해주세요.` 안내는 Phase 6 서비스가 없는 Test 전용 구성에만 남아 있고 Production에서는 표시되지 않는다.)
 
-Phase 5 STEP 10 Delete + Session Undo / Redo(V4.1 Timeline, ADR-038, 2026-09-16 구현 — Physical Review Pending): Delete는 ADR-034 §3의 "선택 Clip의 명시적 Action"으로, Dock 우측 열에서 `Total` 아래 Bottom-trailing에 놓인 Compact `trash` Control(44 × 44pt, Accessibility Label `클립 삭제`)이다 — Thumbnail 위에 Trash를 두지 않고 Long Press Reorder와 섞지 않으며 Drag 중 / 저장 중 / 선택 없음이면 Disabled(흐림 + `사용할 수 없음`). 확인 Dialog는 없고(DESIGN §21) Undo가 안전 장치다. 탭 즉시 해당 Clip이 Timeline에서 사라지고 이웃이 자리를 채우며 Total이 줄고 Selection은 결정적으로 이동한다 — 삭제 Clip이 선택 상태였다면 같은 위치로 들어온 다음 Clip, 없으면 이전 Clip, 없으면 선택 없음; 선택 상태가 아니었다면 Selection 유지. **Undo / Redo는 Navigation Bar 우상단의 상시 Control**(`Back  Project  Undo Redo`; `arrow.uturn.backward` / `arrow.uturn.forward`, Symbol만, Native iOS 26 Glass Group, Accessibility Label `실행 취소` / `다시 실행`, Hint는 대상 편집을 말함 — `클립 삭제 실행 취소`, `클립 순서 변경 다시 실행`)로, History가 없거나 Commit / Drag 중이면 Disabled(System Disabled Tint, 어두운 Bar 위에서도 식별 가능)이며 중앙 `Project` Title, Preview Canvas, Dock Geometry를 건드리지 않는다. Delete Snackbar / Toast는 없다. History는 시간순 LIFO(Reorder + Delete, 이후 모든 편집)이고 Editor Session-local이다 — Editor를 떠나거나 재실행하면 Project는 마지막 Autosave 상태 그대로, Undo / Redo는 Disabled. Undo는 편집 전 State(Clip 집합 + Selection)를, Redo는 편집 후 State를 되돌려 각각 한 번 Autosave한다; Undo 뒤 새 편집은 Redo를 버린다. Selection: Reorder Undo는 옮긴 Clip을 유지, Delete Undo는 삭제했던 Clip을 다시 선택, Delete Redo는 삭제 직후 Selection을 복원, 유효하지 않으면 첫 Clip. 마지막 Clip을 삭제하면 Editor는 정상 빈 상태(ADR-026 Valid Draft)로 남는다 — Dock 유지, `Total 0.0s`, Preview `no clip selected`, Trash Disabled, Undo Enabled; Project를 자동 삭제하지 않는다. 저장 실패 Alert: Delete `클립을 삭제하지 못했어요.`, Undo `실행 취소하지 못했어요.`, Redo `다시 실행하지 못했어요.`(`다시 시도해주세요.` / `확인`) — 실패한 편집은 History에 들어가지 않고 실패한 Undo / Redo는 State와 Stack을 바꾸지 않는다. VoiceOver Announce: 삭제 후 `클립을 삭제했어요. 실행 취소할 수 있어요.`, Undo / Redo 후 `클립 삭제 실행 취소했어요.` / `클립 순서 변경 다시 실행했어요.`. Timer / Undo Window / Expiry Cleanup은 없다(ADR-038로 폐기). Phase 5 STEP 12A(ADR-039): Editor를 떠나는 Back은 항상 즉시 완료되고 Pending Clip의 물리 정리는 그 뒤 비동기로 진행되며, 정리 진행 / 실패를 보여주는 UI·Alert·Snackbar는 없다. 정리가 아직 진행 중일 때 같은 Project를 다시 열면 기존 Loading 상태(`Loading project`)가 잠깐 더 유지될 뿐 새 표현은 없다.
+Phase 5 STEP 10 Delete + Session Undo / Redo(V4.1 Timeline, ADR-038, 2026-09-16 구현 — Physical Review Pending): Delete는 ADR-034 §3의 "선택 Clip의 명시적 Action"으로, Dock 우측 열에서 `Total` 아래 Bottom-trailing에 놓인 Compact `trash` Control(44 × 44pt, Accessibility Label `클립 삭제`)이다 — Thumbnail 위에 Trash를 두지 않고 Long Press Reorder와 섞지 않으며 Drag 중 / 저장 중 / 선택 없음이면 Disabled(흐림 + `사용할 수 없음`). 확인 Dialog는 없고(DESIGN §21) Undo가 안전 장치다. 탭 즉시 해당 Clip이 Timeline에서 사라지고 이웃이 자리를 채우며 Total이 줄고 Selection은 결정적으로 이동한다 — 삭제 Clip이 선택 상태였다면 같은 위치로 들어온 다음 Clip, 없으면 이전 Clip, 없으면 선택 없음; 선택 상태가 아니었다면 Selection 유지. **Undo / Redo는 Navigation Bar 우상단의 상시 Control**(`Back  Project  Undo Redo`; `arrow.uturn.backward` / `arrow.uturn.forward`, Symbol만, Native iOS 26 Glass Group, Accessibility Label `실행 취소` / `다시 실행`, Hint는 대상 편집을 말함 — `클립 삭제 실행 취소`, `클립 순서 변경 다시 실행`)로, History가 없거나 Commit / Drag 중이면 Disabled(System Disabled Tint, 어두운 Bar 위에서도 식별 가능)이며 중앙 `Project` Title, Preview Canvas, Dock Geometry를 건드리지 않는다. Delete Snackbar / Toast는 없다. History는 시간순 LIFO(Reorder + Delete, 이후 모든 편집)이고 Editor Session-local이다 — Editor를 떠나거나 재실행하면 Project는 마지막 Autosave 상태 그대로, Undo / Redo는 Disabled. Undo는 편집 전 State(Clip 집합 + Selection)를, Redo는 편집 후 State를 되돌려 각각 한 번 Autosave한다; Undo 뒤 새 편집은 Redo를 버린다. Selection: Reorder Undo는 옮긴 Clip을 유지, Delete Undo는 삭제했던 Clip을 다시 선택, Delete Redo는 삭제 직후 Selection을 복원, 유효하지 않으면 첫 Clip. 마지막 Clip을 삭제하면 Editor는 정상 빈 상태(ADR-026 Valid Draft)로 남는다 — Dock 유지, `Total 0.0s`, Preview `no clip selected`, Trash Disabled, Undo Enabled; Project를 자동 삭제하지 않는다. 저장 실패 Alert: Delete `클립을 삭제하지 못했어요.`, Undo `실행 취소하지 못했어요.`, Redo `다시 실행하지 못했어요.`(`다시 시도해주세요.` / `확인`) — 실패한 편집은 History에 들어가지 않고 실패한 Undo / Redo는 State와 Stack을 바꾸지 않는다. VoiceOver Announce: 삭제 후 `클립을 삭제했어요. 실행 취소할 수 있어요.`, Undo / Redo 후 `클립 삭제 실행 취소했어요.` / `클립 순서 변경 다시 실행했어요.`. Timer / Undo Window / Expiry Cleanup은 없다(ADR-038로 폐기). Phase 5 STEP 12A(ADR-039): Editor를 떠나는 Back은 항상 즉시 완료되고 Pending Clip의 물리 정리는 그 뒤 비동기로 진행되며, 정리 진행 / 실패를 보여주는 UI·Alert·Snackbar는 없다. 정리가 아직 진행 중일 때 같은 Project를 다시 열면 기존 Loading 상태(`Loading project`)가 잠깐 더 유지될 뿐 새 표현은 없다. (2026-11-23 문서 대조: ADR-050 D8.5c 이후 Delete / Undo / Redo의 저장 실패는 `변경사항을 저장하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`이며 `클립을 삭제하지 못했어요.`는 더 이상 표시되지 않는다; `실행 취소하지 못했어요.` / `다시 실행하지 못했어요.`는 상태 복원 자체가 실패한 경우에만 남는다. 저장 결과를 확인할 수 없거나 저장된 상태가 Editor와 다르면 Editor는 잠기고 `프로젝트 화면으로` Action 하나만 있는 Alert(`저장 확인이 필요해요` / `저장 결과를 확인하지 못했어요` / `프로젝트를 다시 확인해주세요` / `프로젝트를 찾을 수 없어요`)를 보인다. "Back은 항상 즉시 완료"는 Pending Clip 정리를 기다리지 않는다는 뜻이며, 편집 Commit이나 Import가 진행되는 동안에는 Back이 숨겨진다(`8e06ece`, D7b 4항).)
 
-Phase 5 STEP 13 Unavailable Clip + Replace(V4.1 Timeline, ADR-040, 2026-09-16 구현 — Physical Review Pending): **Timeline Cell** — Project-owned 파일이 없는 Active Clip은 같은 44 × 78 Geometry, 같은 위치, 같은 Duration Tag, 같은 Signature Orange Selected Outline을 유지한 채 Neutral Dark Surface 위에 Secondary `video.slash` Glyph만 보인다(빨간 / Destructive 처리 없음, Cell 안 Text 없음, Geometry 확장 없음). 기존 Thumbnail 생성 실패 Cell(`film`)과는 다른 상태이며 서로 바꿔 쓰지 않는다. Accessibility Label은 `Clip N of M, X.Xs, unavailable`(Thumbnail 실패는 `…, thumbnail unavailable` 그대로), Selected Value / `앞으로 이동` / `뒤로 이동`은 그대로다. **Preview Shell** — 선택된 Clip이 Unavailable이면 기존 Full Preview Canvas(같은 Black, Card 없음) 중앙에 Secondary `video.slash`(30pt) → Headline `클립을 사용할 수 없어요`(Primary) → Subheadline `파일을 찾을 수 없어요.`(Secondary) → Capsule Button `클립 교체`(Dock Control Surface, Primary Text, 최소 44pt Target, Accessibility Hint `사진 보관함에서 이 클립을 교체합니다.`)를 세로로 보인다. Editor를 열 때 Alert / Modal은 없고 여러 Clip이 Unavailable이어도 각각 선택했을 때만 그 Shell을 본다. Healthy Clip 선택 시 Shell / Replace는 없다(Preview Accessibility Label `Preview, selected clip N`; Unavailable이면 `…, unavailable`). **Delete 관계** — Delete는 계속 Dock 우하단 Trash 하나이며 Shell에 두 번째 Delete를 두지 않는다. **Replace** — 탭 → System PhotosPicker(Video, 정확히 1개 선택) → Phase-5-ready이면 같은 자리에 새 Clip(새 Thumbnail, 자기 Duration), 새 Clip 선택, Total 갱신, Undo Enabled(Hint `클립 교체 실행 취소` / `클립 교체 다시 실행`), VoiceOver `클립을 교체했어요. 실행 취소할 수 있어요.`. 진행 중에는 Replace Button이 Progress를 보이고 `+` / Trash / Undo / Redo / Reorder가 Disabled다. Cancel은 조용히 아무것도 바꾸지 않고, Non-ready / Invalid / Storage는 Add와 같은 Typed Alert(`영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` 등), 그 밖의 실패는 `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`이며 Unavailable Clip은 그대로다. Undo Replace는 Unavailable Clip과 Shell을 되돌리고 Redo는 Picker 없이 같은 새 Clip을 되돌린다. Unavailable Clip의 Reorder / Delete / Undo / Redo는 STEP 9 / 10과 동일하다.
+Phase 5 STEP 13 Unavailable Clip + Replace(V4.1 Timeline, ADR-040, 2026-09-16 구현 — Physical Review Pending): **Timeline Cell** — Project-owned 파일이 없는 Active Clip은 같은 44 × 78 Geometry, 같은 위치, 같은 Duration Tag, 같은 Signature Orange Selected Outline을 유지한 채 Neutral Dark Surface 위에 Secondary `video.slash` Glyph만 보인다(빨간 / Destructive 처리 없음, Cell 안 Text 없음, Geometry 확장 없음). 기존 Thumbnail 생성 실패 Cell(`film`)과는 다른 상태이며 서로 바꿔 쓰지 않는다. Accessibility Label은 `Clip N of M, X.Xs, unavailable`(Thumbnail 실패는 `…, thumbnail unavailable` 그대로), Selected Value / `앞으로 이동` / `뒤로 이동`은 그대로다. **Preview Shell** — 선택된 Clip이 Unavailable이면 기존 Full Preview Canvas(같은 Black, Card 없음) 중앙에 Secondary `video.slash`(30pt) → Headline `클립을 사용할 수 없어요`(Primary) → Subheadline `파일을 찾을 수 없어요.`(Secondary) → Capsule Button `클립 교체`(Dock Control Surface, Primary Text, 최소 44pt Target, Accessibility Hint `사진 보관함에서 이 클립을 교체합니다.`)를 세로로 보인다. Editor를 열 때 Alert / Modal은 없고 여러 Clip이 Unavailable이어도 각각 선택했을 때만 그 Shell을 본다. Healthy Clip 선택 시 Shell / Replace는 없다(Preview Accessibility Label `Preview, selected clip N`; Unavailable이면 `…, unavailable`). **Delete 관계** — Delete는 계속 Dock 우하단 Trash 하나이며 Shell에 두 번째 Delete를 두지 않는다. **Replace** — 탭 → System PhotosPicker(Video, 정확히 1개 선택) → Phase-5-ready이면 같은 자리에 새 Clip(새 Thumbnail, 자기 Duration), 새 Clip 선택, Total 갱신, Undo Enabled(Hint `클립 교체 실행 취소` / `클립 교체 다시 실행`), VoiceOver `클립을 교체했어요. 실행 취소할 수 있어요.`. 진행 중에는 Replace Button이 Progress를 보이고 `+` / Trash / Undo / Redo / Reorder가 Disabled다. Cancel은 조용히 아무것도 바꾸지 않고, Non-ready / Invalid / Storage는 Add와 같은 Typed Alert(`영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` 등), 그 밖의 실패는 `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`이며 Unavailable Clip은 그대로다. Undo Replace는 Unavailable Clip과 Shell을 되돌리고 Redo는 Picker 없이 같은 새 Clip을 되돌린다. Unavailable Clip의 Reorder / Delete / Undo / Redo는 STEP 9 / 10과 동일하다. (2026-11-23 문서 대조: Production Replace는 2026-10-06부터 Phase 6 경로를 쓴다(`a38817d`) — 후보는 Preflight의 단일 후보 규칙을 따르고, 준비가 필요한 후보는 Preparation Sheet로 준비한 뒤 교체하며, 거부 안내는 15절의 단일 후보 Copy를 쓴다. "Phase-5-ready이면" 조건은 Test 전용 구성에만 남아 있다.)
 
 Healthy Clip의 Individual Clip Preview는 사용자가 현재 이 Clip이 실제 Vlog에서 어떻게 보일지 확인하는 경험이어야 하며 Raw Source를 단순 재생하는 별도 원본 확인 경험으로 표현하지 않는다.
 
@@ -583,7 +608,13 @@ Unavailable Clip 자체에는 Video Preview를 제공하지 않고 사용자가 
 
 Drag 중 현재 Clip의 위치와 삽입될 위치를 명확하게 표시한다(V4.1 구현: 들린 Clip + 이웃 Reflow가 삽입 위치를 나타내며 별도 Indicator는 없다 — 19절 STEP 9 Reorder Interaction).
 
-순서 변경은 즉시 Project State에 반영한다.
+순서 변경은 Drop 즉시 화면에 보이지만 확정된 Project State는 Autosave가 확인(`completed`)된 뒤에만 바뀐다(DECISIONS ADR-050 050-D D8.5c 2026-10-07 개정).
+
+즉시 보이는 배치(Drop한 Clip이 놓은 자리에 남는 표시)와 확인된 Project State의 게시는 서로 다른 것이다: 저장이 확인되기 전에는 Drop한 순서를 표시 전용으로 유지할 뿐 Project, 선택, History를 바꾸지 않는다.
+
+저장이 `completed`이면 같은 순서를 확정하고 움직임 없이 표시 전용 순서를 해제하며, 알려진 실패이면 마지막으로 확인된 순서로 돌아가 기존 저장 실패 Alert를 보이고, 확인 불가 · 미확정 결과나 Save 전 정지이면 기존 잠금 Alert 아래에 마지막으로 확인된 순서를 보인다.
+
+이때 보이는 순서는 마지막으로 확인된 화면일 뿐 현재 저장소 상태의 증거가 아니다.
 
 별도의 Save Button을 요구하지 않는다.
 
@@ -617,6 +648,18 @@ Photos Library의 원본 영상에는 영향을 주지 않는다는 점을 필�
 
 Destructive Action은 시각적으로 명확하게 구분한다.
 
+V1 구현 위치와 문구(2026-11-23, 소유자 승인 — ADR-036 Revision 1): Projects 화면 Navigation Bar Trailing의 `더 보기` Menu(`ellipsis.circle`)에 Destructive `프로젝트 삭제`를 둔다.
+
+저장 Project가 없으면 Menu를 표시하지 않고, 화면이 Idle이 아니면 비활성화한다.
+
+확인 Alert는 Title `프로젝트를 삭제할까요?`, Message `이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.`, Actions `취소` / `삭제`(Destructive)이다.
+
+삭제가 확인되면 별도 안내 없이 화면이 기존의 저장 Project 없음 상태(Headline `아직 프로젝트가 없어요`, `기존 프로젝트 불러오기` 비활성, `더 보기` Menu 없음, `새 프로젝트 시작` 사용 가능)로 바뀌며 재실행 뒤에도 그대로다(이전 Build가 남긴 더 오래된 Project가 있어도 같다 — ADR-033 Clarification, 2026-11-24).
+
+삭제되지 않았고 Project가 그대로임이 확인된 경우의 Alert는 Title `프로젝트를 삭제하지 못했어요`, Message `다시 시도해주세요. 프로젝트는 그대로 있어요.`, Action `확인`이다(승인 2026-11-24).
+
+삭제 결과를 확인할 수 없는 경우에는 그 문구를 쓰지 않고 `프로젝트를 확인하지 못했어요` / `프로젝트 화면에서 다시 확인해주세요.` / `확인`을 쓴다.
+
 ---
 
 ## 23. Full Vlog Preview
@@ -647,6 +690,20 @@ Clip 사이에는 MVP에서 자동 Video Transition, Audio Fade 또는 Audio Cro
 Clip Add, Delete, Replace, Reorder, Trim, Framing, Transform 또는 Media Availability 변경 후에는 기존 Preview가 최신 Vlog 결과처럼 남지 않으며 다음 유효 Preview는 최신 Project State를 반영한다.
 
 정확한 Playback Controls, Scrubber, Navigation, Entry / Exit Transition, Control Placement와 Fullscreen Behavior는 Phase 8 Structural UX Gate에서 결정한다.
+
+**2026-12-14 갱신(ADR-052):** Full Vlog Preview는 Editor Canvas에서 재생하며 Canvas와 Timeline Dock 사이의 44pt Transport 줄(재생 / 일시정지, 전체 길이 Scrubber, `현재 / 전체` 시간)로 조작한다; 별도 Preview 화면 · Transition · Fullscreen은 두지 않는다.
+
+**2026-12-15 갱신(소유자 iPhone 12 Feedback):** Timeline 선택은 재생 위치의 Clip을 Clip 경계 시점에 바로 따라간다.
+선택 강조, Dock Clip 위치와 자동 Scroll 시작은 하나의 상태 변경을 따르며 새 Clip의 첫 Frame이 화면에 나타나는 Display Refresh에 함께 바뀐다; 이 시점은 고정 Offset이 아니라 해당 UI Update가 화면에 반영될 UIKit의 예상 표시 시각(`UIUpdateInfo.estimatedPresentationTime`)을 Player Timebase로 환산한 Item Time과 Composition Frame Grid(1/30 s)로 정하고 Seek나 재생 중단을 일으키지 않는다.
+자동 Scroll 명령은 선택 변경과 같은 UI Update에서 시작한다.
+선택은 그 변경이 보이는 Refresh보다 한 UI Update 먼저 바뀌므로, 그 사이에 재생이 멈추면(일시정지, 편집 시작, Background 이동) 선택은 화면에 실제로 보이는 Frame의 Clip으로 돌아가고 Delete는 먼저 재생을 멈춘 뒤 그 선택을 대상으로 한다.
+Thumbnail Strip은 활성 Clip을 Strip의 실제 Viewport 가운데에 오도록 자동 Scroll하고(Centered Tracking) Content 양 끝에서 멈추며 인위적인 빈 공간을 만들지 않는다.
+약 다섯 Clip이 보이는 iPhone 12 Layout에서 Clip 1–3은 Strip을 앞쪽 끝에 두고 Clip 4부터 가운데에 오며 Clip 9개면 Clip 7이 마지막으로 가운데에 오고 Clip 8–9는 뒤쪽 끝에 보인다; 위치는 고정 Clip 번호가 아니라 실제 Viewport 폭과 Thumbnail 크기로 계산한다.
+자동 Scroll은 활성 Clip이 바뀔 때(재생, 완료된 Scrubber 이동, Clip Tap)만 0.22초로 부드럽게 움직이고 Reduce Motion에서는 즉시 이동하며 재생 Tick마다 움직이지 않는다.
+사용자가 Strip을 직접 Scroll하는 동안과 끝난 뒤 2초, Reorder Drag 중, Scrubber를 끄는 동안에는 자동 Scroll하지 않는다; 재생을 따른 선택 변경은 Seek나 재생 중단을 일으키지 않는다.
+재생 / 일시정지 Button은 사용자의 재생 의도를 표시하며 Scrub이나 Seek 중에도 바뀌지 않는다; 재생 중이던 Preview는 마지막 Seek가 끝난 위치에서 한 번만 다시 재생되고 일시정지 상태였다면 일시정지로 남으며 0으로 Scrub하면 첫 Frame을 정확히 표시한다.
+Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는 Transport 줄의 `경과 / 전체` 시간과 중복되므로 제거하고 같은 자리(Delete Control 위, Caption2 Monospaced Secondary, 우측 정렬, 최소 44pt 폭)에 선택 Clip 위치를 1부터 센 `현재 / 전체 Clip 수`(예: `6 / 9`)로 표시한다.
+이 위치는 재생, Clip 선택, Scrub과 편집(Add · Delete · Replace · Reorder · Undo / Redo)에 따라 바로 갱신되며 빈 Project는 `0 / 0`이고 Accessibility Label은 `9개 중 6번째`(빈 Project는 `클립 없음`)이다.
 
 ---
 
@@ -713,9 +770,13 @@ Camera 또는 Photos Add Permission이 없으면 Direct Recording을 성공 Capt
 
 Permission 안내는 Recording만 제한된다는 사실과 Photos Video Import는 계속 사용할 수 있다는 사실을 구분하여 전달해야 한다.
 
+Camera 권한이 거부되었거나 제한된 경우 Camera 화면의 안내는 Title `Camera access is off`, Body `Allow camera access in Settings to record. You can still import videos from Photos in Projects.`, Action `Open Settings`이며 Upper-trailing `Projects` 진입은 그대로 사용할 수 있다(2026-11-24, 소유자 승인 문구; 이전 Body `Allow camera access in Settings to use Mellow.`를 대체).
+
 Camera / Microphone Permission Denied가 앱 전체를 차단하거나 Import Action을 숨기는 상태가 되어서는 안 된다.
 
 정확한 Permission Screen Layout과 Copy는 Phase 3 Structural UX Gate에서 결정한다.
+
+**구현된 Onboarding 화면(2026-11-23 문서 대조; `HomeView` · `PermissionOnboardingModel`):** 한 화면이며 Title `Before you start`, Subtitle `A few permissions help Mellow capture and save moments.` 아래에 Camera(`Capture your moments`, `Required`), Microphone(`Add sound to your clips`, `Optional`), Photos(`Save your clips`, `Required`) Row를 순서대로 하나씩 드러낸다. 각 Row의 Trailing Control은 상태에 따라 `Allow` / `Allowed` / `Settings`(Microphone은 `Muted`) / `Unavailable`(Microphone은 `Muted`)이다. 앞 Row가 허용 또는 거부로 결정되어야 다음 Row가 나타나고, 세 권한이 모두 결정되면 `Start Mellow`가 나타나며 거부된 권한이 있어도 진행할 수 있다. 현재 Copy는 English이며 Localization은 이후 Polish다.
 
 ---
 
@@ -737,6 +798,16 @@ Error Message는 기술적인 원인보다 사용자가 무엇을 해야 하는�
 - `Camera access is needed to record a clip.`
 - `There isn’t enough storage to save this video.`(Phase 6 Import Storage 부족 안내는 15절의 승인 Copy `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.`를 사용한다)
 - `This vlog couldn’t be exported. Try again.`
+
+Camera의 Photos 저장 실패 안내(2026-11-24, 소유자 승인): Clip을 Photos에 추가하지 못했고 Recording을 보관한 경우 Title `Couldn’t save clip`, Body `Mellow kept this clip and will try to save it to Photos the next time the app starts.`, Action `OK`다.
+
+승인된 Korean Body는 `촬영한 영상은 Mellow에 보관했어요. 다음에 앱을 실행하면 사진 앱에 다시 저장해 볼게요.`이지만 App Target이 English만 Ship하므로 지금은 표시되지 않는다(ADR-033 Clarification의 Localization 상태).
+
+(2026-11-24 갱신, ADR-051) App 언어가 Korean이면 Title `클립을 저장하지 못했어요`, 위 Korean Body, Action `확인`이 표시된다. Photos 권한 거부는 Korean에서 `설정에서 Mellow가 사진 보관함에 추가할 수 있도록 허용해주세요.`와 `설정 열기`다.
+
+Photos 권한이 거부된 경우는 `Allow Mellow to add to your Photos library in Settings.`와 `Open Settings`를 그대로 쓴다.
+
+저장 공간 부족으로 Recording을 시작하지 못하면 `Not enough storage` / `Free up space on your iPhone to record.` / `OK`를 표시한다(Available Capacity 200 MiB 미만 — ADR-024 Clarification).
 - `Recording was interrupted.`
 
 정확한 최종 Copy는 Localization 단계에서 결정한다.
@@ -929,10 +1000,10 @@ Landscape 지원을 단순히 Portrait UI를 회전한 형태로 처리하지 �
 
 현재 확정된 Design 및 UX 결정은 다음과 같다.
 
-- 기존 프로젝트를 탐색하는 전용 화면의 명칭은 `Recent Projects`를 사용한다.
+- 기존 프로젝트에 접근하는 화면의 명칭은 `프로젝트`를 사용한다(ADR-035 / ADR-036; `Recent Projects`는 Post-V1 Multi-project Browser의 명칭이다).
 - 사용자에게 `Draft`라는 내부 개념을 주요 UI 용어로 노출하지 않는다.
 - New Vlog 생성 시 프로젝트 이름 입력 단계를 두지 않는다.
-- Launch에서 9:16 또는 16:9를 선택한 뒤 저장하고 Camera로 진입한다.
+- Launch는 형식 선택 없이 Portrait Camera로 진입하며 Launch만으로 Project를 저장하지 않는다(ADR-032).
 - 프로젝트 화면 비율은 생성 이후 자동 변경하지 않는다.
 - 기기 방향이 Project Orientation과 다르면 조용한 회전 안내를 표시한다.
 - Camera Preview는 촬영 화면의 가장 중요한 시각 요소다.
@@ -949,20 +1020,20 @@ Landscape 지원을 단순히 Portrait UI를 회전한 형태로 처리하지 �
 - Rear Camera는 기본 1× Wide를 사용하며 Preview와 Recording 중 1× 이상 Continuous Zoom을 지원한다.
 - Rear Zoom은 같은 Recording과 Timer를 유지하며 0.5× Ultra Wide / Telephoto / Lens Selector 및 Front Camera Zoom은 MVP에서 제공하지 않는다.
 - Front Preview와 Direct-recorded Front Clip의 Preview / Editing / Export는 동일한 Mirrored Appearance를 유지하며 Mirror Toggle은 제공하지 않는다.
-- Camera 또는 Microphone Permission이 없으면 Direct Recording을 시작하거나 무음 Video로 대체하지 않고 Photos Import는 계속 사용할 수 있다.
+- Camera 또는 Photos Add Permission이 없으면 Direct Recording을 시작하지 않고 Microphone이 없으면 무음으로 기록하며(ADR-033) Photos Import는 계속 사용할 수 있다.
 - Project Orientation mismatch, Face Up / Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 quiet Rotate Device Guidance를 제공한다.
 - Mid-record Rotation은 현재 Recording을 자동 Stop / Restart하거나 Project Orientation을 변경하지 않으며 다음 Recording 전에 Orientation을 다시 확인한다.
 - Photos에서 가져온 영상은 원본 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들이며 1.0초 미만 / 5.0초 초과 영상은 거부하고 Segment Selection 화면을 두지 않는다(ADR-042).
 - Imported Clip의 Trim은 Project-owned Clip Media 범위 안에서만 가능하다.
 - Project Orientation과 다른 Imported Video는 기본적으로 Fill + Crop 처리한다.
 - 사용자가 Imported Video의 Framing을 조절할 수 있어야 한다.
-- Clip 삭제는 즉시 적용하고 Undo를 제공한다.
+- Clip 삭제는 확인 없이 즉시 적용하고 Editor의 상시 Undo / Redo로 되돌린다(ADR-038).
 - Project 삭제는 Confirmation을 요구한다.
 - Project Rename은 MVP에서 제공하지 않는다.
 - Clip Duplicate는 MVP에서 제공하지 않는다.
 - Clip Split은 MVP에서 제공하지 않는다.
 - Export 이후 Draft를 자동 삭제하지 않는다.
-- 0 Clip Project는 정상적인 Draft이며 Recent에서 다시 열 수 있고 Recording과 Import를 허용하지만 Full Preview와 Export는 비활성화한다.
+- 0 Clip Project는 정상적인 Draft이며 Projects 화면의 `기존 프로젝트 불러오기`로 다시 열 수 있고 Import(Editor의 클립 추가)를 허용하지만 Full Preview와 Export는 비활성화한다.
 - Unavailable Clip은 기존 Timeline Position에 유지하고 Replace 또는 Delete Action에 접근할 수 있어야 하며 자동 삭제, 자동 대체 또는 조용한 Preview / Export 생략을 하지 않는다.
 - Individual Clip Preview는 Healthy Clip의 current effective edited result를 제공하고 다른 Clip의 Unavailable 상태 때문에 차단하지 않으며 Unavailable Clip 자체에는 Video Preview를 제공하지 않는다.
 - Full Vlog Preview와 Export는 current Clip Order, Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, SDR 및 Audio Inclusion의 동일한 Composition Semantics를 사용하고 MVP에서 자동 Video / Audio Transition을 삽입하지 않는다.
@@ -1039,21 +1110,21 @@ Phase 12는 핵심 UX 구조를 처음 선택하거나 대규모 Structural Rede
 
 ### Orientation
 
-- 9:16 / 16:9 선택 화면의 정확한 Visual Style
-- Orientation mismatch 안내의 정확한 Icon / Wording / Banner / Toast / Overlay 형태, Animation과 위치
+- 9:16 / 16:9 선택 화면의 정확한 Visual Style — Post-V1(ADR-032: V1에는 선택 화면이 없다)
+- Orientation mismatch 안내의 정확한 Icon / Wording / Banner / Toast / Overlay 형태, Animation과 위치 — 구현됨: 화면 중앙의 작은 Capsule `Rotate your iPhone`
 - 정확한 Orientation Detection API / Threshold / Debounce는 구현 세부사항으로 유지
 
 ### Camera
 
 - Record Button 정확한 Size
-- Recording Timer 표시 여부
+- Recording Timer 표시 여부 — Resolved by ADR-033: 표시하지 않음(Progress Ring만)
 - Camera Switch 위치
-- Import 버튼 위치
-- Clips 진입 방식
+- Import 버튼 위치 — Resolved: Root Camera에 두지 않음(ADR-033 / ADR-041)
+- Clips 진입 방식 — Resolved: Root Camera에 두지 않음(ADR-033 / ADR-041)
 - Camera UI Overlay 배치
 - Rear Zoom의 최종 Gesture / Interaction, Zoom Factor Indicator와 Visual Feedback
 - Rear Zoom의 Maximum Product Quality Limit과 Interaction Sensitivity
-- Camera / Microphone Permission 안내의 정확한 Layout과 Copy
+- Camera / Microphone Permission 안내의 정확한 Layout과 Copy — 구현됨: 6.1절의 2026-11-23 기록
 
 ### Recording
 
@@ -1061,7 +1132,7 @@ Phase 12는 핵심 UX 구조를 처음 선택하거나 대규모 Structural Rede
 - 승인된 Completion 의미 안의 정확한 Haptic 구현과 Timing Tuning
 - Recording Error / Interruption Haptic 정책
 - 자동 종료 시 Animation
-- Clip 저장 완료 Feedback
+- Clip 저장 완료 Feedback — 구현됨: 좌하단 Slot의 Thumbnail 갱신과 Completion Haptic(Toast 없음)
 
 ### Imported Video
 
@@ -1072,10 +1143,10 @@ Phase 12는 핵심 UX 구조를 처음 선택하거나 대규모 Structural Rede
 
 ### Project
 
-- ADR-030의 Ordered Thumbnail Strip 안에서의 세부 Layout
-- ADR-030의 Long Press + Drag 및 Non-drag Accessibility 대안의 세부 표현
-- Project 전체 Duration 표시 위치
-- Add Clip Action의 위치
+- ADR-030의 Ordered Thumbnail Strip 안에서의 세부 Layout — Resolved(19절 STEP 8 / 9 / 11 구현)
+- ADR-030의 Long Press + Drag 및 Non-drag Accessibility 대안의 세부 표현 — Resolved(19절 STEP 8 / 9 / 11 구현)
+- Project 전체 Duration 표시 위치 — Resolved(19절 STEP 8 / 9 / 11 구현)
+- Add Clip Action의 위치 — Resolved(19절 STEP 8 / 9 / 11 구현)
 - Unavailable Clip의 Exact Icon, Placeholder, Label, Color와 Replace / Delete Button Hierarchy — Resolved by ADR-040 (19절 STEP 13)
 - Replacement의 Trim, Framing, Transform, Thumbnail Reset을 사용자에게 알리는 방식 — Resolved by ADR-040: Phase 5에는 사용자 Trim / Framing이 없어 안내할 Reset이 없고 새 Clip은 새 Thumbnail을 갖는다
 

@@ -21,13 +21,16 @@ struct ProjectsEntryView: View {
     var representativeImage: UIImage? = nil
 
     private var content: ProjectsEntryContent {
-        .resolve(hasSavedProject: model.hasSavedProject, representativeImage: representativeImage)
+        model.isLookupUnknown
+            ? .unknownLookup
+            : .resolve(hasSavedProject: model.hasSavedProject, representativeImage: representativeImage)
     }
 
     var body: some View {
         // Geometry-aware centering (same pattern as Permission Onboarding): the group takes the
         // available height below the navigation bar as a minimum and is centered inside it; if
         // Dynamic Type makes it taller, the minimum stops binding and the ScrollView simply scrolls.
+        CoveredByPreparationSheet(isCovered: model.preparation != nil) {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
@@ -45,17 +48,25 @@ struct ProjectsEntryView: View {
                         .foregroundStyle(MellowDesignSystem.secondaryText)
                         .accessibilityIdentifier("projectsEntrySupporting")
                         .padding(.bottom, 28)
-                    ProjectsPrimaryButton("새 프로젝트 시작", action: model.requestNewProject)
-                        .disabled(model.isComposing)
-                        .accessibilityHint(model.hasSavedProject
-                            ? "마지막으로 저장한 프로젝트를 교체하기 전에 확인을 요청합니다"
-                            : "영상을 골라 새 프로젝트를 시작합니다")
+                    ProjectsPrimaryButton(L("새 프로젝트 시작"), action: model.requestNewProject)
+                        .disabled(!model.canStartNewProject)
+                        .accessibilityHint(!model.canStartNewProject ? ""
+                            : model.hasSavedProject
+                            ? L("마지막으로 저장한 프로젝트를 교체하기 전에 확인을 요청합니다")
+                            : L("영상을 골라 새 프로젝트를 시작합니다"))
                         .accessibilityIdentifier("startNewProject")
                         .padding(.bottom, 6)
-                    ProjectsSecondaryButton("기존 프로젝트 불러오기", action: model.continueEditing)
-                        .disabled(!model.hasSavedProject)
-                        .accessibilityHint(model.hasSavedProject ? "저장된 프로젝트를 편집기에서 엽니다" : "")
-                        .accessibilityIdentifier("loadExistingProject")
+                    // While the saved-Project lookup is unknown (D8.5a P5), opening is unavailable and the
+                    // quiet slot holds the explicit reload action instead.
+                    if model.isLookupUnknown {
+                        ProjectsSecondaryButton(ProjectsEntryModel.UnknownLookupCopy.reloadAction, action: model.reload)
+                            .accessibilityIdentifier("reloadProjects")
+                    } else {
+                        ProjectsSecondaryButton(L("기존 프로젝트 불러오기"), action: model.continueEditing)
+                            .disabled(!model.hasSavedProject || model.isComposing)
+                            .accessibilityHint(model.hasSavedProject ? L("저장된 프로젝트를 편집기에서 엽니다") : "")
+                            .accessibilityIdentifier("loadExistingProject")
+                    }
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
@@ -64,34 +75,176 @@ struct ProjectsEntryView: View {
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
         }
+        }
         .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle("프로젝트")
+        // ADR-042 R4 §1 Blocking Preparation Sheet (only with normalization items). In-hierarchy and modal so the
+        // Retry / notice alerts that follow it never race a dismissing presentation.
+        .overlay {
+            if let progress = model.preparation {
+                ImportPreparationSheet(progress: progress, isCancelling: model.isCancellingPreparation, cancel: model.cancelPreparation)
+            }
+        }
+        // D7b §4: Back is unavailable while an operation runs or waits for `다시 시도` / `취소`.
+        .navigationBarBackButtonHidden(model.isComposing)
+        .navigationTitle(L("프로젝트"))
         .navigationBarTitleDisplayMode(.inline)
         // `.contain` keeps the content individually queryable under the screen identifier while
         // leaving the native navigation bar (Back) outside the group.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("projectsEntry")
-        .alert("새 프로젝트를 시작할까요?", isPresented: $model.isReplacementConfirmationPresented) {
-            Button("취소", role: .cancel, action: model.cancelReplacement)
-            Button("새 프로젝트 만들기", role: .destructive, action: model.confirmReplacement)
-        } message: {
-            Text("새 프로젝트를 만들면 마지막으로 저장한 프로젝트가 교체됩니다.")
+        // ADR-036 Revision 1: a secondary, destructive action in an accessible menu — only with a saved Project,
+        // enabled only while the screen is idle. The two primary choices above are unchanged.
+        .toolbar {
+            if model.showsProjectDeletion {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(ProjectsEntryModel.DeletionCopy.action, systemImage: "trash", role: .destructive, action: model.requestProjectDeletion)
+                            .disabled(!model.canDeleteProject)
+                            .accessibilityIdentifier("deleteProject")
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .disabled(!model.canDeleteProject)
+                    .accessibilityLabel(ProjectsEntryModel.DeletionCopy.menuLabel)
+                    .accessibilityIdentifier("projectsMoreMenu")
+                }
+            }
         }
-        // One recoverable message for every non-success Select-Clips outcome (never for cancel).
+        .alert(ProjectsEntryModel.DeletionCopy.title, isPresented: Binding(
+            get: { model.isDeletionConfirmationPresented },
+            set: { if !$0 { model.cancelProjectDeletion() } }
+        )) {
+            Button(ProjectsEntryModel.DeletionCopy.cancel, role: .cancel, action: model.cancelProjectDeletion)
+            Button(ProjectsEntryModel.DeletionCopy.confirm, role: .destructive) { model.confirmProjectDeletion() }
+        } message: {
+            Text(ProjectsEntryModel.DeletionCopy.message)
+        }
+        .alert(L("새 프로젝트를 시작할까요?"), isPresented: $model.isReplacementConfirmationPresented) {
+            Button(L("취소"), role: .cancel, action: model.cancelReplacement)
+            Button(L("새 프로젝트 만들기"), role: .destructive, action: model.confirmReplacement)
+        } message: {
+            Text(L("새 프로젝트를 만들면 마지막으로 저장한 프로젝트가 교체됩니다."))
+        }
+        // One message per finished operation (never for cancel): failures, save outcomes, or the exclusion notice
+        // after a confirmed save (whose `확인` then opens the new Project).
         .alert(
             model.compositionMessage?.title ?? "",
             isPresented: Binding(
                 get: { model.compositionMessage != nil },
-                set: { if !$0 { model.compositionMessage = nil } }
+                set: { if !$0 { model.dismissCompositionMessage() } }
             ),
             presenting: model.compositionMessage
         ) { _ in
-            Button("확인", role: .cancel) { model.compositionMessage = nil }
+            Button(L("확인"), role: .cancel) { model.dismissCompositionMessage() }
         } message: { message in
             Text(message.message)
         }
+        // An operation waiting for an explicit decision (R4 §3, CR shortage, D7b target unavailable). No auto-retry.
+        .alert(
+            model.retryPrompt?.title ?? "",
+            isPresented: Binding(get: { model.retryPrompt != nil }, set: { _ in }),
+            presenting: model.retryPrompt
+        ) { _ in
+            Button(ImportRetryPrompt.retryAction) { model.retryPreparation() }
+            Button(ImportRetryPrompt.cancelAction, role: .cancel) { model.cancelPreparation() }
+        } message: { prompt in
+            Text(prompt.message)
+        }
         .modifier(SelectClipsPickerHost(selector: photosSelector))
         .onAppear(perform: model.load)
+    }
+}
+
+/// The screen content below a Blocking Preparation Sheet. While the sheet is up the content is not rendered at all, so
+/// nothing under the sheet can be reached by VoiceOver touch exploration (iPhone 12 walkthrough 2026-11-19 on 951925d:
+/// the Editor's add button and clip names were read under the sheet). Simulator evidence for why hiding is not enough:
+/// toggling `.accessibilityHidden` (also with `.opacity(0)`, a collapsed `.ignore` container, or per-element hiding)
+/// on content that already existed left the Editor's Preview and dock elements in the accessibility tree; not rendering
+/// it removed them. The opaque sheet covers the whole area, so nothing visible changes. The content is rebuilt when the
+/// sheet goes away; view state that must survive (the Editor timeline scroll offset) lives in the session model.
+struct CoveredByPreparationSheet<Content: View>: View {
+    let isCovered: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if isCovered {
+            Color.clear.accessibilityHidden(true)
+        } else {
+            content()
+        }
+    }
+}
+
+/// ADR-042 Revision 4 §1: `영상을 준비하고 있어요` / `잠시만 기다려주세요.`, visible progress, `2/5` when several items
+/// need preparation, and `취소`. Progress is the D7b §5 aggregate of real normalizer progress; reaching 100% does not
+/// dismiss it — the attempt's outcome does.
+struct ImportPreparationSheet: View {
+    let progress: ImportPreparationProgress
+    let isCancelling: Bool
+    let cancel: () -> Void
+    /// VoiceOver focus moves to the title when the sheet appears: an in-hierarchy overlay is not a system
+    /// presentation, so without this VoiceOver would stay on (now hidden) content and never speak the sheet.
+    @AccessibilityFocusState private var isTitleFocused: Bool
+
+    var body: some View {
+        ZStack {
+            // Opaque: the contrast audit (and readers) must never see the screen below through it.
+            Color(.systemBackground).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text(ImportPreparationCopy.title)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($isTitleFocused)
+                Text(ImportPreparationCopy.message)
+                    .font(.subheadline)
+                    .foregroundStyle(MellowDesignSystem.secondaryText)
+                // One read-only accessibility element sized like a control, so the 4 pt bar is never judged as a tiny target.
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(.systemGray5))
+                    Capsule().fill(Color.primary).frame(width: 260 * progress.aggregate)
+                }
+                    .frame(width: 260, height: 4)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ImportPreparationCopy.progressLabel)
+                    .accessibilityValue(L("%lld%%", progress.percentValue))
+                    .accessibilityIdentifier("preparationProgress")
+                if let position = progress.positionLabel {
+                    Text(position)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(MellowDesignSystem.secondaryText)
+                        .accessibilityLabel(progress.positionAccessibilityLabel ?? position)
+                        .accessibilityIdentifier("preparationPosition")
+                }
+                Button(action: cancel) {
+                    Text(ImportPreparationCopy.cancelAction)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 88, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isCancelling)
+                // The explicit foreground above defeats the system's disabled dimming, so the cancelling state is shown
+                // by reduced emphasis (not colour); VoiceOver reports it as dimmed through `.disabled`.
+                .opacity(isCancelling ? 0.4 : 1)
+                .accessibilityIdentifier("cancelPreparation")
+            }
+            .multilineTextAlignment(.center)
+            .padding(24)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityIdentifier("preparationSheet")
+        .onAppear { isTitleFocused = true }
+        // Bounded progress announcements (position change, each new quarter); never per callback.
+        .onChange(of: progress) { previous, current in
+            if let text = ImportPreparationAnnouncement.update(from: previous, to: current) {
+                AccessibilityNotification.Announcement(text).post()
+            }
+        }
     }
 }
 
@@ -107,6 +260,7 @@ private struct SelectClipsPickerHost: ViewModifier {
                 .photosPicker(
                     isPresented: $selector.isPresented,
                     selection: $selector.items,
+                    selectionBehavior: selector.selectionBehavior,
                     matching: .videos,
                     preferredItemEncoding: .current
                 )
@@ -132,18 +286,25 @@ struct ProjectsEntryContent: Equatable {
     let headline: String
     let supporting: String
 
+    /// The saved-Project lookup failed: the state is unknown, not "no Project" (ADR-050 050-D D8.5a P5).
+    static let unknownLookup = ProjectsEntryContent(
+        visual: .placeholder,
+        headline: ProjectsEntryModel.UnknownLookupCopy.title,
+        supporting: ProjectsEntryModel.UnknownLookupCopy.message
+    )
+
     static func resolve(hasSavedProject: Bool, representativeImage: UIImage?) -> ProjectsEntryContent {
         guard hasSavedProject else {
             return ProjectsEntryContent(
                 visual: .placeholder,
-                headline: "아직 프로젝트가 없어요",
-                supporting: "촬영한 순간들을 골라\n첫 번째 Vlog를 만들어보세요."
+                headline: L("아직 프로젝트가 없어요"),
+                supporting: L("촬영한 순간들을 골라\n첫 번째 Vlog를 만들어보세요.")
             )
         }
         return ProjectsEntryContent(
             visual: representativeImage.map(Visual.image) ?? .placeholder,
-            headline: "이어서 만들래요?",
-            supporting: "마지막으로 저장한 프로젝트가 있어요."
+            headline: L("이어서 만들래요?"),
+            supporting: L("마지막으로 저장한 프로젝트가 있어요.")
         )
     }
 }

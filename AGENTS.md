@@ -215,7 +215,7 @@ The following guardrails must not be changed without an approved decision and co
 - The primary physical test device is iPhone 12.
 - The MVP standard video profile is 1080p / 30 fps.
 - Portrait projects use 9:16.
-- Landscape projects use 16:9.
+- V1 creates and captures only 9:16 Portrait projects, with no format chooser; new Landscape 16:9 project creation and camera capture are deferred beyond V1 (ADR-032). This is a product-scope limit, not a domain or schema migration: the domain model and persistence keep representing Landscape 16:9 alongside Portrait 9:16.
 - Project orientation remains fixed for the life of the project.
 - Device rotation does not silently change project orientation.
 - Rear and front cameras are supported.
@@ -233,7 +233,7 @@ The following guardrails must not be changed without an approved decision and co
 - V1 Photos import accepts only sources whose presentation (after the preferred transform) satisfies `presentationHeight > presentationWidth`; landscape and square presentations are one non-portrait category, excluded during preflight with no media operation and no conversion (ADR-043 Revision 1). Never classify orientation from naturalSize alone; mirroring alone does not change orientation.
 - Photos original media must not be modified or deleted by Mellow.
 - The Phase 6 spike evidence branch `spike/06-media-technical-gate` (baseline `04d83612`) is a disposable diagnostic harness: never merge it into `main`, never rebase or cherry-pick it, and never rename/copy its files into production — reimplement the ADR-045 contracts as new abstractions.
-- Multiple local drafts are supported.
+- V1 retains only the most recently committed editable Project — at most one saved project — and exposes no multi-project grid or browser (ADR-033). This is a V1 product limit, not a destructive migration: the domain and schema still represent multiple drafts, and a later version may restore multi-project support.
 - Drafts do not automatically expire.
 - Export does not delete the draft.
 - The project has no arbitrary fixed total-duration limit.

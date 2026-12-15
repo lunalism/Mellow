@@ -11,8 +11,9 @@ enum ProjectMediaSelectionOutcome: Sendable {
     /// Normal, silent result — the user dismissed the picker.
     case cancelled
     case selected([SelectedVideoSource])
-    /// Pre-copy storage admission refused an incoming file (ADR-024); nothing more was copied. The
-    /// workspace (with any earlier adopted files) is left for the caller to discard.
+    /// Copy admission (ADR-050 050-C C0 / C0a) refused an incoming file, or — after C0 admitted it — Mellow's own
+    /// transfer copy failed with a confirmed out-of-space write error (ADR-050 OC-6 option 2); nothing more was
+    /// copied. The workspace (with any earlier adopted files) is left for the caller to discard.
     case insufficientStorage
     /// Transfer / read failure of the selected item(s); the workspace is left for the caller to discard.
     case failed
@@ -32,6 +33,9 @@ protocol ProjectMediaSelecting: AnyObject {
     /// still verifies the returned cardinality, so a boundary that ignores the limit cannot widen a
     /// Replace into a batch.
     func selectVideos(into workspace: ProjectMediaWorkspace, store: any ProjectMediaStoring, admission: any ProjectStorageGating, selectionLimit: Int?) async -> ProjectMediaSelectionOutcome
+    /// The route that opened the session is gone: a session still waiting for the picker resolves `.cancelled`
+    /// (its host view may never report dismissal); a transfer already started finishes normally.
+    func cancelPendingSelection()
 }
 
 extension ProjectMediaSelecting {
@@ -39,10 +43,19 @@ extension ProjectMediaSelecting {
     func selectVideos(into workspace: ProjectMediaWorkspace, store: any ProjectMediaStoring, admission: any ProjectStorageGating, selectionLimit: Int?) async -> ProjectMediaSelectionOutcome {
         await selectVideos(into: workspace, store: store, admission: admission)
     }
+
+    /// Default: boundaries whose sessions always resolve on their own.
+    func cancelPendingSelection() {}
 }
 
-/// Thrown by the transfer bridge when pre-copy admission refuses an incoming file.
+/// Thrown when copy admission refuses an incoming file: C0 in the transfer bridge, or C0a in `adopt`'s copy
+/// fallback (ADR-050 050-C). `usableBytes` 0 also means the capacity could not be read; `requiredBytes` 0 means
+/// the source size could not be read. Both are refusals.
 struct ProjectMediaAdmissionRefused: Error, Equatable {
     let requiredBytes: Int64
     let usableBytes: Int64
+    var boundary: ImportCopyBoundary = .c0TransferCopy
+    /// Typed reason for logs. Through the C0 gate (`ProjectStorageVerdict`) an unknown capacity reports `.insufficient`
+    /// with `usableBytes` 0; C0a reports every reason exactly.
+    var reason: ImportCopyRefusalReason = .insufficient
 }

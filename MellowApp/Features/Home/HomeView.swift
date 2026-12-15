@@ -11,7 +11,7 @@ struct HomeView: View {
         ScrollView {
             if model.loadFailed {
                 Text("Recent couldn’t be loaded.")
-                Button("Try Again", action: model.loadRecent).frame(minHeight: 44)
+                Button(L("Try Again"), action: model.loadRecent).frame(minHeight: 44)
             } else if model.projects.isEmpty {
                 Text("No projects yet.").padding().accessibilityIdentifier("emptyRecent")
             }
@@ -161,17 +161,18 @@ struct HomeView: View {
         .alert("Delete vlog?", isPresented: Binding(
             get: { model.pendingDeletion != nil },
             set: { if !$0 { model.pendingDeletion = nil } }
-        ), presenting: model.pendingDeletion) { _ in
-            Button("Delete", role: .destructive, action: model.confirmDeletion)
+        ), presenting: model.pendingDeletion) { project in
+            // Captured now: the alert's dismissal clears `pendingDeletion` before the Task body runs.
+            Button("Delete", role: .destructive) { Task { await model.delete(project) } }
             Button("Cancel", role: .cancel) { model.pendingDeletion = nil }
         } message: { project in
             Text("Delete \(project.displayName())? This can’t be undone.")
         }
-        .alert("Something went wrong", isPresented: Binding(
+        .alert(L("Something went wrong"), isPresented: Binding(
             get: { model.failure != nil },
             set: { if !$0 { model.failure = nil } }
         ), presenting: model.failure) { failure in
-            Button("OK", role: .cancel) { model.failure = nil }
+            Button(L("OK"), role: .cancel) { model.failure = nil }
         } message: { failure in
             Text(failure.message)
         }
@@ -207,10 +208,10 @@ struct PermissionOnboardingView: View {
                         .frame(width: logoSize, height: logoSize)
                         .accessibilityHidden(true)
                     VStack(spacing: 6) {
-                        Text("Before you start")
+                        Text(L("Before you start"))
                             .font(.title2.weight(.semibold))
                             .accessibilityIdentifier("permissionOnboardingTitle")
-                        Text("A few permissions help Mellow capture and save moments.")
+                        Text(L("A few permissions help Mellow capture and save moments."))
                             .font(.subheadline)
                             .foregroundStyle(onboardingSecondaryText)
                             .multilineTextAlignment(.center)
@@ -226,7 +227,7 @@ struct PermissionOnboardingView: View {
 
                     if model.showsStart {
                         Button { model.start() } label: {
-                            Text("Start Mellow")
+                            Text(L("Start Mellow"))
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 52)
@@ -340,7 +341,7 @@ private struct OnboardingPermissionRow: View {
             // Green stays a semantic confirmation accent on the checkmark only; the word uses
             // `.primary` so it carries no extra colour weight and always meets text contrast.
             Label {
-                Text("Allowed").foregroundStyle(.primary)
+                Text(L("Allowed")).foregroundStyle(.primary)
             } icon: {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }
@@ -350,18 +351,18 @@ private struct OnboardingPermissionRow: View {
             .fixedSize(horizontal: true, vertical: false)
             .accessibilityIdentifier("permissionState-\(identifier)")
         case .notDetermined:
-            Button("Allow") { perform(allowAction) }
+            Button(L("Allow")) { perform(allowAction) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(inFlight)
                 .accessibilityIdentifier("permissionAllow-\(identifier)")
         case .denied:
-            Button(kind == .microphone ? "Muted" : "Settings") { perform(.openSettings) }
+            Button(kind == .microphone ? L("Muted") : L("Settings")) { perform(.openSettings) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityIdentifier("permissionSettings-\(identifier)")
         case .restricted:
-            Text(kind == .microphone ? "Muted" : "Unavailable")
+            Text(kind == .microphone ? L("Muted") : L("Unavailable"))
                 .font(.subheadline).foregroundStyle(onboardingSecondaryText)
                 .lineLimit(1).minimumScaleFactor(0.85)
                 .accessibilityIdentifier("permissionState-\(identifier)")
@@ -408,17 +409,17 @@ private struct OnboardingPermissionRow: View {
         }
     }
     private var title: String {
-        switch kind { case .camera: return "Camera"; case .microphone: return "Microphone"; case .photos: return "Photos" }
+        switch kind { case .camera: return L("Camera"); case .microphone: return L("Microphone"); case .photos: return L("Photos") }
     }
     private var purpose: String {
         switch kind {
-        case .camera: return "Capture your moments"
-        case .microphone: return "Add sound to your clips"
-        case .photos: return "Save your clips"
+        case .camera: return L("Capture your moments")
+        case .microphone: return L("Add sound to your clips")
+        case .photos: return L("Save your clips")
         }
     }
     private var requirement: String {
-        switch kind { case .camera: return "Required"; case .microphone: return "Optional"; case .photos: return "Required" }
+        switch kind { case .camera: return L("Required"); case .microphone: return L("Optional"); case .photos: return L("Required") }
     }
     private var identifier: String {
         switch kind { case .camera: return "camera"; case .microphone: return "microphone"; case .photos: return "photos" }

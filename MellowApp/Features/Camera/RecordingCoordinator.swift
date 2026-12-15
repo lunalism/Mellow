@@ -19,19 +19,20 @@ enum RecordingFailure: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .storageLow: return "Not enough storage"
-        case .photosAccess: return "Couldn’t save clip"
-        case .photosSaveFailed: return "Couldn’t save clip"
-        case .captureFailed: return "Recording failed"
+        case .storageLow: return L("Not enough storage")
+        case .photosAccess: return L("Couldn’t save clip")
+        case .photosSaveFailed: return L("Couldn’t save clip")
+        case .captureFailed: return L("Recording failed")
         }
     }
     var detail: String {
         switch self {
-        case .storageLow: return "Free up space on your iPhone to record."
-        case .photosAccess(.restricted): return "Saving to Photos isn’t available on this device."
-        case .photosAccess: return "Allow Mellow to add to your Photos library in Settings."
-        case .photosSaveFailed: return "The clip couldn’t be added to Photos. Try again."
-        case .captureFailed: return "The clip couldn’t be recorded. Try again."
+        case .storageLow: return L("Free up space on your iPhone to record.")
+        case .photosAccess(.restricted): return L("Saving to Photos isn’t available on this device.")
+        case .photosAccess: return L("Allow Mellow to add to your Photos library in Settings.")
+        // Shown only when the recording was retained in staging for the next-launch retry (ADR-033).
+        case .photosSaveFailed: return L("Mellow kept this clip and will try to save it to Photos the next time the app starts.")
+        case .captureFailed: return L("The clip couldn’t be recorded. Try again.")
         }
     }
     var offersSettings: Bool {
@@ -45,9 +46,9 @@ enum RecordingNotice: Equatable, Sendable {
     case tooShort, storageLow, microphoneRestricted
     var text: String {
         switch self {
-        case .tooShort: return "Too short — 1s minimum"
-        case .storageLow: return "Not enough storage"
-        case .microphoneRestricted: return "Microphone isn’t available on this device"
+        case .tooShort: return L("Too short — 1s minimum")
+        case .storageLow: return L("Not enough storage")
+        case .microphoneRestricted: return L("Microphone isn’t available on this device")
         }
     }
 }
@@ -142,8 +143,10 @@ final class RecordingCoordinator {
     var isActive: Bool { phase != .idle }
     var isStoppable: Bool { phase == .recording }
 
-    /// Starts a recording. `posture` must be the *definite* physical reading: a provisional
-    /// interface-derived Portrait never authorizes recording (ADR-033).
+    /// Starts a recording. `posture` is the physical posture the Camera model accepted for starting a recording
+    /// (`CameraModel.recordingStartPosture`): a confirmed upright Portrait, or the Portrait confirmed just before a
+    /// reporting-restart transition. A provisional interface-derived Portrait never authorizes recording (ADR-033,
+    /// amended 2026-11-24).
     func record(maximum: CameraDuration, posture: CameraDeviceOrientation) async {
         guard phase == .idle, !finalizing else { return }
         guard posture == .portrait else { return }
@@ -250,6 +253,10 @@ final class RecordingCoordinator {
             // (shouldMoveFile). Held as a local pending value; only published if the save succeeds.
             // A nil here (generation failure) must not affect the save or the previous thumbnail.
             let pendingThumbnail = await thumbnails.thumbnail(for: url)
+            // ADR-023: only a recording the user stopped or that reached the selected maximum is a normal
+            // completion. One ended by an interruption (app inactive, capture interrupted, or a finish nobody
+            // requested) is still saved, but never gets the completion haptic.
+            let endedNormally = stopReason == .userRequested || stopReason == .maximumReached
             MellowLog.recording.info("Thumbnail generation \(pendingThumbnail == nil ? "failed" : "succeeded", privacy: .public)")
             phase = .savingToPhotos
             progress = 1
@@ -264,8 +271,9 @@ final class RecordingCoordinator {
                 phase = .idle
                 progress = 0
                 MellowLog.recording.info("Photos save succeeded (completedSaves=\(self.completedSaves, privacy: .public))")
-                // The only completion haptic: success means the clip exists in Photos.
-                haptics.playCompletion()
+                // The only completion haptic: once, after the clip provably exists in Photos, and only for a
+                // normal completion (never for an interrupted recording, ADR-023).
+                if endedNormally { haptics.playCompletion() }
             } catch let error as PhotosSaveError {
                 // Staging is retained as a recovery candidate; previous thumbnail is left unchanged.
                 switch error {

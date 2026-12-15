@@ -25,33 +25,53 @@ enum ClipThumbnailPresentation: Equatable {
     }
 }
 
-/// Recoverable outcome of an Editor mutation whose autosave did not land (ARCHITECTURE §57). The
-/// committed state was restored before this is shown; nothing else about the Project changed.
+/// Recoverable, dismissible outcome of an Editor mutation (ARCHITECTURE §57). The Editor still shows
+/// the last confirmed state; nothing was published for the failed edit.
 enum ProjectEditorMessage: Equatable {
-    case reorderSaveFailed
-    case deleteSaveFailed
+    /// Undo / Redo could not even build the target state (before any save attempt).
     case undoFailed
     case redoFailed
+    /// `priorConfirmed` after a thrown save of Reorder / Delete / Undo / Redo (owner decision 2026-10-05):
+    /// acknowledgement only, never used for a successful save or an uncertain outcome.
+    case changesNotSaved
+    /// `priorConfirmed` after a thrown save of Add / Replace (ADR-050 050-D D8.5a P6): acknowledgement only.
+    case addNotSaved
+    case replaceNotSaved
     /// Clip acquisition (Add, ADR-037 — and Replace, ADR-040, which reuses the SAME preparation
     /// outcomes and copy): the typed outcomes of Select Clips, one message per operation.
     case addRequiresImportPreparation(Phase5ReadyVerdict.PreparationReason)
     case addInvalidMedia
+    /// The Phase 5 final guard in the appender's validation (unchanged copy).
     case addInsufficientStorage
+    /// Copy admission (ADR-050 050-C C0 / C0a) refused an incoming file for Add or Replace, or its transfer copy ran out
+    /// of space after C0 (OC-6 option 2): ADR-042 R4 §4.
+    case addImportStorageInsufficient
     case addFailed
     /// Replace (ADR-040) generic failure: the original unavailable Clip is exactly as it was.
     case replaceFailed
+    /// Phase 6 Add / Replace: the consolidated exclusion notice (after a confirmed Add) or the single-candidate
+    /// rejection (ADR-042 R2–R4, ADR-043 R1, ADR-044 R1) — shared accepted copy.
+    case selectionNotice(ImportSelectionNotice)
+    /// D7b §1: a retained source became invalid for a Retry.
+    case sourceUnavailableForRetry
+    /// D7a §5 U3: restoration / cleanup could not be verified (not committed); no Retry.
+    case cleanupUnresolved
 
     var title: String {
         switch self {
-        case .reorderSaveFailed: return "순서를 저장하지 못했어요."
-        case .deleteSaveFailed: return "클립을 삭제하지 못했어요."
-        case .undoFailed: return "실행 취소하지 못했어요."
-        case .redoFailed: return "다시 실행하지 못했어요."
+        case .undoFailed: return L("실행 취소하지 못했어요.")
+        case .redoFailed: return L("다시 실행하지 못했어요.")
+        case .changesNotSaved: return L("변경사항을 저장하지 못했어요")
+        case .addNotSaved: return L("영상을 추가하지 못했어요")
+        case .replaceNotSaved: return L("클립을 교체하지 못했어요")
         case .addRequiresImportPreparation(let reason): return ProjectMediaValidationCopy.preparationTitle(reason)
         case .addInvalidMedia: return ProjectMediaValidationCopy.invalidMediaTitle
-        case .addInsufficientStorage: return ProjectMediaValidationCopy.insufficientStorageTitle
-        case .addFailed: return "클립을 추가하지 못했어요."
-        case .replaceFailed: return "클립을 교체하지 못했어요"
+        case .addInsufficientStorage, .addImportStorageInsufficient: return ProjectMediaValidationCopy.insufficientStorageTitle
+        case .addFailed: return L("클립을 추가하지 못했어요.")
+        case .replaceFailed: return L("클립을 교체하지 못했어요")
+        case .selectionNotice(let notice): return notice.title
+        case .sourceUnavailableForRetry: return ProjectsEntryModel.CompositionMessage.sourceUnavailableForRetry.title
+        case .cleanupUnresolved: return ProjectsEntryModel.CompositionMessage.cleanupUnresolved.title
         }
     }
     var message: String {
@@ -59,8 +79,47 @@ enum ProjectEditorMessage: Equatable {
         case .addRequiresImportPreparation(let reason): return ProjectMediaValidationCopy.preparationMessage(reason)
         case .addInvalidMedia: return ProjectMediaValidationCopy.invalidMediaMessage
         case .addInsufficientStorage: return ProjectMediaValidationCopy.insufficientStorageMessage
-        case .addFailed, .replaceFailed: return "다시 시도해주세요. 프로젝트는 그대로 있어요."
-        default: return "다시 시도해주세요."
+        case .addImportStorageInsufficient: return ProjectMediaValidationCopy.importStorageInsufficientMessage
+        case .addFailed, .replaceFailed: return L("다시 시도해주세요. 프로젝트는 그대로 있어요.")
+        case .changesNotSaved, .addNotSaved, .replaceNotSaved: return L("프로젝트에 변경사항이 저장되지 않았어요.")
+        case .undoFailed, .redoFailed: return L("다시 시도해주세요.")
+        case .selectionNotice(let notice): return notice.message
+        case .sourceUnavailableForRetry: return ProjectsEntryModel.CompositionMessage.sourceUnavailableForRetry.message
+        case .cleanupUnresolved: return ProjectsEntryModel.CompositionMessage.cleanupUnresolved.message
+        }
+    }
+}
+
+/// Why the Editor is locked and must be left for the Projects screen (ADR-050 050-D D8.5a P2 / P3 and the
+/// owner's Editor decisions of 2026-10-05). While set, every mutation entry point is refused; there is no
+/// automatic reload — the user returns to Projects and reopens through the gated load (empty history).
+enum EditorReconciliation: Equatable {
+    /// U1: the save returned but its result could not be confirmed (`committedUnverified`).
+    case saveUnverified
+    /// U2: the save threw and nothing could be confirmed (`indeterminate`).
+    case saveIndeterminate
+    /// Before any save: the stored Project differs from this Editor's state, or could not be read.
+    case recheckRequired
+    /// Before any save: the Project row is gone.
+    case projectMissing
+
+    static let returnAction = L("프로젝트 화면으로")
+
+    var title: String {
+        switch self {
+        case .saveUnverified: return L("저장 확인이 필요해요")
+        case .saveIndeterminate: return L("저장 결과를 확인하지 못했어요")
+        case .recheckRequired: return L("프로젝트를 다시 확인해주세요")
+        case .projectMissing: return L("프로젝트를 찾을 수 없어요")
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .saveUnverified: return L("변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요.")
+        case .saveIndeterminate: return L("변경사항이 저장되었는지 지금은 알 수 없어요. 프로젝트 화면에서 다시 열어 확인해주세요.")
+        case .recheckRequired: return L("프로젝트 화면에서 다시 열어 확인해주세요.")
+        case .projectMissing: return L("프로젝트 화면에서 다시 확인해주세요.")
         }
     }
 }
@@ -74,6 +133,16 @@ struct EditorClipAcquisition {
     let mediaSelector: any ProjectMediaSelecting
     let storageGate: any ProjectStorageGating
     let appender: ProjectClipAppendCoordinator
+    /// The shared Project lifecycle gate (ADR-039): target revalidation, materialisation and the commit
+    /// run inside it. Must be the app's single instance, the same one cleanup / composition use.
+    let lifecycle: ProjectLifecycleOperationGate
+    /// Phase 6 Add / Replace (2026-10-06): preflight + `ImportAttemptCoordinator` + `ImportRetryController`. With these
+    /// set, the Phase 5 validator / materialization path and its commit-time final guard are not used (D7b §3).
+    var importServices: ImportFlowServices? = nil
+    /// Lets an Editor-route removal wait for this Project's import before the Editor-exit cleanup (decision 3).
+    var importActivity: ImportOperationActivity? = nil
+    /// Route identity of `.projectEditor(projectID)` at operation start (D7b §4).
+    var makeRouteProbe: ((UUID) -> () -> Bool)? = nil
     #if DEBUG
     /// UI-test seam (`-uiTestCrashAfterAddMaterialize`): runs right after the batch is materialised
     /// and before it is committed — the STEP 12B crash window. Nil in every production path.
@@ -97,6 +166,13 @@ struct EditorEditState: Equatable, Sendable {
     }
 }
 
+/// A Phase 6 Add / Replace that completed through `다시 시도` (accessibility announcement only).
+struct EditorImportCompletion: Equatable {
+    let id = UUID()
+    let replaced: Bool
+    let count: Int
+}
+
 /// One successful, persisted Editor edit in the session history (ADR-038): the state before and
 /// after, plus what kind of edit it was (for the Undo / Redo hints). Value-only, metadata-only —
 /// no media bytes, no images, no closures — so an unbounded session history is cheap.
@@ -111,10 +187,10 @@ struct EditorHistoryEntry: Equatable, Sendable {
         /// Short Korean description used in accessibility hints ("클립 삭제 실행 취소").
         var description: String {
             switch self {
-            case .reorder: return "클립 순서 변경"
-            case .delete: return "클립 삭제"
-            case .add: return "클립 추가"
-            case .replace: return "클립 교체"
+            case .reorder: return L("클립 순서 변경")
+            case .delete: return L("클립 삭제")
+            case .add: return L("클립 추가")
+            case .replace: return L("클립 교체")
             }
         }
     }
@@ -144,8 +220,10 @@ enum EditorClipAcquisitionMode: Equatable, Sendable {
 /// Reorder state is deliberately small and explicit: `project` is the committed state, `previewOrder`
 /// the temporary order shown while a drag is in flight, `draggingClipID` the lifted Clip. Nothing is
 /// written until the drop; cancel simply drops the preview. Every mutation (reorder, delete, undo,
-/// redo) goes through one synchronous commit path: apply on a copy → write → read back → publish,
-/// or roll back and surface a recoverable message. Only a successful edit enters the history.
+/// redo, add, replace) commits through the shared lifecycle gate and ONE inner commit path (ADR-050
+/// 050-D D8.5a P1 / P7, accepted 2026-10-05): fresh prior read compared with this Editor's state →
+/// update expectation → save → fresh observation → classification. Nothing is published before the
+/// outcome is `completed`; only then do the state and its single history transition change together.
 @Observable
 @MainActor
 final class ProjectEditorModel {
@@ -155,9 +233,14 @@ final class ProjectEditorModel {
 
     /// The committed Project: always equal to what the repository last confirmed (or the loaded value).
     private(set) var project: VlogProject
+    /// Registered by the timeline strip: centres the selected Clip now, inside the caller's UI update (playback
+    /// selection changes, so the follow scroll starts with the highlight; `PreviewSyncMode.presentation`).
+    @ObservationIgnored var followSelectionNow: (() -> Void)?
     @ObservationIgnored private let repository: any ProjectRepository
     @ObservationIgnored private let thumbnails: any ClipThumbnailProviding
     @ObservationIgnored private let acquisition: EditorClipAcquisition?
+    /// The app's single shared lifecycle gate (ADR-039); every Editor commit runs inside it.
+    @ObservationIgnored private let lifecycle: ProjectLifecycleOperationGate
     /// Derived media availability (ADR-040). Nil (unit tests that never load) = every Clip available.
     @ObservationIgnored private let availabilityChecker: (any ClipAvailabilityChecking)?
     private(set) var selectedClipID: UUID?
@@ -179,14 +262,28 @@ final class ProjectEditorModel {
     /// Temporary logical order shown during the drag (Clip ids). Nil outside a drag. Never persisted
     /// as such — only the drop turns it into a committed order.
     private(set) var previewOrder: [UUID]?
-    /// True while a mutation (reorder / delete / undo) is being written; a second commit is refused
-    /// rather than raced.
+    /// Presentation-only hold of a dropped order while its save is pending (owner decision 2026-10-07, D8.5c
+    /// amendment): the timeline keeps the dropped Clip where it was released instead of snapping back to the
+    /// last confirmed order. It is never the committed state — `project`, selection and history change only on
+    /// `completed` — and it is cleared in the same synchronous step that applies ANY outcome, so a known failure
+    /// or a reconciliation lock shows the last confirmed order again.
+    private(set) var pendingDropOrder: [UUID]?
+    /// True from the moment an edit is requested until its outcome is applied — including the wait for
+    /// the lifecycle gate, which is not guaranteed to be short. Every other mutation and drag is refused
+    /// meanwhile, and leaving the Editor is disabled (`isNavigationLocked`).
     private(set) var isCommittingMutation = false
+    /// Set when the Editor can no longer present its state as the saved one; never cleared by this model.
+    private(set) var reconciliation: EditorReconciliation?
     /// Incremented once per successful reorder-mode activation — the haptic trigger and the only
     /// observable of the activation event.
     private(set) var reorderActivationCount = 0
     /// Recoverable autosave failure to present; the committed state has already been rolled back.
     var editorMessage: ProjectEditorMessage?
+    #if DEBUG
+    /// UI-test seam (`-uiTestEditorGateHold=<ms>`): awaited after the in-flight flag is set and before the gate
+    /// is requested. Nil in every production path; absent from Release.
+    @ObservationIgnored var debugBeforeEditGate: (@MainActor () async -> Void)?
+    #endif
 
     // MARK: Session history (ADR-038)
 
@@ -202,22 +299,51 @@ final class ProjectEditorModel {
     /// second acquisition of either kind — is refused meanwhile, so two pickers can never be presented.
     private(set) var acquisitionMode: EditorClipAcquisitionMode?
 
-    init(project: VlogProject, repository: any ProjectRepository, thumbnails: any ClipThumbnailProviding, acquisition: EditorClipAcquisition? = nil, availability: (any ClipAvailabilityChecking)? = nil) {
+    /// `lifecycle` must be the app's shared gate (the acquisition boundary carries the same instance). Unit
+    /// tests that pass neither get a private gate in DEBUG only; Release requires the shared one.
+    /// Set when an Add / Replace completed through a later `다시 시도` (the original call had already returned), so the
+    /// view can post the same accessibility announcement as a first-attempt success.
+    private(set) var completedRetryImport: EditorImportCompletion?
+    /// The shared Phase 6 import operation (sheet, Retry, cancellation, route removal) for Add / Replace.
+    @ObservationIgnored let importPresenter = ImportOperationPresenter()
+    /// The timeline strip's last horizontal scroll offset in this Editor session (presentation memory only, never
+    /// persisted): the strip is rebuilt after a Preparation Sheet (`CoveredByPreparationSheet`) and restores it.
+    @ObservationIgnored var timelineScrollOffsetX: CGFloat = 0
+    var importPreparation: ImportPreparationProgress? { importPresenter.preparation }
+    var isCancellingImport: Bool { importPresenter.isCancellingPreparation }
+    var importRetryPrompt: ImportRetryPrompt? {
+        get { importPresenter.retryPrompt }
+        set { importPresenter.retryPrompt = newValue }
+    }
+    func retryImport() { importPresenter.retry() }
+    func cancelImport() { importPresenter.cancel() }
+
+    init(project: VlogProject, repository: any ProjectRepository, thumbnails: any ClipThumbnailProviding, acquisition: EditorClipAcquisition? = nil, availability: (any ClipAvailabilityChecking)? = nil, lifecycle: ProjectLifecycleOperationGate? = nil) {
         self.project = project
         self.repository = repository
         self.thumbnails = thumbnails
         self.acquisition = acquisition
+        if let lifecycle, let acquisition {
+            precondition(lifecycle === acquisition.lifecycle, "the Editor and its acquisition boundary must share one lifecycle gate")
+        }
+        #if DEBUG
+        self.lifecycle = lifecycle ?? acquisition?.lifecycle ?? ProjectLifecycleOperationGate()
+        #else
+        guard let gate = lifecycle ?? acquisition?.lifecycle else { preconditionFailure("ProjectEditorModel needs the shared lifecycle gate") }
+        self.lifecycle = gate
+        #endif
         self.availabilityChecker = availability
         // Default selection: the first clip when the project has clips, otherwise none.
         self.selectedClipID = project.clips.first?.id
     }
 
-    /// Clips in the order the timeline shows: the temporary preview order during a drag, otherwise
-    /// the committed logical order (`VlogProject` keeps `clips` sorted by `sortOrder`).
+    /// Clips in the order the timeline shows: the temporary preview order during a drag, the held dropped
+    /// order while that drop's save is pending, otherwise the committed logical order (`VlogProject` keeps
+    /// `clips` sorted by `sortOrder`).
     var orderedClips: [VlogClip] {
-        guard let previewOrder else { return project.clips }
+        guard let order = previewOrder ?? pendingDropOrder else { return project.clips }
         let byID = Dictionary(uniqueKeysWithValues: project.clips.map { ($0.id, $0) })
-        return previewOrder.compactMap { byID[$0] }
+        return order.compactMap { byID[$0] }
     }
 
     /// Committed logical order, unaffected by any drag preview.
@@ -231,8 +357,14 @@ final class ProjectEditorModel {
         return false
     }
 
-    /// No mutation may start while another (including an acquisition) is in flight or a clip is lifted.
-    private var isMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil }
+    /// No mutation may start while another (including an acquisition) is in flight, a clip is lifted, or
+    /// the Editor requires reconciliation.
+    private var isMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil || reconciliation != nil }
+    /// Back / navigation out of the Editor is unavailable only while an edit is being committed.
+    var isNavigationLocked: Bool { isCommittingMutation }
+    /// Preview playback is held (paused, transport disabled) while any edit is lifted, committed or acquiring,
+    /// or the Editor requires reconciliation (ADR-052).
+    var holdsPreviewPlayback: Bool { isMutationBlocked }
 
     var canUndo: Bool { !undoStack.isEmpty && !isMutationBlocked }
     var canRedo: Bool { !redoStack.isEmpty && !isMutationBlocked }
@@ -259,6 +391,14 @@ final class ProjectEditorModel {
 
     var totalDuration: MediaTime { project.totalDuration }
 
+    /// One-based position of the selected Clip in the current order, and the Clip count (dock indicator,
+    /// DESIGN §23). `0 / 0` for an empty project; the index is 0 when nothing is selected.
+    var selectedClipPosition: (index: Int, count: Int) {
+        let ordered = orderedClips
+        let index = selectedClipID.flatMap { id in ordered.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
+        return (index, ordered.count)
+    }
+
     var selectedClip: VlogClip? {
         guard let selectedClipID else { return nil }
         return project.clips.first { $0.id == selectedClipID }
@@ -267,7 +407,8 @@ final class ProjectEditorModel {
     /// Selects a clip by identity. Ignores ids that are not part of this project; never mutates the
     /// persisted project and never touches thumbnail state.
     func select(_ clipID: UUID) {
-        guard project.clips.contains(where: { $0.id == clipID }) else { return }
+        // Not a mutation, but a locked or in-flight timeline keeps its selection (the outcome sets it).
+        guard reconciliation == nil, !isCommittingMutation, !isAcquiringClips, project.clips.contains(where: { $0.id == clipID }) else { return }
         selectedClipID = clipID
     }
 
@@ -303,13 +444,21 @@ final class ProjectEditorModel {
     }
 
     /// Drops the lifted Clip: commits the preview order through the single reorder path when it
-    /// differs from the committed order; a drop at the original position writes nothing.
-    /// Selection stays on the dropped Clip either way.
-    func commitReorder() {
-        guard let clipID = draggingClipID, let index = dragTargetIndex else { return }
+    /// differs from the committed order; a drop at the original position writes nothing. The drag preview
+    /// ends at once and the dropped order is HELD for display only (`pendingDropOrder`) until the save's
+    /// outcome is applied: `completed` adopts it without a visible move, every other outcome shows the last
+    /// confirmed order again. Nothing is published before `completed`. Selection stays on the dropped Clip
+    /// either way. Synchronous so the gesture can settle at once onto the held slot: the in-flight flag and
+    /// the hold are set here, before the returned task awaits the gate.
+    @discardableResult
+    func commitReorder() -> Task<Bool, Never>? {
+        guard let clipID = draggingClipID, let index = dragTargetIndex else { return nil }
         draggingClipID = nil
         previewOrder = nil
-        reorder(clipID: clipID, toIndex: index)
+        guard !isMutationBlocked, let updated = reordered(clipID: clipID, toIndex: index) else { return nil }
+        isCommittingMutation = true
+        pendingDropOrder = updated.clips.map(\.id)
+        return Task { await runReservedEdit(updated, selecting: clipID, transition: .push(.reorder), label: "reorder") }
     }
 
     /// Abandons the drag (gesture cancelled, interruption, screen left): the committed order is
@@ -319,49 +468,48 @@ final class ProjectEditorModel {
         previewOrder = nil
     }
 
+    /// The accessibility move actions are offered only while a mutation could start: while an edit is in flight
+    /// (including a held drop order, whose displayed positions differ from the committed ones), a drag, an
+    /// acquisition or a reconciliation lock, neither action is exposed.
     func canMoveEarlier(_ clipID: UUID) -> Bool {
-        guard let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
+        guard !isMutationBlocked, let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
         return index > 0
     }
 
     func canMoveLater(_ clipID: UUID) -> Bool {
-        guard let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
+        guard !isMutationBlocked, let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
         return index < project.clips.count - 1
     }
 
     /// Non-drag accessibility reorder: index N → N-1 through the same commit path as a drop.
-    /// Returns the new 1-based position on success, nil when refused or unchanged.
+    /// Returns the new 1-based position once the save is `completed`, nil when refused or not saved.
     @discardableResult
-    func moveClipEarlier(id clipID: UUID) -> Int? {
+    func moveClipEarlier(id clipID: UUID) async -> Int? {
         guard canMoveEarlier(clipID), let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return nil }
-        return reorder(clipID: clipID, toIndex: index - 1) ? index : nil
+        return await reorder(clipID: clipID, toIndex: index - 1) ? index : nil
     }
 
     /// Non-drag accessibility reorder: index N → N+1 through the same commit path as a drop.
     @discardableResult
-    func moveClipLater(id clipID: UUID) -> Int? {
+    func moveClipLater(id clipID: UUID) async -> Int? {
         guard canMoveLater(clipID), let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return nil }
-        return reorder(clipID: clipID, toIndex: index + 1) ? index + 2 : nil
+        return await reorder(clipID: clipID, toIndex: index + 1) ? index + 2 : nil
     }
 
-    /// The one reorder + autosave path (drag drop and accessibility actions both end here).
-    ///
-    /// 1. Compute the new order on a copy (`VlogProject.reorderClip` normalises `sortOrder` 0…n-1).
-    /// 2. Same order → no mutation, no write.
-    /// 3. Publish the new committed order, write it with `repository.update` — the clip set is
-    ///    identical, so the repository's clip reconciliation removes nothing — and read it back.
-    /// 4. On any failure or read-back mismatch: restore the previous committed order, keep the
-    ///    selection, surface a recoverable message. Nothing partial is ever left behind.
-    ///
-    /// Synchronous on the Main Actor, so two commits can never interleave; `isCommittingMutation`
-    /// additionally refuses a re-entrant commit from inside the repository call.
+    /// The one reorder path (drag drop and accessibility actions both end here): the new order is
+    /// computed on a copy (`VlogProject.reorderClip` normalises `sortOrder` 0…n-1); the same order writes
+    /// nothing; otherwise it is committed through the gated edit path.
     @discardableResult
-    private func reorder(clipID: UUID, toIndex index: Int) -> Bool {
-        guard !isMutationBlocked else { return false }
+    private func reorder(clipID: UUID, toIndex index: Int) async -> Bool {
+        guard !isMutationBlocked, let updated = reordered(clipID: clipID, toIndex: index) else { return false }
+        return await runEdit(updated, selecting: clipID, transition: .push(.reorder), label: "reorder")
+    }
+
+    /// The committed Project with `clipID` moved to `index`, or nil when invalid or unchanged.
+    private func reordered(clipID: UUID, toIndex index: Int) -> VlogProject? {
         var updated = project
-        do { try updated.reorderClip(id: clipID, toIndex: index) } catch { return false }
-        guard updated.clips.map(\.id) != project.clips.map(\.id) else { return false }
-        return commitEdit(.reorder, updated, selecting: clipID, failure: .reorderSaveFailed, label: "reorder")
+        do { try updated.reorderClip(id: clipID, toIndex: index) } catch { return nil }
+        return updated.clips.map(\.id) != project.clips.map(\.id) ? updated : nil
     }
 
     // MARK: - Delete (STEP 10, ADR-021)
@@ -371,13 +519,13 @@ final class ProjectEditorModel {
     /// edit enters the session history. Metadata and media stay durable (pending deletion). Nothing
     /// is hidden unless the pending-deletion state was written and read back.
     @discardableResult
-    func deleteSelectedClip() -> Bool {
+    func deleteSelectedClip() async -> Bool {
         guard let clipID = selectedClipID else { return false }
-        return deleteClip(id: clipID)
+        return await deleteClip(id: clipID)
     }
 
     @discardableResult
-    func deleteClip(id clipID: UUID) -> Bool {
+    func deleteClip(id clipID: UUID) async -> Bool {
         guard !isMutationBlocked, let index = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
         var updated = project
         do { try updated.deleteClip(id: clipID) } catch { return false }
@@ -387,7 +535,7 @@ final class ProjectEditorModel {
         } else {
             selection = selectedClipID
         }
-        return commitEdit(.delete, updated, selecting: selection, failure: .deleteSaveFailed, label: "delete")
+        return await runEdit(updated, selecting: selection, transition: .push(.delete), label: "delete")
     }
 
     // MARK: - Add Clips (ADR-037)
@@ -396,25 +544,14 @@ final class ProjectEditorModel {
     /// directory → append after the last active Clip in picker order → one autosave + read-back →
     /// ONE history entry → first added Clip selected. Cancel and every failure leave the Project,
     /// history, selection and existing media untouched; files this operation created are removed
-    /// again. Returns the number of Clips added (0 on cancel / failure).
+    /// again when the failure precedes the save attempt, and preserved after it (ADR-050 050-D D8.0).
+    /// Returns the number of Clips added (0 on cancel / failure).
     @discardableResult
     func addClips() async -> Int {
         guard let acquisition, canAddClips else { return 0 }
         acquisitionMode = .add
         defer { acquisitionMode = nil }
-        guard case .ready(let newClips) = await acquireClips(using: acquisition, selectionLimit: nil, failure: .addFailed) else { return 0 }
-        var updated = project
-        do { try updated.appendClips(newClips) } catch {
-            await acquisition.appender.discard(newClips)
-            editorMessage = .addFailed
-            return 0
-        }
-        guard commitEdit(.add, updated, selecting: newClips.first?.id, failure: .addFailed, label: "add") else {
-            // Never committed and referenced by nothing durable: safe to remove these files now.
-            await acquisition.appender.discard(newClips)
-            return 0
-        }
-        return newClips.count
+        return await acquireAndCommit(using: acquisition, replacing: nil, failure: .addFailed)?.count ?? 0
     }
 
     // MARK: - Replace (STEP 13, ADR-040)
@@ -424,132 +561,354 @@ final class ProjectEditorModel {
     /// → `VlogProject.replaceClip` (B becomes durable pending, D takes B's exact logical index with a
     /// NEW identity, `.imported`, trim reset, no framing) → one autosave + read-back → ONE `.replace`
     /// history entry → D selected. Cancel and every failure leave B, the Project, history, selection
-    /// and existing media exactly as before; a D file that was created but never committed is removed
-    /// at once. Undo / Redo of the entry go through the general history (B ↔ D swap identities, no
-    /// picker, no copy). Returns the new Clip's id on success.
+    /// and existing media exactly as before; a D file created before a failure that precedes the save
+    /// attempt is removed at once, and preserved after a save attempt. Undo / Redo of the entry go
+    /// through the general history (B ↔ D swap identities, no picker, no copy). Returns the new Clip's
+    /// id on success.
     @discardableResult
     func replaceSelectedClip() async -> UUID? {
         guard let acquisition, let targetID = selectedClipID, canReplaceSelectedClip else { return nil }
         acquisitionMode = .replace(targetID)
         defer { acquisitionMode = nil }
-        guard case .ready(let newClips) = await acquireClips(using: acquisition, selectionLimit: 1, failure: .replaceFailed) else { return nil }
-        // Cardinality is the model's rule, not the picker's: anything but exactly one source is a failure.
-        guard newClips.count == 1, let replacement = newClips.first else {
-            await acquisition.appender.discard(newClips)
-            editorMessage = .replaceFailed
-            return nil
-        }
-        var updated = project
-        do { try updated.replaceClip(id: targetID, with: replacement) } catch {
-            await acquisition.appender.discard(newClips)
-            editorMessage = .replaceFailed
-            return nil
-        }
-        guard commitEdit(.replace, updated, selecting: replacement.id, failure: .replaceFailed, label: "replace") else {
-            await acquisition.appender.discard(newClips)
-            return nil
-        }
-        return replacement.id
-    }
-
-    private enum AcquisitionResult {
-        case ready([VlogClip])
-        case none
+        return await acquireAndCommit(using: acquisition, replacing: targetID, failure: .replaceFailed)?.first?.id
     }
 
     /// The one acquisition path Add and Replace share (ADR-037 / ADR-040): workspace → selector
-    /// session (`selectionLimit` bounds the picker) → `ProjectClipAppendCoordinator.prepareClips`
-    /// (reserve guard → validate ALL → materialise ALL). Cancel is silent; every other outcome maps
-    /// to the canonical Select-Clips copy, with `failure` as the operation's generic message. The
-    /// workspace is always discarded here; a materialised batch that the caller cannot commit is the
-    /// caller's to discard.
-    private func acquireClips(using acquisition: EditorClipAcquisition, selectionLimit: Int?, failure: ProjectEditorMessage) async -> AcquisitionResult {
+    /// session → reserve guard + validation, all OUTSIDE the lifecycle gate (the workspace is
+    /// protected by the store's live-workspace registry) → then, INSIDE the shared lifecycle gate:
+    /// prior check → materialise → the inner commit. The in-flight flag (navigation lock) is set before
+    /// the gate is awaited. The workspace is always discarded here. Returns the committed new Clips
+    /// (picker order), or nil on cancel / failure.
+    private func acquireAndCommit(using acquisition: EditorClipAcquisition, replacing targetID: UUID?, failure: ProjectEditorMessage) async -> [VlogClip]? {
+        if let services = acquisition.importServices {
+            return await acquireAndImport(using: acquisition, services: services, replacing: targetID, failure: failure)
+        }
         guard let workspace = try? await acquisition.mediaStore.beginWorkspace() else {
             editorMessage = failure
-            return .none
+            return nil
         }
-        let result = await acquireClips(using: acquisition, workspace: workspace, selectionLimit: selectionLimit, failure: failure)
+        var committed: [VlogClip]?
+        if let validated = await selectAndValidate(using: acquisition, workspace: workspace, selectionLimit: targetID == nil ? nil : 1, failure: failure) {
+            let base = project, baseSelection = selectedClipID
+            isCommittingMutation = true
+            committed = await lifecycle.withExclusiveAccess {
+                await materializeAndCommit(validated, using: acquisition, base: base, baseSelection: baseSelection, replacing: targetID, failure: failure)
+            }
+            isCommittingMutation = false
+        }
         await acquisition.mediaStore.discard(workspace)
-        return result
+        return committed
     }
 
-    private func acquireClips(using acquisition: EditorClipAcquisition, workspace: ProjectMediaWorkspace, selectionLimit: Int?, failure: ProjectEditorMessage) async -> AcquisitionResult {
+    // MARK: - Phase 6 Add / Replace (2026-10-06; D7b, Editor decisions 1–3)
+
+    /// Phase 6 Add / Replace: selection with C0 / C0a → preflight (inclusive 1.0–5.0 s; per-item exclusion for Add, a
+    /// single candidate for Replace) → excluded copies removed → `ImportRetryController` (C1, preparation + C2, C3, one
+    /// `update`, observation, classification; CR on Retry). Every mutation, selection, drag and Back stay blocked from
+    /// selection until the operation's terminal processing, Retry waits included; the last confirmed timeline stays
+    /// visible until `completed`. Returns the new Clips when the FIRST attempt completed (a later Retry applies its
+    /// result the same way, through the settlement).
+    private func acquireAndImport(using acquisition: EditorClipAcquisition, services: ImportFlowServices, replacing targetID: UUID?,
+                                  failure: ProjectEditorMessage) async -> [VlogClip]? {
+        let projectID = project.id
+        // Route identity and activity are captured when the operation starts (before the picker), so a route removed
+        // at any later point — picker transfer, preflight, attempt or Retry wait — is seen by this operation, and the
+        // Editor-exit cleanup waits for it (decision 3). Ordinary picker presentation does not change the path.
+        let isRouteLive = acquisition.makeRouteProbe?(projectID) ?? { true }
+        let activity = acquisition.importActivity
+        // A route removed while the picker is still up cancels that untransferred session (its host view is gone and may
+        // never report dismissal), so the operation — and the Editor-exit cleanup waiting for it — cannot stall.
+        let selector = acquisition.mediaSelector
+        let token = activity?.begin(projectID: projectID, presenter: importPresenter, onRouteRemoved: { [weak selector] in
+            if !isRouteLive() { selector?.cancelPendingSelection() }
+        })
+        func finish(_ workspace: ProjectMediaWorkspace?, _ message: ProjectEditorMessage?) async {
+            if let workspace { await services.store.discard(workspace) }
+            isCommittingMutation = false
+            if let token { activity?.end(token) }
+            if let message, isRouteLive() { editorMessage = message }   // late UI on a removed route is suppressed
+        }
+        guard let workspace = try? await services.store.beginWorkspace() else {
+            await finish(nil, failure)
+            return nil
+        }
+        let sources: [SelectedVideoSource]
+        switch await acquisition.mediaSelector.selectVideos(into: workspace, store: services.store, admission: acquisition.storageGate,
+                                                            selectionLimit: targetID == nil ? nil : 1) {
+        case .cancelled:
+            await finish(workspace, nil)
+            return nil
+        case .insufficientStorage:
+            await finish(workspace, .addImportStorageInsufficient)
+            return nil
+        case .failed:
+            await finish(workspace, failure)
+            return nil
+        case .selected(let selected):
+            sources = selected
+        }
+        // A late picker result never starts an operation on a removed route: its transferred (Mellow-owned) copies go
+        // with the workspace.
+        guard isRouteLive() else {
+            await finish(workspace, nil)
+            return nil
+        }
+        // Cardinality is the model's rule, not the picker's: Replace needs exactly one source.
+        guard !sources.isEmpty, targetID == nil || sources.count == 1 else {
+            await finish(workspace, sources.isEmpty ? nil : failure)
+            return nil
+        }
+
+        // From here the operation blocks the Editor (selection is already blocked while the picker transfers).
+        isCommittingMutation = true
+        func finishEarly(_ message: ProjectEditorMessage?) async { await finish(workspace, message) }
+        let candidates = sources.map { ImportCandidate(url: $0.url) }
+        let preflight: ImportSelectionPreflightOutcome
+        do {
+            preflight = try await services.preflight.run(candidates, context: targetID != nil || candidates.count == 1 ? .singleCandidate : .multipleItems)
+        } catch {
+            MellowLog.app.error("Project editor import preflight failed: \(String(describing: error), privacy: .public)")
+            await finishEarly(failure)
+            return nil
+        }
+        for excluded in preflight.excluded where await !services.store.removeWorkspaceFile(excluded.candidate.url, in: workspace) {
+            MellowLog.app.error("Project editor excluded source could not be removed; it stays with the workspace")
+        }
+        guard !preflight.accepted.isEmpty else {
+            await finishEarly(preflight.notice.map(ProjectEditorMessage.selectionNotice))
+            return nil
+        }
+        var plans: [ImportCandidateID: WorkingMediaNormalizationPlan] = [:]
+        do {
+            for item in preflight.accepted where item.preparationPath.normalization != nil { plans[item.candidate.id] = try WorkingMediaPlanBuilder.plan(for: item) }
+        } catch {
+            await finishEarly(failure)
+            return nil
+        }
+        // The route may also have gone during preflight: no attempt starts then (an attempt that already started is
+        // never cancelled by route removal).
+        guard isRouteLive() else {
+            await finishEarly(nil)
+            return nil
+        }
+        let base = project, baseSelection = selectedClipID
+        let target: ImportAttemptTarget = targetID.map { .replaceClip(base: base, clipID: $0) } ?? .add(base: base)
+        let request = ImportAttemptRequest(accepted: preflight.accepted, plans: plans, workspace: workspace, target: target)
+        let normalizationIDs = preflight.accepted.filter { $0.preparationPath.normalization != nil }.map(\.candidate.id)
+        let notice = targetID == nil ? preflight.notice : nil
+        var committed: [VlogClip]?
+        var firstAttemptReturned = false
+        // Ownership of the workspace passes to the controller here.
+        await importPresenter.run(
+            controller: ImportRetryController(coordinator: services.attempts, workspaces: services.store, request: request),
+            normalizationIDs: normalizationIDs, isRouteLive: isRouteLive,
+            onSettle: { [weak self] settlement, live in
+                let clips = self?.applyImport(settlement, base: base, baseSelection: baseSelection, replacing: targetID,
+                                              notice: notice, failure: failure, live: live)
+                committed = clips
+                // A success reached through a later `다시 시도` is announced like a first-attempt success.
+                if firstAttemptReturned, live, let clips, !clips.isEmpty {
+                    self?.completedRetryImport = EditorImportCompletion(replaced: targetID != nil, count: clips.count)
+                }
+            },
+            onIdle: { [weak self] in
+                self?.isCommittingMutation = false
+                if let token { activity?.end(token) }
+            })
+        firstAttemptReturned = true
+        return committed
+    }
+
+    /// Applies one terminal settlement of an Editor import. `completed` (also after a thrown save confirmed by
+    /// evidence) adopts the confirmed Project, selection and exactly ONE history entry together, then — Add only, when
+    /// the route is live — the one exclusion notice. Uncertain saves lock the Editor (P2). Late UI on a removed route is
+    /// suppressed (the confirmed state is still adopted; nothing is undone).
+    private func applyImport(_ settlement: ImportOperationSettlement, base: VlogProject, baseSelection: UUID?, replacing targetID: UUID?,
+                             notice: ImportSelectionNotice?, failure: ProjectEditorMessage, live: Bool) -> [VlogClip]? {
+        switch settlement {
+        case .succeeded(let commit):
+            guard commit.project.id == base.id else {
+                if live { reconciliation = .recheckRequired }
+                return nil
+            }
+            let selection = commit.clipIDs.first
+            // State and history change together, synchronously: no observer sees one without the other.
+            project = commit.project
+            selectedClipID = selection
+            undoStack.append(EditorHistoryEntry(kind: targetID == nil ? .add : .replace,
+                                                before: EditorEditState(project: base, selectedClipID: baseSelection),
+                                                after: EditorEditState(project: commit.project, selectedClipID: selection)))
+            redoStack.removeAll()
+            if live, let notice { editorMessage = .selectionNotice(notice) }
+            let byID = Dictionary(uniqueKeysWithValues: commit.project.durableClips.map { ($0.id, $0) })
+            return commit.clipIDs.compactMap { byID[$0] }
+        case .uncertain(let outcome):
+            MellowLog.app.error("Project editor import save uncertain; media preserved")
+            if live { reconciliation = Self.reconciliation(for: outcome) }   // P2: U1 / U2 lock
+            return nil
+        case .retainedUnresolved:
+            if live { editorMessage = .cleanupUnresolved }
+            return nil
+        case .ended(let reason, let result, let isRetryAttempt):
+            guard live else { return nil }
+            switch reason {
+            case .cancelled:
+                break   // a successful cancel closes silently (D7a §5)
+            case .targetInvalidated:
+                // Decision 2 / D8.5c: a missing Project and a changed (or unreadable-at-first-admission) Project keep
+                // their distinct reconciliation stops; an unreadable target at Retry admission never reaches here.
+                reconciliation = Self.targetProblem(result) == .projectAbsent ? .projectMissing : .recheckRequired
+            case .sourceInvalidated:
+                if case .sourceInvalid = result { editorMessage = .sourceUnavailableForRetry }
+                else if isRetryAttempt { editorMessage = .sourceUnavailableForRetry }
+                else { editorMessage = failure }
+            case .initialAdmissionRefusal:
+                if case .attempted(.refused(.storage(let check))) = result, Self.isShortage(check) {
+                    editorMessage = .addImportStorageInsufficient   // C1 shortage: R4 §4
+                } else {
+                    editorMessage = failure                          // estimate / state defect: never a shortage
+                }
+            case .nonRetryableFailure, .retryAdmissionDefect, .cleanupUnresolved, .notStarted, .operationEnded, .completed, .uncertainPersistence:
+                editorMessage = failure
+            }
+            return nil
+        }
+    }
+
+    private static func reconciliation(for outcome: ImportAttemptOutcome) -> EditorReconciliation {
+        if case .committedUnverified = outcome { return .saveUnverified }
+        return .saveIndeterminate
+    }
+
+    /// The coordinator / controller report a target problem only through these shapes (first-admission refusal,
+    /// Retry-admission `targetInvalid`, the commit-time recheck); anything else is not a target problem.
+    private static func targetProblem(_ result: ImportRetryResult) -> ImportAttemptTargetProblem? {
+        switch result {
+        case .targetInvalid(let problem): return problem
+        case .attempted(.refused(.target(let problem))): return problem
+        case .attempted(.failedBeforeSave(.target(let problem), _)): return problem
+        default: return nil
+        }
+    }
+
+    private static func isShortage(_ check: ImportBoundaryCheckResult) -> Bool {
+        switch check.outcome {
+        case .insufficient, .capacityUnknown: return true
+        case .sufficient, .invalidEstimate, .invalidBoundaryState: return false
+        }
+    }
+
+    /// Selector session (`selectionLimit` bounds the picker) → `ProjectClipAppendCoordinator.validate`.
+    /// Cancel is silent; every other outcome maps to the canonical Select-Clips copy, with `failure` as
+    /// the operation's generic message. Creates nothing under the Project directory.
+    private func selectAndValidate(using acquisition: EditorClipAcquisition, workspace: ProjectMediaWorkspace, selectionLimit: Int?, failure: ProjectEditorMessage) async -> ProjectClipAppendCoordinator.ValidatedSources? {
         let sources: [SelectedVideoSource]
         switch await acquisition.mediaSelector.selectVideos(into: workspace, store: acquisition.mediaStore, admission: acquisition.storageGate, selectionLimit: selectionLimit) {
         case .cancelled:
-            return .none
+            return nil
         case .insufficientStorage:
-            editorMessage = .addInsufficientStorage
-            return .none
+            editorMessage = .addImportStorageInsufficient
+            return nil
         case .failed:
             editorMessage = failure
-            return .none
+            return nil
         case .selected(let selected):
             sources = selected
         }
         if let selectionLimit, sources.count > selectionLimit {
             // A boundary that returned more than the session allowed: nothing was materialised yet.
             editorMessage = failure
-            return .none
+            return nil
         }
-        switch await acquisition.appender.prepareClips(for: project, sources: sources) {
-        case .ready(let clips):
-            #if DEBUG
-            acquisition.debugAfterMaterialize?()
-            #endif
-            return .ready(clips)
+        switch await acquisition.appender.validate(sources) {
+        case .ready(let validated): return validated
         case .requiresImportPreparation(let reason): editorMessage = .addRequiresImportPreparation(reason)
         case .invalidMedia: editorMessage = .addInvalidMedia
         case .insufficientStorage: editorMessage = .addInsufficientStorage
         case .failed: editorMessage = failure
         }
-        return .none
+        return nil
+    }
+
+    /// Runs INSIDE the lifecycle gate (never acquires it). The fresh prior state must equal this Editor's
+    /// base exactly BEFORE anything is materialised; a stale, unreadable or missing Project stops here and
+    /// locks the Editor. A batch that fails before the save attempt is removed again; from the save attempt
+    /// on it is preserved for every non-`completed` outcome (ADR-050 050-D D8.0 / P6) — no rollback-to-
+    /// workspace, no same-set Retry.
+    private func materializeAndCommit(_ validated: ProjectClipAppendCoordinator.ValidatedSources, using acquisition: EditorClipAcquisition, base: VlogProject, baseSelection: UUID?, replacing targetID: UUID?, failure: ProjectEditorMessage) async -> [VlogClip]? {
+        guard let prior = verifiedPriorInsideGate(base: base, label: targetID == nil ? "add" : "replace") else { return nil }
+        // The Replace target is an active Clip of the verified base (and therefore of the store).
+        if let targetID, !base.clips.contains(where: { $0.id == targetID }) {
+            editorMessage = failure
+            return nil
+        }
+        // Cardinality is the model's rule, not the picker's: Replace needs exactly one source.
+        if targetID != nil, validated.sources.count != 1 {
+            editorMessage = failure
+            return nil
+        }
+        guard case .ready(let newClips) = await acquisition.appender.materialize(validated, for: base) else {
+            editorMessage = failure
+            return nil
+        }
+        #if DEBUG
+        acquisition.debugAfterMaterialize?()
+        #endif
+        var updated = base
+        do {
+            if let targetID { try updated.replaceClip(id: targetID, with: newClips[0]) } else { try updated.appendClips(newClips) }
+        } catch {
+            await acquisition.appender.discard(newClips)
+            editorMessage = failure
+            return nil
+        }
+        let result = commitInsideGate(
+            updated, prior: prior, base: base, baseSelection: baseSelection, selecting: newClips.first?.id,
+            transition: .push(targetID == nil ? .add : .replace),
+            notSaved: targetID == nil ? .addNotSaved : .replaceNotSaved,
+            label: targetID == nil ? "add" : "replace"
+        )
+        if result == .lockedBeforeSave {
+            // No save was attempted: the batch is still this operation's own (pre-save cleanup).
+            await acquisition.appender.discard(newClips)
+            return nil
+        }
+        guard result == .completed else {
+            MellowLog.app.info("Project editor preserved acquired media after a non-completed save project=\(String(base.id.uuidString.prefix(8)), privacy: .public)")
+            return nil
+        }
+        return newClips
     }
 
     // MARK: - Undo / Redo (ADR-038)
 
     /// Reverses the most recent successful edit: its BEFORE state (clip sets + selection) is
-    /// re-applied to the current Project as a new autosave. On success the entry moves to the
-    /// Redo stack; on failure nothing changes (state, stacks) and a recoverable message is shown.
+    /// re-applied to the current Project as a new save. Only a `completed` save moves the entry to the
+    /// Redo stack (with the state, in one step); otherwise state and stacks are unchanged.
     @discardableResult
-    func undo() -> Bool {
+    func undo() async -> Bool {
         guard canUndo, let entry = undoStack.last else { return false }
-        guard commitHistory(entry.before, failure: .undoFailed, label: "undo") else { return false }
-        undoStack.removeLast()
-        redoStack.append(entry)
-        return true
+        guard let target = restoredState(entry.before, failure: .undoFailed) else { return false }
+        return await runEdit(target.project, selecting: target.selection, transition: .undo, label: "undo")
     }
 
-    /// Re-applies the most recently undone edit (its AFTER state) as a new autosave; the entry
-    /// moves back to the Undo stack. Failure leaves state and stacks untouched.
+    /// Re-applies the most recently undone edit (its AFTER state) as a new save; the entry moves back
+    /// to the Undo stack only when the save is `completed`.
     @discardableResult
-    func redo() -> Bool {
+    func redo() async -> Bool {
         guard canRedo, let entry = redoStack.last else { return false }
-        guard commitHistory(entry.after, failure: .redoFailed, label: "redo") else { return false }
-        redoStack.removeLast()
-        undoStack.append(entry)
-        return true
+        guard let target = restoredState(entry.after, failure: .redoFailed) else { return false }
+        return await runEdit(target.project, selecting: target.selection, transition: .redo, label: "redo")
     }
 
-    /// A history-capable edit: commit, then (only on success) push one entry and discard any Redo
-    /// future — a new edit after Undo abandons the undone branch.
-    private func commitEdit(_ kind: EditorHistoryEntry.Kind, _ updated: VlogProject, selecting selection: UUID?, failure: ProjectEditorMessage, label: StaticString) -> Bool {
-        let before = EditorEditState(project: project, selectedClipID: selectedClipID)
-        guard commit(updated, selecting: selection, failure: failure, label: label) else { return false }
-        undoStack.append(EditorHistoryEntry(kind: kind, before: before, after: EditorEditState(project: project, selectedClipID: selectedClipID)))
-        redoStack.removeAll()
-        return true
-    }
-
-    /// Restores a captured state onto the CURRENT Project (same identity, orientation, createdAt;
-    /// fresh `updatedAt`) through the common commit path. A captured selection that is no longer
-    /// active falls back to the first active Clip.
+    /// Builds a captured state onto the CURRENT Project (same identity, orientation, createdAt; fresh
+    /// `updatedAt`). A captured selection that is no longer active falls back to the first active Clip.
     ///
     /// History never forgets durable media: a Clip the current Project owns but the target state
     /// does not know (it was added by an edit that is now being undone) is kept as a pending-
     /// deleted, inactive Clip with its position recorded (ADR-037 / ADR-038) — recoverable by Redo,
     /// visible to the future cleanup slice, never an orphaned file, never physically removed here.
-    private func commitHistory(_ state: EditorEditState, failure: ProjectEditorMessage, label: StaticString) -> Bool {
+    private func restoredState(_ state: EditorEditState, failure: ProjectEditorMessage) -> (project: VlogProject, selection: UUID?)? {
         let restored: VlogProject
         do {
             let known = Set(state.clips.map(\.id) + state.deletedClips.map(\.id))
@@ -566,38 +925,133 @@ final class ProjectEditorModel {
             )
         } catch {
             editorMessage = failure
-            return false
+            return nil
         }
         let selection = state.selectedClipID.flatMap { id in restored.clips.contains { $0.id == id } ? id : nil } ?? restored.clips.first?.id
-        return commit(restored, selecting: selection, failure: failure, label: label)
+        return (project: restored, selection: selection)
     }
 
-    /// The one autosave path for every Editor mutation: publish the new committed state, write it,
-    /// read it back and compare the durable clip sets; on any failure or mismatch restore the
-    /// previous state and selection and surface a recoverable message. Nothing partial is ever left.
-    private func commit(_ updated: VlogProject, selecting selection: UUID?, failure: ProjectEditorMessage, label: StaticString) -> Bool {
-        let previous = project
-        let previousSelection = selectedClipID
+    // MARK: - Gated commit (ADR-050 050-D D8.0 / D8.5a P1 · P2 · P4 · P7)
+
+    /// How a `completed` save changes the session history — applied exactly once, together with the state.
+    private enum HistoryTransition {
+        /// A new edit: push one entry, abandon the Redo branch.
+        case push(EditorHistoryEntry.Kind)
+        /// Move the newest Undo entry to the Redo stack.
+        case undo
+        /// Move the newest Redo entry back to the Undo stack.
+        case redo
+    }
+
+    private enum CommitResult: Equatable {
+        case completed, notSaved, locked
+        /// Locked before any save attempt (no valid expectation): files this operation created are still its own.
+        case lockedBeforeSave
+    }
+
+    /// Gate-acquiring entry for Reorder / Delete / Undo / Redo. The in-flight flag is set before the gate
+    /// is awaited (blocking every other mutation, drag and navigation) and cleared once the outcome is
+    /// applied. Returns true only for a `completed` save.
+    private func runEdit(_ updated: VlogProject, selecting selection: UUID?, transition: HistoryTransition, label: StaticString) async -> Bool {
+        guard !isMutationBlocked else { return false }
         isCommittingMutation = true
-        defer { isCommittingMutation = false }
-        project = updated
-        selectedClipID = selection
-        do {
-            try repository.update(updated)
-            guard let stored = try repository.project(id: updated.id),
-                  stored.clips == updated.clips, stored.deletedClips == updated.deletedClips else {
-                throw ProjectRepositoryError.invalidPersistedMetadata
+        return await runReservedEdit(updated, selecting: selection, transition: transition, label: label)
+    }
+
+    /// The edit after its in-flight flag was reserved (synchronously, by the caller).
+    private func runReservedEdit(_ updated: VlogProject, selecting selection: UUID?, transition: HistoryTransition, label: StaticString) async -> Bool {
+        defer { isCommittingMutation = false; pendingDropOrder = nil }
+        let base = project, baseSelection = selectedClipID
+        #if DEBUG
+        // UI-test seam: lets another holder take the shared gate first, so the edit visibly waits for it.
+        await debugBeforeEditGate?()
+        #endif
+        return await lifecycle.withExclusiveAccess {
+            // A held drop order ends in the same synchronous step that applies the outcome (no suspension
+            // point in between): adopted with `completed`, replaced by the last confirmed order otherwise.
+            defer { pendingDropOrder = nil }
+            guard let prior = verifiedPriorInsideGate(base: base, label: label) else { return false }
+            return commitInsideGate(updated, prior: prior, base: base, baseSelection: baseSelection, selecting: selection,
+                                    transition: transition, notSaved: .changesNotSaved, label: label) == .completed
+        }
+    }
+
+    /// INSIDE the gate: the fresh prior read (OD-10) must equal the Editor's base exactly (full state,
+    /// timestamps included). Otherwise the Editor is locked before any save or materialisation — stale or
+    /// unreadable → `recheckRequired` (never claiming the store is unchanged), absent → `projectMissing`.
+    private func verifiedPriorInsideGate(base: VlogProject, label: StaticString) -> VlogProject? {
+        let short = String(base.id.uuidString.prefix(8))
+        switch repository.observePersistedProject(id: base.id) {
+        case .present(let stored) where ProjectStateSnapshot(stored) == ProjectStateSnapshot(base):
+            return stored
+        case .present:
+            MellowLog.app.error("Project editor \(label, privacy: .public) stopped project=\(short, privacy: .public) reason=stale")
+            reconciliation = .recheckRequired
+        case .unreadable:
+            MellowLog.app.error("Project editor \(label, privacy: .public) stopped project=\(short, privacy: .public) reason=priorUnreadable")
+            reconciliation = .recheckRequired
+        case .absent:
+            MellowLog.app.error("Project editor \(label, privacy: .public) stopped project=\(short, privacy: .public) reason=projectAbsent")
+            reconciliation = .projectMissing
+        }
+        return nil
+    }
+
+    /// The ONE inner commit every Editor mutation uses. Assumes the lifecycle gate is held and never
+    /// acquires it. Builds the update expectation from the verified prior, saves once, observes (OD-10)
+    /// and classifies (D8.0) with no suspension point, then applies the outcome:
+    /// `completed` (also after a thrown save, P4) → the intended state and its history transition are
+    /// published together; `priorConfirmed` → state and history unchanged, acknowledgement-only copy;
+    /// `committedUnverified` / `indeterminate` → the Editor locks for reconciliation (P2), media preserved.
+    private func commitInsideGate(_ updated: VlogProject, prior: VlogProject, base: VlogProject, baseSelection: UUID?, selecting selection: UUID?, transition: HistoryTransition, notSaved: ProjectEditorMessage, label: StaticString) -> CommitResult {
+        assert(lifecycle.isHeld, "the Editor commit runs inside the shared lifecycle gate")
+        let short = String(updated.id.uuidString.prefix(8))
+        let expectation: ProjectSaveExpectation
+        do { expectation = try ProjectSaveExpectation.update(from: prior, to: updated) } catch {
+            reconciliation = .recheckRequired
+            return .lockedBeforeSave
+        }
+        guard expectation.isStructurallyValid, !expectation.isIndistinguishable else {
+            reconciliation = .recheckRequired
+            return .lockedBeforeSave
+        }
+        var saveError: Error?
+        do { try repository.update(updated) } catch { saveError = error }
+        let observation = repository.observePersistedState(for: expectation)
+        switch ProjectSaveOutcomeClassifier.classify(saveError == nil ? .succeeded : .threw, expectation: expectation, observation: observation) {
+        case .completed:
+            if let saveError {
+                MellowLog.app.error("Project editor \(label, privacy: .public) completed despite save error project=\(short, privacy: .public): \(String(describing: saveError), privacy: .public)")
+            }
+            // State and history change together, synchronously: no observer sees one without the other.
+            let after = EditorEditState(project: updated, selectedClipID: selection)
+            project = updated
+            selectedClipID = selection
+            switch transition {
+            case .push(let kind):
+                undoStack.append(EditorHistoryEntry(kind: kind, before: EditorEditState(project: base, selectedClipID: baseSelection), after: after))
+                redoStack.removeAll()
+            case .undo:
+                redoStack.append(undoStack.removeLast())
+            case .redo:
+                undoStack.append(redoStack.removeLast())
             }
             #if DEBUG
             MellowLog.app.info("Project editor \(label, privacy: .public) saved \(updated.id.uuidString, privacy: .public) active=\(updated.clips.count, privacy: .public) pendingDeleted=\(updated.deletedClips.count, privacy: .public)")
             #endif
-            return true
-        } catch {
-            project = previous
-            selectedClipID = previousSelection
-            MellowLog.app.error("Project editor \(label, privacy: .public) save failed \(updated.id.uuidString, privacy: .public): \(String(describing: error), privacy: .public)")
-            editorMessage = failure
-            return false
+            return .completed
+        case .priorConfirmed:
+            MellowLog.app.error("Project editor \(label, privacy: .public) not saved project=\(short, privacy: .public): \(String(describing: saveError), privacy: .public)")
+            editorMessage = notSaved
+            return .notSaved
+        case .committedUnverified(let reason):
+            MellowLog.app.error("Project editor \(label, privacy: .public) save unverified project=\(short, privacy: .public) reason=\(String(describing: reason), privacy: .public)")
+            reconciliation = .saveUnverified
+            return .locked
+        case .indeterminate(let reason):
+            MellowLog.app.error("Project editor \(label, privacy: .public) save indeterminate project=\(short, privacy: .public) reason=\(String(describing: reason), privacy: .public)")
+            reconciliation = .saveIndeterminate
+            return .locked
         }
     }
 
@@ -709,6 +1163,6 @@ final class ProjectEditorModel {
 enum ClipDurationText {
     static func string(_ time: MediaTime) -> String {
         let seconds = time.timescale > 0 ? Double(time.value) / Double(time.timescale) : 0
-        return String(format: "%.1fs", seconds)
+        return L("%.1fs", seconds)
     }
 }

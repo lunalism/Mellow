@@ -12,10 +12,10 @@ enum CameraFailure: Error, Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .cameraUnavailable: return "A camera is not available on this device."
-        case .unsupportedConfiguration, .configurationFailed: return "The camera couldn’t be prepared. Try again."
-        case .startFailed, .runtimeFailure: return "The camera stopped unexpectedly. Try again."
-        case .zoomFailed: return "Camera zoom couldn’t be changed. Try again."
+        case .cameraUnavailable: return L("A camera is not available on this device.")
+        case .unsupportedConfiguration, .configurationFailed: return L("The camera couldn’t be prepared. Try again.")
+        case .startFailed, .runtimeFailure: return L("The camera stopped unexpectedly. Try again.")
+        case .zoomFailed: return L("Camera zoom couldn’t be changed. Try again.")
         }
     }
 }
@@ -37,6 +37,9 @@ struct CameraSessionState: Equatable, Sendable {
     var recordingRequested = false
     /// True from the file output's didStart callback until its didFinish callback.
     var isRecording = false
+    /// ADR-046: the verified QuickTime / H.264 / SDR / 1080p / 30 fps capture contract for the
+    /// prepared session; nil until verified. Recording never starts without it.
+    var captureFormat: CaptureFormatVerification?
     var revision = 0
     var isRunning: Bool { phase == .running }
 }

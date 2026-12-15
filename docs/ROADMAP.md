@@ -628,13 +628,13 @@ MVP Feature 구현은 대략 다음 Phase에 연결한다.
 | Clip List / Reorder / Delete / Undo | Phase 5 |
 | Photos Video Import | Phase 6 |
 | Imported Video Whole-source 1.0–5.0 s Eligibility (ADR-042) | Phase 5(5.0초 초과 거부 구현 완료) / Phase 6(1.0초 미만 거부 + 다중 선택 Per-item Filtering + Normalization + Preparation Sheet / 취소 / Retry / Storage 부족 / Invalid Filtering Presentation) |
-| Portrait-only Photos Import (ADR-043 + Revision 1) | Phase 5(Non-portrait = Non-ready, 선택 전체 거부 구현) / Phase 6(Per-item Non-portrait 제외 + Canonical 안내, 미구현) |
-| Phase 6 Working Media Technical Gate (ADR-045) | Resolved / PASS(Spike Evidence `04d83612`) — Production 구현 미완: `ImportPreflightClassifier` / `WorkingMediaNormalizer` / `SDRWorkingMediaContract` Phase 6 구현 대상 |
-| Clean-aperture Normalization / Tone-map Eligibility Boundary (ADR-049) | Phase 6 — Accepted(2026-10-01); Revision 1(여러 Description 합의 · Normalization Transform Eligibility) Accepted(2026-10-01), 미구현: Inspector Aperture Facts · Classifier 경로 판정 · Step 3 매핑 · Step 4A Plan 경로 · Step 4B 내장 / SDR Geometry 두 경로(Task 29e, 29f) |
-| Normalized Output Cadence Grid / Frame Hold (ADR-048 Revision 1) | Phase 6 — Accepted(2026-10-01), 미구현: Step 4B Cadence Scheduler(Task 29g) · LunaTestphone 실제 Media 재검증 |
-| Exact Cadence Validation / Leading-Gap Failure (ADR-048 Revision 2) | Phase 6 — Accepted(2026-10-02), 미구현: Output Validator의 평균 Rate 거부 제거와 경계 Test(Task 29h) |
-| Capture Codec Invariant + Import Codec Boundary (ADR-046) | Phase 4 코드는 Codec 미명시(Default 의존) → Phase 6 Task 29b Enforcement 미구현 / Phase 6 Task 29a Codec Family Preflight 미구현 |
-| QuickTime-only Photos Import Container (ADR-044) | Phase 5(Container 미검사) / Phase 6(신뢰성 있는 Container Inspection + Per-item Unsupported-container 제외, 미구현; MP4 Remux 없음) |
+| Portrait-only Photos Import (ADR-043 + Revision 1) | Phase 5(Non-portrait = Non-ready, 선택 전체 거부 구현) / Phase 6(Per-item Non-portrait 제외 + Canonical 안내, 미구현) — 구현 상태(2026-10-02): 판정 구성요소 구현(`efbcff9` Classifier, `c570d5b` Selection Preflight), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
+| Phase 6 Working Media Technical Gate (ADR-045) | Resolved / PASS(Spike Evidence `04d83612`) — ~~Production 구현 미완: `ImportPreflightClassifier` / `WorkingMediaNormalizer` / `SDRWorkingMediaContract` Phase 6 구현 대상~~ 구현 상태(2026-10-02): `ImportPreflightClassifier`(`efbcff9`) · `SDRWorkingMediaContract`와 Plan(Step 4A `75c2cb9`) · `AVFoundationWorkingMediaNormalizer`(Step 4B `da1f337`) 구성요소 구현 · 검증, 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
+| Clean-aperture Normalization / Tone-map Eligibility Boundary (ADR-049) | Phase 6 — Accepted(2026-10-01); Revision 1(여러 Description 합의 · Normalization Transform Eligibility) Accepted(2026-10-01), ~~미구현: Inspector Aperture Facts · Classifier 경로 판정 · Step 3 매핑 · Step 4A Plan 경로 · Step 4B 내장 / SDR Geometry 두 경로(Task 29e, 29f)~~ 구현 상태(2026-10-02): Task 29e · 29f 구성요소 구현 · 검증(`da1f337`), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
+| Normalized Output Cadence Grid / Frame Hold (ADR-048 Revision 1) | Phase 6 — Accepted(2026-10-01), ~~미구현: Step 4B Cadence Scheduler(Task 29g) · iPhone 12 테스트 기기 실제 Media 재검증~~ 구현 상태(2026-10-02): Task 29g 구현 · 검증(`da1f337`), `HDR-1` iPhone 12 테스트 기기 재검증 통과(Sample 137개, `720/600` Hold, 종료 `2722/600`) |
+| Exact Cadence Validation / Leading-Gap Failure (ADR-048 Revision 2) | Phase 6 — Accepted(2026-10-02), ~~미구현: Output Validator의 평균 Rate 거부 제거와 경계 Test(Task 29h)~~ 구현 상태(2026-10-02): Task 29h 구현 · 검증(`da1f337`) |
+| Capture Codec Invariant + Import Codec Boundary (ADR-046) | Phase 4 코드는 Codec 미명시(Default 의존) → ~~Phase 6 Task 29b Enforcement 미구현 / Phase 6 Task 29a Codec Family Preflight 미구현~~ 구현 상태(2026-10-02): Task 29b 구현(`bfc4451`, Direct Camera H.264 SDR 명시 요청 · 불가 시 안전 실패); Task 29a Codec Family 판정 구성요소 구현(`efbcff9`, 모든 Format Description 판정은 `da1f337`), Import 흐름 연결은 미구현 |
+| QuickTime-only Photos Import Container (ADR-044) | Phase 5(Container 미검사) / Phase 6(신뢰성 있는 Container Inspection + Per-item Unsupported-container 제외, 미구현; MP4 Remux 없음) — 구현 상태(2026-10-02): Container Inspection · 판정 구성요소 구현(`5416111` Inspector, `efbcff9` Classifier, `c570d5b` Selection Preflight), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
 | Trim | Phase 7 |
 | Fill + Crop / Framing | Phase 7 |
 | Full Vlog Preview | Phase 8 |
@@ -811,7 +811,7 @@ Phase 2 완료 기록을 새 Target UX 구현 완료로 해석하지 않는다.
 
 **Status:** Completed
 
-2026-09-13 사용자 승인으로 LunaTestphone / iPhone 12 / iOS 26.6.2의 Physical-device Gate와 최종 Visual Review가 통과했다.
+2026-09-13 사용자 승인으로 iPhone 12 테스트 기기 / iOS 26.6.2의 Physical-device Gate와 최종 Visual Review가 통과했다.
 
 ADR-028은 Active Structural UX Decision으로 유지하며 `DESIGN.md` 6–7절의 최종 Launch / Recent 표현을 승인된 Phase 2 Baseline으로 확정한다.
 
@@ -1241,7 +1241,7 @@ ADR-032 이후 현재 Swift/WIP과 문서 기준의 이행 미스매치는 다�
 - 기존 Accessibility Audit Coverage
 
 
-Preset의 Relaunch 유지, Project별 기억과 기존 Clip 영향은 Phase 4 구현 전 사용자 결정 Gate로 남긴다.
+Preset의 Relaunch 유지, Project별 기억과 기존 Clip 영향은 Phase 4 구현 전 사용자 결정 Gate로 남긴다. — **Resolved(2026-11-24, 소유자 승인 — ADR-029 Clarification):** 마지막으로 선택한 Duration을 App-level Preference로 기억해 다음 실행에서 복원하며(없거나 무효면 3초) Project별로 기억하지 않고 기존 Clip에 영향을 주지 않는다.
 
 최초 Production Media를 생성하는 Phase이므로 공통 Media Commit Lifecycle의 최소 구현과 기본 Crash / Relaunch Recovery를 이 Phase에 포함한다.
 
@@ -1310,7 +1310,7 @@ ADR-024의 Operation-aware Storage Preflight, Operation-scoped Shortage, No Sile
 
 정확한 Capture Codec / Bitrate, Estimate Formula의 상수와 Safety Reserve bytes는 이 Gate에서 실제 Pipeline Profile을 기준으로 결정하며 이번 Baseline에서 값을 임의로 고정하지 않는다.
 
-이 Gate는 ADR-024의 `Required Free Space = Estimated Peak Additional Storage + Safety Reserve` 계약을 구체화해야 하며 해결되기 전에는 실제 Recording Media Writing 구현을 시작하지 않는다.
+이 Gate는 ADR-024의 `Required Free Space = Estimated Peak Additional Storage + Safety Reserve` 계약을 구체화해야 하며 해결되기 전에는 실제 Recording Media Writing 구현을 시작하지 않는다. — **Resolved for V1(2026-11-24, 소유자 승인 — ADR-024 Clarification):** V1 Capture는 Estimate + Reserve 계산 대신 Recording File 생성 전 Staging Volume의 Available Capacity 200 MiB 이상이라는 고정 규칙을 쓴다(정확히 200 MiB 통과, 미만 · 읽기 불가는 차단). 위 Estimate / Bitrate 상수 항목은 V1에서 쓰지 않는다.
 
 ### Orientation-During-Recording Gate — Resolved 2026-09-14
 
@@ -1545,14 +1545,14 @@ ADR-033에 따라 이 Phase가 V1 Project Composition을 소유한다.
 
 - Camera `Projects` Entry: 저장 Project가 없으면 `Select Clips`, 있으면 `Load Last Saved` / `Select Clips`.
 - `Select Clips`에서 Photos Clip을 선택해 단일 편집 가능 Project를 생성하며 필요한 Media를 App-managed Project Storage로 Materialize한다(ADR-020 Transactional Commit 적용).
-- 저장 Project가 있을 때의 대체 확인(`Creating a new project will replace your last saved project.`)과 Safe Atomic Replacement(A 보존 → B Workspace → Materialize → Persist → 검증 → 승격 → 그 뒤 A 제거).
+- 저장 Project가 있을 때의 대체 확인(`Creating a new project will replace your last saved project.`)과 Safe Atomic Replacement(A 보존 → B Workspace → Materialize → Persist → 검증 → 승격 → 그 뒤 A 제거) — **ADR-033 Revision 1(2026-10-02):** 순서는 A 보존 → B Workspace → Materialize → B Media · Metadata 확인 → Gate 안 A 재확인 → B 삽입과 A Metadata 삭제의 단일 Save → B 완전 · A 부재 확인 → 그 뒤 A Media 제거로 바뀌었다; Repository API만 구현되었고 Select Clips 연결은 Phase 6 Pending이다.
 - Project 삭제 / 대체는 Mellow Editing Copy만 제거하며 Photos 원본을 절대 삭제하지 않는다.
 - Multi-project Recent Projects Grid / Browser는 V1 Primary Flow가 아니며 Post-V1 복원 결정 전까지 구조만 보존한다.
 - **Production Projects Wiring — 완료 2026-09-15 (Phase 5 STEP 7):** 일반 Camera `Projects` Control은 이제 Canonical `프로젝트` 화면(`.projectsEntry`)으로 진입하며 `새 프로젝트 시작`은 STEP 6의 실제 PhotosPicker Composition 경로를, `기존 프로젝트 불러오기`는 정확한 저장 Project UUID의 ProjectEditor를 연다. ADR-035 / ADR-036의 "DEBUG Routing으로만 도달" Transitional Staging은 종료되었다. 기존 Recent Browser(`.recent`)는 Canonical Camera 경로에서 더 이상 도달할 수 없고 Phase 2 / 3 회귀용 DEBUG 인자(`-uiTestLegacyRecentProjects`)로만 열리며 Post-V1 Multi-project 결정 전까지 구조만 보존한다.
 
-- **Editor Real Clip Thumbnails + Immersive Timeline — 완료 2026-09-15 (Phase 5 STEP 8, Physical PASS on LunaTestphone):** `ClipThumbnailService`(Project-owned Committed Media, `ProjectMediaStore` Read-only URL Resolver, `AVAssetImageGenerator`, Effective-range Midpoint Frame, Bounded Memory Cache, In-flight Coalescing)와 `ProjectEditorModel`의 Identity 기반 Stale-result Protection이 Ordered Timeline에 실제 Portrait Thumbnail을 공급한다(ARCHITECTURE 56절 "Phase 5 STEP 8 Implementation"). ProjectEditor는 DESIGN 19절의 V4.1 Baseline(Editor 전용 Dark Workspace, Full Flexible Preview Canvas, ≈100pt Bottom Timeline Dock, 44 × 78pt Cell, Signature Orange 2pt Selected Outline, Duration Tag, 중립 Failure Placeholder, Production Timeline은 Add Slot 없이 Clip 1부터 시작)을 사용한다. Reorder / Delete / Undo / Add Clip(ADR-037 PhotosPicker, 미구현) / Unavailable Replace / Representative Thumbnail Wiring / Camera Content-slot 승격 / Playback은 아직 시작하지 않았다.
+- **Editor Real Clip Thumbnails + Immersive Timeline — 완료 2026-09-15 (Phase 5 STEP 8, Physical PASS on iPhone 12 테스트 기기):** `ClipThumbnailService`(Project-owned Committed Media, `ProjectMediaStore` Read-only URL Resolver, `AVAssetImageGenerator`, Effective-range Midpoint Frame, Bounded Memory Cache, In-flight Coalescing)와 `ProjectEditorModel`의 Identity 기반 Stale-result Protection이 Ordered Timeline에 실제 Portrait Thumbnail을 공급한다(ARCHITECTURE 56절 "Phase 5 STEP 8 Implementation"). ProjectEditor는 DESIGN 19절의 V4.1 Baseline(Editor 전용 Dark Workspace, Full Flexible Preview Canvas, ≈100pt Bottom Timeline Dock, 44 × 78pt Cell, Signature Orange 2pt Selected Outline, Duration Tag, 중립 Failure Placeholder, Production Timeline은 Add Slot 없이 Clip 1부터 시작)을 사용한다. Reorder / Delete / Undo / Add Clip(ADR-037 PhotosPicker, 미구현) / Unavailable Replace / Representative Thumbnail Wiring / Camera Content-slot 승격 / Playback은 아직 시작하지 않았다.
 
-- **Clip Reorder + Persistence / Autosave — 구현 2026-09-16 (Phase 5 STEP 9, Physical Review Pending on LunaTestphone):** V4.1 Timeline의 Long Press(0.4초) + Horizontal Drag Reorder(Impact Haptic 1회, Lift 1.05, 이웃 Reflow, 32pt Edge Auto-scroll, Drop 시 1회 Commit)와 Non-drag Accessibility Action `앞으로 이동` / `뒤로 이동`이 `ProjectEditorModel`의 단일 Reorder 경로(`VlogProject.reorderClip` → `sortOrder` 0…n-1 정규화 → `ProjectRepository.update` → Read-back 검증 → Committed Order 발행)를 사용한다. Drag 중에는 Temporary Preview Order만 바뀌고 Repository는 Drop에서 한 번만 쓰이며, Cancel은 Committed Order 복귀 / 무기록, 저장 실패는 이전 순서 복귀 + `순서를 저장하지 못했어요.` Alert다. 같은 Clip 집합의 `update`는 Clip Row를 삭제 / 재생성하지 않음을 SwiftData Test로 증명했고, Reorder 결과는 Editor 재진입 / Process Relaunch / Container 재오픈 후 유지된다(Unit + UI Test). Delete / Undo / Add Clip / Playback은 여전히 시작하지 않았다.
+- **Clip Reorder + Persistence / Autosave — 구현 2026-09-16 (Phase 5 STEP 9, Physical Review Pending on iPhone 12 테스트 기기):** V4.1 Timeline의 Long Press(0.4초) + Horizontal Drag Reorder(Impact Haptic 1회, Lift 1.05, 이웃 Reflow, 32pt Edge Auto-scroll, Drop 시 1회 Commit)와 Non-drag Accessibility Action `앞으로 이동` / `뒤로 이동`이 `ProjectEditorModel`의 단일 Reorder 경로(`VlogProject.reorderClip` → `sortOrder` 0…n-1 정규화 → `ProjectRepository.update` → Read-back 검증 → Committed Order 발행)를 사용한다. Drag 중에는 Temporary Preview Order만 바뀌고 Repository는 Drop에서 한 번만 쓰이며, Cancel은 Committed Order 복귀 / 무기록, 저장 실패는 이전 순서 복귀 + `순서를 저장하지 못했어요.` Alert다. 같은 Clip 집합의 `update`는 Clip Row를 삭제 / 재생성하지 않음을 SwiftData Test로 증명했고, Reorder 결과는 Editor 재진입 / Process Relaunch / Container 재오픈 후 유지된다(Unit + UI Test). Delete / Undo / Add Clip / Playback은 여전히 시작하지 않았다.
 
 - **Logical Clip Delete + Editor Session Undo / Redo — 구현 2026-09-16 (Phase 5 STEP 10 revised per ADR-038, Physical Review Pending):** 선택 Clip의 명시적 Delete(Dock Trailing `trash`, 확인 없음) → 즉시 Active Timeline에서 제거 + Total 감소 + 결정적 Selection Fallback + Durable Pending Deletion Autosave. Undo / Redo는 Navigation Bar 우상단 상시 Control(`실행 취소` / `다시 실행`)의 시간순 LIFO Session History로 Reorder와 Delete를 되돌리고 다시 적용하며(각각 한 번 Autosave + Read-back, 새 편집은 Redo 폐기, 실패 시 State / Stack 불변), 이후 모든 Editor 편집이 같은 모델을 쓴다. Delete Undo / Redo는 같은 Clip UUID / Media / Metadata를 오가며 Duplicate를 만들지 않는다. Domain은 Active(`clips`) / Durable(`deletedClips`, `ClipDeletionRecord`)을 분리하고 `ProjectRepository.update`는 빠진 Clip을 암묵적으로 삭제하지 않으며(`missingDurableClip` 거부) 물리적 Metadata 제거는 명시적 `finalizeDeletedClip`만 가능하다(호출하지 않음). SwiftData Additive Optional Field 4개, Lightweight Migration 검증. Delete-only Snackbar / "가장 최근 삭제 한 건" / Undo Window Timer는 ADR-038로 폐기되었고 Undo Window Gate는 더 이상 존재하지 않는다. **Final Physical Cleanup(Session 종료 후 Pending Deletion의 ADR-021 안전 조건 기반 정리)은 STEP 12A(ADR-039)로 구현되었다.**
 
@@ -1560,7 +1560,7 @@ ADR-033에 따라 이 Phase가 V1 Project Composition을 소유한다.
 
 - **Add Clips to Current Project + Undo / Redo — 구현 2026-09-16 (Phase 5 STEP 11, Physical Review Pending):** Editor Leading `+`가 Production Action이 되어 Editor 전용 PhotosPicker Session → 기존 Phase-5-ready Validator / Admission / `ProjectMediaStore` → `ProjectClipAppendCoordinator`(Validate ALL → Materialize ALL, 실패 시 이 Operation 파일만 제거) → 현재 Project 끝에 Picker 순서 Append → 1회 Autosave + Read-back → 하나의 `.add` History Entry(첫 새 Clip 선택). Cancel / Non-ready / 실패는 All-or-nothing. Undo Add는 새 Clip을 Durable Pending(Inactive)으로 유지하고 Media를 보존하며 Redo는 같은 Identity / 파일을 되살린다; Undo 뒤 새 편집 / Session 종료로 Redo가 사라진 Clip은 STEP 12 Cleanup 대상으로 남는다. Camera 재진입 / Project 대체 / Phase-6 준비 없음.
 
-- **Startup Orphan Media + Workspace Recovery — 구현 2026-09-16 (Phase 5 STEP 12B, ADR-039 Implementation Note, Physical Review Pending):** `ProjectStartupRecoveryCoordinator`가 App 시작 Maintenance(Workspace Sweep → 12A `reconcileAll` → Orphan Recovery, 하나의 Task, Camera 무대기)에서만 Row 없는 Canonical `Projects/<P>/` Directory 전체(삭제 직전 Row 부재 재확인), 존재하는 Project의 `Media/` 직속 Canonical `<UUID>.mov` 중 Active + Pending 어느 Durable Clip에도 ID / Path로 참조되지 않는 파일, `liveWorkspaceIDs`에 없는 Canonical `ProjectWorkspace/<op>/`를 회수한다. `ProjectMediaLayout`이 인정하지 않는 모든 Object(비 UUID 이름, 다른 확장자 / 철자, 미래 Subdirectory, Sidecar, Symlink)는 보존 + Log; CaptureStaging / tmp / Photos는 열거조차 하지 않는다. Metadata 무변경, Clip / Directory별 실패 격리, Idempotent, Live Editor Session Project Skip. **다음 Phase-5 Slice: Unavailable Media / Replace(ADR-026) — 12B는 Unavailable UI를 다루지 않는다.**
+- **Startup Orphan Media + Workspace Recovery — 구현 2026-09-16 (Phase 5 STEP 12B, ADR-039 Implementation Note, Physical Review Pending):** `ProjectStartupRecoveryCoordinator`가 App 시작 Maintenance(Workspace Sweep → 12A `reconcileAll` → Orphan Recovery, 하나의 Task, Camera 무대기)에서만 Row 없는 Canonical `Projects/<P>/` Directory 전체(삭제 직전 Row 부재 재확인), 존재하는 Project의 `Media/` 직속 Canonical `<UUID>.mov` 중 Active + Pending 어느 Durable Clip에도 ID / Path로 참조되지 않는 파일, `liveWorkspaceIDs`에 없는 Canonical `ProjectWorkspace/<op>/`를 회수한다. `ProjectMediaLayout`이 인정하지 않는 모든 Object(비 UUID 이름, 다른 확장자 / 철자, 미래 Subdirectory, Sidecar, Symlink)는 보존 + Log; CaptureStaging / tmp / Photos는 열거조차 하지 않는다. Metadata 무변경, Clip / Directory별 실패 격리, Idempotent, Live Editor Session Project Skip. **다음 Phase-5 Slice: Unavailable Media / Replace(ADR-026) — 12B는 Unavailable UI를 다루지 않는다.** — 2026-10-06: OD-12 최소 빈 Store 보호 구현(Row 0개 + Canonical Project Directory ≥ 1이면 Directory · 참조 없는 Media 제거 생략, Row 읽기 실패 = 모름, Workspace Sweep 불변; Store Identity · 부분 손실 보호 아님); D7a 미해결 후보는 Process 수명 동안 보존되고 종료 뒤 기존 Cleanup이 회수할 수 있다(Journal · Marker 없음).
 
 - **Unavailable Clip + User-driven Replace — 구현 2026-09-16 (Phase 5 STEP 13, ADR-040, Physical Review Pending):** Project-owned Committed 파일이 없는 Active Clip을 Editor가 매 Load / Active-set 변경마다 파생(`ClipAvailabilityChecking`, 영속 Flag 없음)해 같은 위치 / Total / 선택 / Reorder / History를 유지한 채 `video.slash` Cell + Preview Shell(`클립을 사용할 수 없어요` / `파일을 찾을 수 없어요.` / `클립 교체`)로 보인다. Replace는 System PhotosPicker 1개 Video → 기존 Add Acquisition Stack → `VlogProject.replaceClip`(새 Identity가 같은 Slot, 원 Clip은 Durable Pending) → `.replace` History Entry 1개이며 Undo / Redo · 12A / 12B Media Lifetime · 실패 Atomicity를 기존 경로로 완결한다. Corrupt / Unreadable 기존 파일, Playback, Representative Thumbnail Wiring, Camera Content-slot 승격은 시작하지 않았다.
 
@@ -1626,6 +1626,8 @@ Phase 5 `Select Clips`(= `Start New Project`)는 Phase-5-ready media만 Bootstra
 Presentation은 ADR-038에 따라 Delete 즉시 UI 제거, 시간순 Session Undo / Redo, Process 종료 후 History 미유지와 동일 Clip Identity / Media 복원을 유지한다("가장 최근 삭제 한 건" 제한은 폐기).
 
 ### Project Materialization Storage Technical Gate — Resolved 2026-09-15
+
+> 2026-10-06: 아래 Phase 5 Admission(100 MiB Reserve, 크기를 읽지 못한 File 처리)은 ADR-050 050-C C0 / C0a로 개정이 Accepted되었다(Transfer Volume에서 C0, Copy Fallback 때 Mellow Root Volume에서 C0a; Source Logical Byte + 256 MiB Import Reserve, 크기 · 용량 불명 = Fail-closed) — 미구현이며(2026-10-06: C0 / C0a는 아래 갱신대로 구현) 현재 코드는 아래 계약을 그대로 쓴다. Commit 직전 최종 Guard의 퇴역 시점은 명시되지 않았다. (2026-10-06 갱신: C0 / C0a는 구현되어 현재 Phase 5 선택 흐름(Select Clips · Editor Add · Replace)에 연결되었다(2026-10-06): `ReceivedVideoFile.receive`가 Transfer 복사 직전 실제 Logical 크기로 Transfer Directory Volume의 `Source + 256 MiB Import Reserve`를 검사하고(`ImportTransferCopyGate`; 크기 · 용량 불명 · 잘못된 입력 · Overflow는 거부, 같으면 통과; Provider 파일은 계산 · 변경하지 않음), `ProjectMediaStore.adopt`는 Rename이 실패해 Copy로 넘어갈 때만 쓰기 전에 Mellow Root Volume을 한 번 읽어 같은 요구량을 검사한다(Rename 성공 시 용량을 읽지 않음, 두 Volume을 한 읽기에 청구하지 않음). 거부는 세 흐름 모두 R4 §4 확인 문구(`저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`)를 쓰고 취소는 따로 남는다. Phase 5 Commit 직전 최종 Guard(100 MiB, 추가 0)와 그 기존 문구는 바꾸지 않았고 퇴역 시점은 미결이다. 내부 정규화 Coordinator · Retry Controller는 여전히 연결되지 않았다. iPhone 12 실제 Picker Transfer · Adopt 검증은 남아 있다.)
 
 ADR-024의 `Required Free Space = Estimated Peak Additional Storage + Safety Reserve` 계약을 Phase-5-ready Select-Clips Bootstrap에 대해 다음과 같이 확정한다(사용자 승인).
 
@@ -1775,7 +1777,7 @@ Logical Deletion, Session Undo / Redo History, 결정적 복원, Unavailable Cli
 
 # Phase 6 — Photos Video Import
 
-**Status:** Not Started — Documentation Replanning 완료 2026-09-17 (ADR-042, Level 3 Product / UX Change). Production 구현은 시작하지 않았다.
+**Status:** Not Started — Documentation Replanning 완료 2026-09-17 (ADR-042, Level 3 Product / UX Change). Production 구현은 시작하지 않았다. — **구현 상태(2026-10-02): In Progress** — 위 문장은 작성 시점의 상태다. 구성요소 구현(`efbcff9` · `5416111` · `c570d5b` · `bfc4451` · `75c2cb9` · `da1f337`); 사용자 Import 흐름(Select Clips / Editor Add / Replace) 통합은 미구현이며 Phase 6은 완료되지 않았다. (2026-10-06 갱신: 사용자 Import 흐름은 Select Clips `f61e66b`와 Editor Add / Replace `a38817d`로 통합 구현되었고 소유자 수동 iPhone 12 관찰 일부가 PASS했다(비공개 기기 증거 기록); Phase 6은 여전히 In Progress · Needs Device Test이며 어떤 Gate도 닫히지 않았다.) (2026-11-23 갱신: 아래 계층별 상태표의 오래된 문구를 날짜 표기로 바로잡고 "Exit 항목 대조 — 2026-11-23"을 추가했다; 새 기기 실행은 없으며 Phase 6은 그대로 In Progress · Needs Device Test다.) (2026-12-14 갱신: HDR 출력 Metadata 수정과 Ordered PhotosPicker 선택의 iPhone 12 기기 증거, Rollback-to-Workspace 항목별 대조, 남은 기기 시나리오 조사를 아래 "기기 증거 갱신 — 2026-12-14" 이하에 추가했다; 남은 Exit 항목은 그대로이며 Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 2: 기기 시나리오 G1–G4a 결과, Rollback 공백 Test, 공유 C0 Admission Slot 재현, 전송 단계 Overlay 제안, 수동 VoiceOver 기기 확인 Deferred를 아래 "기기 시나리오 실행 G1–G4a — 2026-12-14"에 추가했다; Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 3: ADR-050 "실제 Source"의 저조도 Noise를 실제 저조도 Camera File의 Simulator 실행으로 충족 처리했다(소유자 승인); iPhone 12 기기 확인은 아래 "저조도 Source — 2026-12-14"에 따로 기록하며 Phase 6은 In Progress · Needs Device Test다.)
 
 ### ADR-042 Replanning — 2026-09-17
 
@@ -1787,9 +1789,177 @@ Camera 정수 Preset은 Photos Import와 무관하며 전체 Source가 1.0–5.0
 
 **구현 상태 구분:** 5.0초 초과 거부는 Phase 5가 이미 세 경로에서 구현·검증했다. **1.0초 미만 거부는 아직 구현되지 않았다**(`Phase5ReadyMediaValidator`는 `0 < d`만 검사하고 `testShortClipsAreAcceptedWithoutCameraMinimum`이 0.4초를 Ready로 고정) — 이는 Phase 6 구현 요구사항이다. Per-item Filtering, Preparation Sheet, 취소, Retry, Storage Preflight Presentation, Invalid Media Filtering, 새 안내 Copy도 모두 아직 구현되지 않았으며 Swift / Test는 별도 승인된 구현 작업에서만 변경한다.
 
+**구현 상태(2026-10-02):** 1.0초 미만 거부와 Per-item 판정은 Phase 6 `ImportPreflightClassifier`(`efbcff9`, 정확한 Rational `1.0 s ≤ duration ≤ 5.0 s`, 허용치 없음)와 `ImportSelectionPreflight`(`c570d5b`) 구성요소에 구현되었다. 이 구성요소들은 아직 Select Clips / Editor Add / Replace 흐름에 연결되지 않았으므로 현재 사용자 흐름은 여전히 `Phase5ReadyMediaValidator`를 사용하며 1.0초 미만 Source를 거부하지 않는다. Phase 6 계층별 상태는 다음과 같다.
+
+| 계층 | 상태(2026-10-02) |
+| --- | --- |
+| Step 4A 순수 Contract · Raster Policy · Plan · Preflight 논리 | 구현 · 테스트(`75c2cb9`) |
+| Step 4B Normalizer Engine · Cadence Scheduler · Output Validator · Cleanup 동작 | 구현 · 검증(`da1f337`; iPhone 12 테스트 기기 `MellowTests` 693/693 · Debug / Release 기기 Build 성공 · 독립 Review 승인) |
+| 실제 `HDR-1` Full-aperture HDR 구조 검증과 소유자 시각 판정 | `HDR-1` · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에 한해 통과(일반 Dolby Vision 인증 아님) |
+| Import Source Inspection · Selection Preflight 구성요소 | 구현(`5416111`, `c570d5b`, Phase 6 확장은 `75c2cb9` · `da1f337`) |
+| Direct-camera H.264 SDR Enforcement(Task 29b) | 구현(`bfc4451`) |
+| Select Clips / Editor Add / Replace 통합 | 2026-10-06: Select Clips Phase 6 경로 연결(ADR-050 050-D D7b 구현 항목; Simulator Test, Needs Device Test); 2026-10-06: Editor Add / Replace도 Phase 6 경로로 연결(D7b Editor 결정 1–3; Simulator Test, Needs Device Test); 2026-10-06: `a38817d` 소유자 수동 iPhone 12 관찰 — Editor Add와 저장 Project 대체 Select Clips 일부 PASS, Replace · Retry · Storage 거부 · 불확실한 Save · 강제 Route 제거 미검증(비공개 기기 증거 기록; Needs Device Test 유지) |
+| Save 결과 처리 결정(ADR-050 050-D D8.5a) | P1–P6 · P8 Accepted(2026-10-02), Production 미구현; P7(동기 Editor 변경) 보류; 구현 Slice 순서는 정해지지 않음 — 2026-10-05: Select Clips 부분 연결(D8.5b — 단일 Save `replaceProject`, Gate 안 Prior 읽기 · 관측 · 분류, Projects "모름" 상태, Select Clips 한정 추가 안내 승인); Editor 결과 처리와 P7은 미구현; 기기 검증 남음(Simulator UI Test만 실행) — 2026-10-05: Editor 결과 처리와 P7 결정 · 연결(D8.5c — 모든 Editor 변경이 공유 Gate 안의 하나의 내부 Commit, Save 전 정지 · `priorConfirmed` · Reconciliation 잠금 안내, 진행 중 Back 잠금); Rollback · Retry · 일반 Late Result 정책 미결; 기기 검증 남음 |
+| Save 뒤 Media 보존(ADR-050 050-D D8.0 보존 규칙) | Select Clips 생성 · 확인 실패, Editor Add / Replace Save 시도 실패, 두 Save `.replacingSaved`의 A Media 제거 조건 수리 · Test; 실패 안내 · Editor 다시 읽기(2026-10-02: D8.5a P2 · P3 · P6으로 결정됨, 미구현) · 결과 판정 연결 · Startup Cleanup 개정은 Pending — **2026-11-23 문서 대조:** 위 "Pending"은 작성 시점의 상태다 — 실패 안내와 결과 판정은 Select Clips(`56ebd68`, D8.5b)와 Editor(`8e06ece`, D8.5c)에 연결되었고 Phase 6 경로(`f61e66b` · `a38817d`)가 이를 쓴다; Startup Cleanup 개정은 OD-12 최소 빈 Store 보호(2026-10-06)로 결정 · 구현되었다. 기기 증거: Save 실패 무변경(배치 기록 §10 F6), Save 확인 불가 때 Media 보존(§11 F7). Store 식별 Marker와 부분 손실 보호는 미결로 남는다 |
+| Lifecycle Gate 적용(ADR-039 §8 확장 / 050-D D6 · D8.4 직렬화 전제조건) | Home Project 삭제 · Editor Add / Replace의 Target 재확인 · Materialize · Commit을 공유 Gate로 직렬화 구현 · Test; Prior Snapshot 시점 · 결과 판정 연결 · Rollback · Retry · Late Result · 안내는 Pending — **2026-11-23 문서 대조:** 위 "Pending" 가운데 Prior Snapshot 시점 · 결과 판정 연결 · Rollback · Retry · 안내는 D8.5b / D8.5c / D7a / D7b로 결정되어 구현 · 연결되었다(`56ebd68` · `8e06ece` · `eb46613` · `d910c68` · `557a08d` · `f61e66b` · `a38817d`); Import 대상 Project의 삭제 · 대체 순서는 OD-7 Option A(2026-11-19, Simulator 증거)로 결정되었다. Import가 아닌 작업의 일반 Late Result 정책만 미결이다 |
+| Save 결과 관측(ADR-050 050-D OD-10) | 구현 정책 Accepted · `observePersistedState(for:)` 구현 · Test(연결 없음); Lifecycle Gate 직렬화 · 분류기 / Coordinator 연결 · Integration은 Pending (2026-10-02 갱신: Gate 적용 범위는 위 행대로 구현, 관측 Helper의 Gate 안 연결은 Pending) — **2026-11-23 문서 대조:** "연결 없음"은 작성 시점의 상태다 — Gate 안 관측은 Select Clips(`56ebd68`)와 Editor(`8e06ece`)에 연결되었다 |
+| Save Outcome 분류(ADR-050 050-D D8.0) | 분류 규칙 Accepted · 순수 `ProjectSaveOutcomeClassifier` 구현(연결 없음); 독립 Read(OD-10) · Lifecycle Gate · Rollback · 안내 · Integration은 Pending (2026-10-02 갱신: OD-10 구현 정책 Accepted · 관측 Helper 구현, 연결은 Pending) — **2026-11-23 문서 대조:** "연결 없음"은 작성 시점의 상태다 — 분류기는 Select Clips(`56ebd68`) · Editor(`8e06ece`)와 Phase 6 Coordinator(`d910c68`)에 연결되었다; 기기 증거는 §10 F6 · §11 F7이며 U2(미확정)는 Unit Test뿐이다 |
+| `.replacingSaved` 단일 Save 대체(ADR-033 Revision 1 / OD-14) | Repository API `replaceProject(previousID:with:)` 구현 · Test(연결 없음); Coordinator 연결 · D8 결과 판정 · 안내는 Pending — **2026-11-23 문서 대조:** "연결 없음"은 작성 시점의 상태다 — 단일 Save `replaceProject`는 Select Clips 대체에 연결되었다(`56ebd68`, Phase 6 경로 `f61e66b`); 기기 증거는 저장 Project 대체 Select Clips(§15 SC, §19 SM)다 |
+| Accepted Set Storage Estimate · Safety Reserve | Pending 유지(부분): 계산 정책 부분 승인(ADR-050 050-A / 050-B / 050-C 계산 정책, 2026-10-02) · 순수 `ImportStorageEstimator` 구현(Step 5B, 연결 없음); 검사 경계 연결 · Phase 5 Admission 변경 · Integration은 Pending — 2026-10-05: `S_audio` Inspector Fact(`audioPayload`)와 순수 Estimator 오디오 입력 대응 구현(연결 없음); `S_audio` 측정 범위는 OA-4 명확화(2026-10-05: 같은 Track의 저장 · 전달 Byte 중 큰 값, 하나라도 무효면 미측정)로 해결 · 구현 — 2026-10-05: Accepted Set 조합(`ImportStorageWorkSet`: 계획 기준 항목 입력, 남은 출력, 작업별 Metadata) 구현, 연결 없음 — 2026-10-06: 050-C 실행 경계(C0 / C0a / C1 / C2 / C3 / CR)와 부족 안내, Phase 5 Admission 개정 Accepted · 미구현; 내부 C1 / C2 / C3 / CR 경계 검사기(`ImportAttemptBoundaryChecker`) 구현 · 연결 없음 — 2026-10-06(연결 구현): C0 / C0a Transfer 복사 Admission이 Select Clips · Editor Add · Replace에 연결되었고(`50fc45f`), C1 / C2 / C3 / CR 경계가 `ImportRetryController` / `ImportAttemptCoordinator`를 통해 Select Clips(`f61e66b`)와 Editor Add / Replace(`a38817d`)에 연결되었다; 이 Production 경로에서는 Phase 5 Commit 직전 100 MiB 최종 Guard를 더 이상 쓰지 않으며 그 퇴역 시점은 미결이다(DECISIONS ADR-050 050-C 실행 경계 승인 · 구현 상태, D7b 구현 기록). 연결 구현은 완료되었지만 Integration Gate(Runtime Disk Full, 공간 확보 뒤 Retry, iPhone 12 Peak Additional Storage, System PhotosPicker Transfer 관측 등 DECISIONS ADR-050 필수 Integration Gate)와 Phase 6 기기 검증은 열려 있다; 2026-10-07 C1 / CR 부족 기기 확인은 Debug 용량 제어에 의한 모의 검사 결과이며 실제 Disk 부족 검증이 아니다(비공개 기기 증거 기록) — 2026-11-23: ADR-050 OC-6 Option 2 Accepted · 구현(C0 통과 뒤 Accepted Set 이전의 Transfer 복사 쓰기가 확인된 공간 부족으로 실패하면 R4 §4 문구와 `확인`으로 Operation 종료; Select Clips · Editor Add · Replace; Simulator Unit Test만, Needs Device Test); 실제 Runtime Disk Full · 공간 확보 뒤 Retry · Recovery 검증은 그대로 열려 있다 — 2026-11-23: ADR-050 050-E 좁은 회수 정책 Accepted · 구현(다음 실행에서 `tmp/ProjectMediaTransfer`의 버려진 Mellow 소유 Transfer File 회수; Simulator Test만, Needs Device Test) |
+| Free-space API / Race 처리 | Pending 유지 — **2026-11-23 문서 대조:** 여전히 미결이다. 현재 코드는 `volumeAvailableCapacityForImportantUsage`를 읽지만 ADR-050 050-C는 이를 "용량 API의 선택이나 신선도 보장으로 승인된 것이 아니다"라고 적고 U의 신선도를 미증명으로 둔다; 검사와 쓰기 사이의 Race는 Runtime 쓰기 실패 처리(R4 §3, OC-6)로만 다뤄진다. 소유자 정책 결정이 필요하다(아래 Pending Technical Gate의 분리된 항목) — **2026-11-24: 소유자 결정으로 Resolved(ADR-050 050-C "Capacity Lookup 결정").** 여섯 경계 모두 기존 대상 Volume의 `volumeAvailableCapacityForImportantUsage`를 읽고, 매 조회 직전에 URL의 Cache된 값을 무효화한 뒤 같은 URL에서 읽으며, 읽을 수 없는 값은 계속 거부한다. Race는 따로 막지 않고 기존 Runtime 쓰기 실패 처리(R4 §3, OC-6 Option 2)로 다루며 검사는 공간을 예약하지 않는다. OS의 갱신 주기와 실제 Purgeable 공간 동작은 미검증이다. 실제 기기의 C0a, Runtime Disk Full, 공간 확보 뒤 Retry는 계속 열려 있다. |
+| Blocking Preparation Progress UI · Aggregate Progress | Preparation / Progress UI 미구현(ADR-042 Revision 4로 UX 확정; 2026-10-06: Select Clips는 아래 갱신대로 구현, Editor는 미구현) · Aggregate Progress 계산은 Pending 유지(구현 세부 결정) — 2026-10-06: Aggregate Progress 계산 결정(ADR-050 050-D D7b 5항: 정규화 항목만 같은 가중치, 실제 정규화기 진행률) — 2026-10-06: Select Clips에 Preparation Sheet · 진행률 구현(Needs Device Test) — 2026-10-06: Editor Add / Replace에도 같은 Sheet · 진행률 구현(Needs Device Test) — 2026-10-06: 실기기 Sheet 자동 표시 · 자동 닫힘 · Ready 선택의 Sheet 미표시 · 조용한 취소는 소유자 수동 관찰로 PASS, 진행률 반응성 · Retry · Storage 안내는 미검증(비공개 기기 증거 기록) |
+| 실제 사용자 흐름의 취소 / `다시 시도` Source-handle 조정 | Pending 유지 — 2026-10-05: 제한된 복구 계약(ADR-050 050-D D7a: Rollback 자격, 같은 Set Retry, 취소 경계, Target 무효화, 안내) Accepted · 미구현; 2026-10-05: 내부 Rollback 실행기(`ProjectMediaStore.rollBackAttempt`) 구현 · 연결 없음; 050-C 용량 재검사 · 부족 Presentation은 2026-10-06 Accepted · 미구현, Startup Cleanup, 일반 Late Result는 미결 — 2026-10-06: 내부 단일 Attempt Coordinator(`ImportAttemptCoordinator`: C1 / C2 / C3, 소유 Record, Materialize, 단일 Save · 관측 · 분류, Rollback 결과와 보존 Source Fact) 구현 · Test, 연결 없음; 2026-10-06: Retry 자격 분류 소유자 승인(범위 한정) · 내부 `ImportRetryController`(같은 Set Retry, Retry Admission의 CR, 증거 기반 Workspace 소유) 구현 · Test, 연결 없음; Retry 거부 안내 · UI 연결은 미구현 — **2026-11-23 문서 대조:** "연결 없음 · UI 연결 미구현"은 작성 시점의 상태다 — Source 유지는 D7a Rollback-to-Workspace(보존 Source를 Workspace에 두고 같은 Set Retry)로 결정되어 Select Clips(`f61e66b`)와 Editor Add / Replace(`a38817d`)에 연결되었고 Retry 거부 안내는 D7b 1항으로 결정 · 구현되었다. 기기 증거: 실패 주입 뒤 `다시 시도` 성공(§6 F1 · F3 역사적 보고, §20.7 MWF-Add, §21 RV), 준비 중 취소(§6 D1-3, §22.4 CR-K2). 모두 주입된 실패이며 실제 Disk Full 뒤의 Retry는 미검증이다 |
+| Project로의 Atomic Materialization / Commit 통합 | 미구현(계약은 확정) — 2026-10-06: 내부 `ImportAttemptCoordinator`가 Accepted Set 단위 Materialize와 단일 Save를 구현 · Test(연결 없음); 사용자 흐름 통합은 미구현 — 2026-10-06: Select Clips(`f61e66b`)와 Editor Add / Replace(`a38817d`)에 연결; Needs Device Test |
+| Relaunch Resume / Checkpoint | 정책상 구현하지 않음(ADR-047) |
+| 버려진 Workspace 산출물의 시작 시 정리 | 기존 Phase 5 안전망 존재; Normalizer 통합 의무는 End-to-end 연결 · 검증 필요 — **2026-11-23 문서 대조:** 필수이며 기존 기기 증거로 충족되었다 — 배치 기록 §20.3(R2a)과 §20.4(R2b)에서 쓰기 도중 종료된 Import의 Workspace(Transfer 복사본 + `attempt-…/` 하위 Directory 안의 부분 출력 1,930,394 B)가 다음 일반 실행에서 `Recovery workspace removed`로 제거되고 Store와 기존 Media가 그대로였다(Debug `95836a9`); Simulator Integration Test로도 확인했다. 새 재실행은 필요하지 않다 |
+| Transfer File의 시작 시 회수(ADR-050 050-E, 2026-11-23) | 구현 · Simulator Integration Test만; Workspace Sweep과 별개로 추적한다 — ROADMAP Physical Device Test와 ADR-050 필수 Integration Gate에 이 회수의 기기 확인을 요구하는 문구는 없으며 기기 관찰은 없다(권장 확인) |
+| 일반 Dolby Vision 지원 / 품질 인증 | 주장하지 않음 |
+| Phase 6 전체 | 미완료 |
+
+### Exit 항목 대조 — 2026-11-23 (문서 대조, 새 기기 실행 없음)
+
+이 절은 Phase 6의 Physical Device Test · Acceptance · Exit Criteria와 ADR-050 필수 Integration Gate를 2026-11-23 현재의 기록과 대조한 것이다. 요구사항의 범위를 바꾸지 않으며 어떤 Gate도 새로 닫지 않는다. 증거는 비공개 기기 증거 기록(이하 "기록")의 절 번호로 적고 기록된 강도 그대로 쓴다.
+
+| 항목 | 요구 근거 | 이미 있는 증거 | 남은 것 | 기기 요구 |
+| --- | --- | --- | --- | --- |
+| Workspace Sweep End-to-end(Attempt 하위 Directory 포함) | Physical Device Test("버려진 Workspace / 부분 출력의 시작 시 정리"); ADR-050 필수 Integration Gate "Device: Workspace Sweep End-to-end" | 기록 §20.3 · §20.4(검사 가능한 Snapshot · Console) | 없음 — **필수, 기존 기기 증거로 충족** | 명시(충족) |
+| Transfer File 회수(050-E) | ADR-050 "050-E 좁은 회수 정책" | Simulator Integration Test | 기기 관찰 없음 | 문구 없음 — 권장 |
+| 강제 종료 뒤 Relaunch: 부분 출력 후 | Physical Device Test | 기록 §20.3 R2a PASS | 없음 | 명시(충족) |
+| 강제 종료 뒤 Relaunch: Replace의 기존 Clip 보존 | Physical Device Test | 기록 §20.4 R2b PASS | 없음 | 명시(충족) |
+| 강제 종료 뒤 Relaunch: 한 항목 완료 후 | Physical Device Test | 기록 §6 D1-4c — 역사적 보고(Workspace에 Source 3개 + 항목 1 출력, Relaunch 뒤 Sweep · 무변경; 해당 Snapshot 원본은 유실로 표시됨) | 검사 가능한 증거로는 남아 있지 않다; 역사적 보고를 받아들일지는 소유자 판정 | 명시 |
+| 강제 종료 뒤 Relaunch: 출력 생성 전 | Physical Device Test | 종료 기록 없음(§6 D1-4a는 INCONCLUSIVE; §21은 출력 전 주입 실패이지 종료가 아니다) | 출력이 하나도 없는 시점의 종료 + Relaunch 1건 | 명시 |
+| Materialization 후 Metadata Save 실패 | Physical Device Test | 기록 §10 F6 PASS(주입된 Save 실패, 무변경), §11 F7 PASS(확인 불가 Save, Media 보존) | 없음(U2는 Unit Test뿐이며 기기 요구 문구 없음) | 명시(충족) |
+| Storage Preflight 부족 · Normalization 중 Runtime Disk Full · 공간 확보 후 재시도 | Physical Device Test; Acceptance("공간 확보 후 Import를 안전하게 재시도"); Exit(ADR-024 문단); ADR-050 Low-storage | 모의 C1 부족(§9 F4, §14 F5), 모의 CR 부족(§6 F3 역사적 보고), 모의 ENOSPC와 Retry(§20.7) — 모두 Debug 제어이며 실제 Disk 부족이 아니다 | 실제 부족에서의 두 관찰: (a) 초기 부족 → `확인` → 공간 확보 → Photos에서 다시 선택 → 성공, (b) 정규화 중 실제 Disk Full → R4 §3 → 공간 확보 → `다시 시도`(보존된 선택) → 중복 없이 성공 | 명시 |
+| Transfer 복사 중 공간 부족(OC-6 Option 2) | ADR-050 "OC-6 Option 2" | Simulator Unit Test | 기기 관찰 없음 | 문구 없음 — 권장(위 (a)와 다른 경로) |
+| Peak Additional Storage와 Estimate 합리성 | Physical Device Test(OC-5 Option A 명확화 포함); Exit("iPhone 12 Peak Additional Storage 측정이 완료") | 기록 §22.6(M08 · K2) — 아래 "저장 공간 측정" 참조 | 요구 결과가 충족되었는지와 Estimate의 합리성에 대한 소유자 판정; 판정에 더 필요하면 추가 측정 — **2026-11-24(소유자 결정, 기록 §22.7):** V1은 현재 출력 Estimate 공식과 256 MiB Reserve를 유지한다. 기존 M08 · K2 증거는 C1 거부 경계(M08 290.7 MiB, K2 301.5 MiB)를 설명하며 두 값을 바꿀 충분한 근거를 주지 않는다. 저용량 적합성 판정과 이 행의 기기 Exit 요구는 열려 있다 | 명시 |
+| 실제 System PhotosPicker Transfer 관측 | ADR-050 필수 Integration Gate 첫 항목("iPhone 12" 명시) | K2의 Workspace Source 크기가 보관 원본과 같다는 간접 관측뿐(§22.6) | Provider File 위치 · Volume · 해제 시점 · Clone 여부 · `.current` Encoding — 현재 승인된 범위 그대로 필수 | 명시 |
+| Import 중 Project Delete / Replacement와 늦은 Completion | Physical Device Test; Acceptance; ADR-050 D6 "OD-7 Option A"(기기 확인 보류 · 미실행) | Simulator Integration Test | 기기 확인 — 현재 승인된 범위 그대로 필수. 지원되는 UI로 이 상황에 도달하는 경로는 확인되지 않았다(코드 확인) | 명시 |
+| 접근성: VoiceOver Label / Announcement | Physical Device Test 마지막 문단("실기기에서 … VoiceOver Label / Announcement를 확인") | 기록 §23.2 — 준비 Sheet의 제목 읽기 · 진행 안내 · VoiceOver `취소` PASS(소유자); 배경 격리는 첫 구현에서 FAIL, 수정본은 Simulator만 통과 | 배경 격리의 기기 재확인; 실패 / Retry Alert · Storage 부족 Alert · 통합 제외 안내의 기기 VoiceOver 확인은 기록에 없다 | 명시 |
+| 접근성: Dynamic Type · Contrast · Touch Target · Reduce Motion | UI Accessibility Verification; Acceptance 마지막 항목; Exit 마지막 문단("필요한 iPhone 12 확인") | Simulator UI Test(가장 큰 글자 크기의 Sheet, 실패 Alert와 제외 안내 Audit — 기록 §23.1) | Storage 부족 Alert의 자동 Audit 없음(Mac에서 가능); **2026-11-24: Simulator에서 해소 — Select Clips의 초기 Storage 부족 Alert(R4 §4)를 Korean으로 표시해 Contrast · Hit Region · Element Description Audit 통과(기록 §23.1 Update); 기기 VoiceOver와 실제 저용량 복구는 열려 있다.** Reduce Motion 검토 · 검증 기록 없음; **2026-11-24: 준비 Sheet의 Reduce Motion Source 검토 기록됨(기록 §23.2a — Mellow가 넣은 Animation 없음, 변경 불필요); 기기 검증은 열려 있다;** 가장 큰 글자 크기와 Reduce Motion의 iPhone 12 확인은 §23.2에 "not verified" | 기기를 명시하는 문구는 "기존 iPhone 12 Device Gate를 유지"뿐 — 범위는 소유자 확인 사항 |
+| 실제 Source 범주 | ADR-050 필수 Integration Gate "실제 Source"(이 줄에는 기기 문구가 없다) | 실제 촬영본: 4K HDR / Dolby Vision 30 fps(§13 K1, §22 K2), 1080p HEVC SDR(§22 S1080), Phase-5-ready Camera Clip(§6 D1-1d S1); 합성 Fixture: 4K SDR(M08), 60 fps(M05), Portrait Aspect Mismatch(§16 AF, §22 A2) | 기기 기록에 없는 범주: 4K60 HDR, 고Detail / 고움직임, 저조도 Noise, 2 Channel 초과 AAC, non-AAC `audioTranscode`; 합성 Fixture가 "실제 Source"로 인정되는지 — **2026-11-24(소유자 승인 해석, ADR-050 필수 Integration Gate "실제 Source" 명확화):** 검사된 Camera File 또는 결정적 Fixture가 기록된 실행에서 해당 경로를 거치고 결과가 확인되면 충족이다. 충족: Phase-5-ready Camera Clip, 4K30 SDR, HDR / Dolby Vision(4K 30 fps), 1080p60, Portrait Aspect Mismatch, 고Detail / 고움직임(합성 Noise가 보인 속성만), AAC Passthrough(Stereo), non-AAC `audioTranscode`. Source는 있으나 Import 없음: `UHD-1`(4K SDR 30 fps) · `HDR-2` — 이 Gate가 요구하지 않음. 남은 것(적합한 Source 없음): 4K60 HDR / Dolby Vision, 저조도 Noise(실제 저조도 촬영본 필요), 2 Channel 초과 AAC Passthrough — **2026-11-24 갱신:** 2 Channel 초과 AAC Passthrough는 Simulator의 결정적 6 Channel AAC Fixture로 충족되었다(Plan `passthroughAAC`, 출력의 압축 Audio Packet이 입력과 Byte 단위로 동일); 남은 것은 4K60 HDR / Dolby Vision과 저조도 Noise 둘이다 — **2026-11-24 갱신 2:** 4K60 HDR / Dolby Vision은 Simulator의 결정적 Fixture(2160×3840, 60 fps, 10 bit HLG, Dolby Vision Configuration Atom `dvvC` Profile 8 포함)로 충족되었다(출력 1080×1920, 30 fps, H.264 High SDR Rec.709); Camera 4K60 Dolby Vision File과 RPU 처리는 확인하지 않았다; 남은 것은 저조도 Noise 하나다 — **2026-12-14 갱신(소유자 승인, Simulator 증거):** 저조도 Noise는 실제 저조도 Camera File `LL-1`를 Production 경로로 실행한 Simulator 기록으로 충족되었다(DECISIONS ADR-050 "실제 Source" 갱신 2026-12-14); 남은 범주는 없다; iPhone 12 기기 확인은 아래 "저조도 Source — 2026-12-14"에 따로 기록하며 이 충족에 포함되지 않는다 | 문구 없음 — 실제 Source File로 Mac에서 실행할 수 있는지는 소유자 확인 사항 — **2026-11-24: 위 해석으로 결정됨; iPhone 12 또는 PhotosPicker를 명시하는 다른 요구사항은 그대로다** |
+| Rollback-to-Workspace 항목(부분 Materialize, Save 실패, Restoration 실패, Mixed Set Retry, Post-commit 확인 실패) | ADR-050 필수 Integration Gate(이 줄에는 기기 문구가 없다) | Simulator Integration Test(`ImportAttemptCoordinatorTests` · `ImportRetryControllerTests`); 기기: §10 F6, §11 F7, §20.7 | 항목별 통과 표시가 문서에 없다(대조와 표시는 Mac 작업) | 문구 없음 |
+| Phase 6 Technical Gate 충족 | Exit Criteria 세 번째 문단 | 아래 Pending Technical Gate의 2026-11-23 정리 | Free-space API · 신선도 · Race 처리의 소유자 정책 결정 — **2026-11-24: 결정 · 구현됨(ADR-050 "Capacity Lookup 결정"); 이 행에 남은 정책 결정 없음** | 해당 없음 |
+| Baseline Measurement(네 Source)와 Cancellation Responsiveness | "Import / Normalization Baseline Measurement Evidence" | 기록 §22(M08, K2, S1080, A2, CR-K2) | 없음 — 닫힌 것으로 유지(M08의 식별은 시각 확인뿐이라는 한계는 기록되어 있다) | 명시(충족) |
+
+**저장 공간 측정 — 요구 결과와 측정 방법의 구분(OC-5 Option A와 기록 §22.6 유지):**
+
+- 요구 결과: 4K SDR과 4K HDR / Dolby Vision Source에서 실제 Import Peak Additional Storage(Mellow 소유 Transfer 복사본 포함)를 iPhone 12에서 측정하고 Preflight Estimate의 합리성을 판단할 수 있어야 한다. 요구사항은 측정 방법을 정하지 않는다.
+- M08과 K2가 측정한 것: 관측한 Mellow Folder 안의 Logical File 증가를 약 0.27–1.1초 간격으로 Sample한 값 — Peak +1,794,513 B / +20,099,204 B(Workspace의 Source + 부분 출력), C0가 계산한 크기와 Workspace Source 크기의 일치(1,259,421 B / 13,077,265 B), C1 출력 Estimate 대비 Commit된 출력(65.14배 / 6.38배), 256 MiB Reserve는 별도. OC-5 Option A에서 Transfer 복사본은 Rename 뒤의 Workspace Source와 같은 File이므로 그 Byte는 위 Sample에 한 번 들어 있다.
+- 알 수 없는 것: Transfer Folder에 머문 시간, 실제 순간 Peak(완성된 출력이 Source 옆에 있는 순간은 Sample되지 않았고 "Source + 최종 출력" 1,815,495 B / 20,524,784 B는 계산이다), 물리 Disk 증가, Provider File의 동작. C0a는 실행되지 않았다.
+- 소유자 판정이 필요한 것: (1) 위 Sample과 계산이 요구된 "Peak Additional Storage 측정"으로 충분한지, (2) Estimate와 256 MiB Reserve가 합리적인지. 수치 기준은 어느 문서에도 없다.
+- 더 촘촘한 Sampling, 기기 여유 공간 관측 같은 수단은 제안된 측정 방법일 뿐 요구사항이 아니다.
+
+**남은 소유자 결정의 구분:**
+
+- 정책 결정(1): Free-space API · 신선도 · Race 처리의 승인. — **2026-11-24: 승인됨(ADR-050 050-C "Capacity Lookup 결정"); 남은 정책 결정 0.**
+- 측정 결과에 대한 판정(2): 저장 공간 측정의 충분성과 Estimate 합리성(위); 역사적 보고로만 남은 "한 항목 완료 후" 종료 증거를 받아들일지. — **2026-11-24:** Estimate 공식과 256 MiB Reserve는 V1에서 유지하기로 결정되었다(기록 §22.7); 저용량 적합성과 저장 공간 측정의 충분성 판정은 남아 있다.
+- 문구 범위 확인(2): 접근성 가운데 VoiceOver 외 항목의 iPhone 12 확인 범위; ADR-050 "실제 Source" 범주의 기기 필요 여부와 합성 Fixture 인정 여부. — **2026-11-24:** "실제 Source" 해석은 결정되었다(ADR-050 명확화); 남은 문구 범위 확인은 접근성 항목 1개다.
+- 범위가 이미 승인되어 다시 결정하지 않는 것: Picker Provider 관측 Gate, 삭제 · 대체 중 Import의 기기 확인, 실제 Disk Full과 공간 확보 뒤 복구. 이들을 기기에서 실행하는 수단(관측 Log, Trigger, 공간 소진 방법)은 정해지지 않았고 정책이 아니라 실행 방법이다; Production 또는 Debug 코드 변경이 따르면 별도 승인이 필요하다.
+- 기록 §20의 찾을 수 없는 "proposed R4 revision"은 역사적 맥락이며 어떤 기준으로도 쓰지 않는다.
+
+### 기기 증거 갱신 — 2026-12-14 (iPhone 12, Needs Device Test 유지)
+
+이 절은 2026-12-14의 두 기기 실행을 위 Exit 항목 대조에 반영한다.
+
+어떤 Gate도 새로 닫지 않으며 위 표의 남은 항목은 그대로다.
+
+**HDR 출력 Metadata(AVE) 수정** — 통합 구현, 근거 비공개 기기 증거 기록.
+
+- 결함: iOS 27.2 Simulator Runtime이 원본의 Ambient Viewing Environment(AVE)를 SDR로 변환된 Frame에 남겨 출력 검증이 HDR Metadata로 거부했다; 수정은 합성된 SDR Frame에서 AVE · MDCV · CLLI Attachment만 제거한다.
+- 관찰(iPhone 12 테스트 기기, iPhone13,2, iOS 27.2.1): 실제 System PhotosPicker로 Editor Add(K2 · HDR-3 · M08), Replace(K2), Select Clips(HDR-3 · K2 · M08)를 실행했고 저장된 출력 7개 모두 H.264 1080×1920 BT.709 Video Range이며 AVE · MDCV · CLLI · Dolby Vision Box가 없었다.
+- K2 출력은 2026-11-18 기기 출력과 120 Frame 모두 디코드 결과가 Bit 단위로 같았다.
+- 기기 Runtime은 AVE를 전파하지 않았으므로 기기에서 이 수정은 Guard로만 작동한다.
+- 위 표에 주는 영향: "Select Clips / Editor Add / Replace 통합" 행에서 미검증이던 Replace가 실제 PhotosPicker로 기기에서 관찰되었다(Debug `-uiTestRemoveActiveClipMedia`로 Clip 하나의 Media만 제거해 Replace를 연 실행). "실제 Source"의 HDR / Dolby Vision 범주에 다른 기기(iPhone 18 Pro Max)의 HLG + Dolby Vision + AVE Camera File(HDR-3)이 기기 Import로 추가되었다; 범주는 이미 충족이었다.
+- 바뀌지 않은 것: 4K60 HDR Camera File, 저조도 Noise(실험 브랜치 Round 6의 저조도 촬영본은 Apple Log 2이며 Production 증거가 아니다), Retry · 저장 공간 부족 · 강제 종료 항목.
+
+**번호가 붙는 PhotosPicker 선택(Ordered Selection)** — 통합 구현, 근거 비공개 기기 증거 기록.
+
+- 관찰: Editor Add에서 번호 배지, 선택 해제 뒤 번호 재정렬, 재선택, 최종 Clip 순서(K2 → HDR-3 → M08)를 확인했고 새 Clip 3개의 디코드 Frame이 같은 원본의 이전 출력과 같았다; Select Clips는 배지만 확인한 뒤 취소했고 Project · Store는 바뀌지 않았다.
+- 미검증: Ordered Selection으로 Select Clips를 Commit한 순서, Replace의 기기 실행(소유자 판단으로 생략), Dynamic Type · VoiceOver · 제한된 Photos 접근.
+
+### Rollback-to-Workspace 항목별 대조 — 2026-12-14 (문서 · 코드 대조, 새 실행 없음)
+
+ADR-050 필수 Integration Gate의 "Rollback-to-Workspace: 부분 Materialize, Save 실패, Restoration 실패, Mixed Set Retry 성공; Post-commit 확인 실패에서 Media 보존"을 자동 Test와 기기 기록에 대조한다.
+
+이 줄에는 기기 문구가 없다.
+
+모든 Test는 Simulator XCTest이며 실제 SwiftData Store와 실제 Media Root를 쓰고 실패는 Test Double로 주입한다.
+
+| 항목 | 자동 Test(대표) | 기기 기록 | 상태 |
+| --- | --- | --- | --- |
+| 부분 Materialize | `ImportAttemptRollbackTests.testPartialMaterializationLocatesEachCandidateBeforeActing` · `testMixedAttemptRestoresReadyRemovesOwnOutputsAndTheAttemptDirectory`(실행기); `ImportAttemptCoordinatorTests.testPartialMaterializationRestoresEveryCandidateIncludingTheFailingItem`(새 Project, R · N · R · R, 항목 2에서 이동 전 · 후 실패) | 없음 | 통과 표시 — 실패 항목이 정규화 항목인 경우와 Add · Replace Target은 아래 공백 1 · 2 |
+| Save 실패(`priorConfirmed`) | `ImportAttemptCoordinatorTests.testPriorConfirmedSaveRollsBackVerifiedInsideTheGate` · `testPriorConfirmedReplacementAndAddLeaveTheExistingProjectUntouched` · `testNormalizedReplacePriorConfirmedRestoresOnlyTheAttemptsCandidates` · `testPriorConfirmedAfterACancellationReportsIt`; `ImportRetryControllerTests.testPriorConfirmedIsRetried` | 기록 §10 F6(Ready 1개 Editor Add, 모든 Save 실패, 무변경; Retry 성공은 그 Seam으로 도달 불가) | 통과 표시 — 흐름 수준의 파일 확인은 공백 6 |
+| Restoration 실패 | 실행기: 점유된 원래 경로 · Rename 오류 · Workspace 소실 · 크기 불일치 각각(`ImportAttemptRollbackTests`); Coordinator: `testFailedRestorationIsUnresolvedAndPreservesTheFile`(점유만), 다음 실행 회수 `testUnresolvedRestorationLeftoversAreReclaimedByTheNextLaunch` · `testRowlessNewProjectLeftoversFollowTheOrphanRulesAndTheEmptyStoreGuard`; Retry 없음: `ImportRetryControllerTests`의 `retainedUnresolved` | 없음 | 통과 표시 — 점유 외 원인의 Coordinator · 흐름 수준은 공백 4 · 5 |
+| Mixed Set Retry 성공 | `ImportRetryControllerTests.testPartialMaterializationRollbackThenMixedSetRetryCommitsFromTheRestoredFiles`(새 Project, R · N · R) | 기록 §20.7 MWF-Add · §21 RV는 정규화 항목 하나의 Materialize 전 실패이며 Mixed가 아니다 | 통과 표시 — 흐름 수준 · Add · Replace와 중복 `.mov` 검사는 공백 2 · 3 |
+| Post-commit 확인 실패에서 Media 보존 | `ImportAttemptCoordinatorTests.testSuccessfulSaveWithUnavailableVerificationPreservesMediaWithoutRollback` · `testIndeterminateReplacementPreservesBothProjectsMedia` · `testNormalizedReplaceUncertainSaveOutcomesPreserveMedia` · `testEditorUpdateUnverifiedPreservesMedia`; Select Clips · Editor 흐름 Test | 기록 §11 F7(U1, Media 보존) | 통과 표시 — U2는 기기 기록 없음 |
+
+자동 Test 수준의 실제 공백(규칙이 요구하지만 어느 Test도 단언하지 않는 것):
+
+1. Coordinator 수준에서 실패 항목 k는 언제나 Ready 항목이다; 실패 항목이 정규화 항목인 경우는 실행기 Unit Test만 있다.
+2. 부분 Materialize와 Mixed Set Retry는 새 Project Target에서만 실행된다; Editor Add · Replace와 `.replacingSaved`에는 없다.
+3. Select Clips · Editor 흐름 Test는 Mixed Set의 실패 → `다시 시도`를 실행하지 않으며, Controller Test는 Retry 뒤 `Projects/`의 `.mov` 개수를 세지 않는다(중복 없음은 Clip 수와 Project 수로만 확인).
+4. Rename 오류 · Workspace 소실 · 크기 불일치가 `unresolved` → `retainedUnresolved` → Retry 없음으로 이어지는 것은 실행기 수준에서만 확인된다.
+5. Rename-back 실패에서 나오는 미해결 정리 안내는 흐름 수준 Test가 없다(Select Clips의 기존 Test는 Normalizer 정리 실패로 도달한다); Editor의 Live Route 미해결 정리 안내도 Test가 없다.
+6. Save 실패 흐름 Test는 Ready 파일이 Workspace로 돌아왔는지와 `Projects/`가 그대로인지를 단언하지 않는다.
+7. 확인된(`verifiedClean`) 새 Project Rollback 뒤 남는 빈 `Projects/<B>/`를 다음 실행이 회수하는 Test가 없다(D7a 1항 명확화가 이 처리를 Startup Cleanup에 맡겼다).
+
+문서 불일치(소유자 확인 필요, 이 대조는 어느 쪽도 고르지 않는다): DECISIONS D4 5항은 Restoration 실패 때 Materialize 경로의 파일 제거를 시도한다고 적지만, 뒤의 D7a 1항과 "미해결 후보의 보존 범위" 명확화(2026-10-06)는 풀리지 않은 파일을 보존한다고 적으며 코드와 Test는 보존을 따른다; D4 머리말은 5항이 D7a와 일치한다고 적는다.
+
+기기 공백: 부분 Materialize, Restoration 실패, Mixed Set Retry, Save 실패 뒤 Retry 성공, U2는 기기 기록이 없다; 이 Gate 줄은 기기를 요구하지 않는다.
+
+### 남은 기기 시나리오 조사 — 2026-12-14 (코드 대조, 기기 실행 없음)
+
+- **PhotosPicker Provider 관측:** 지금 코드는 Importing Closure 안에서 Provider 파일을 바로 C0 검사 뒤 `tmp/ProjectMediaTransfer`로 복사하며 Provider 파일의 위치 · Volume · 해제 시점 · Clone 여부 · 전달 Byte를 기록하지 않는다; 관측 수단은 병합하지 않은 DEBUG 전용 계측 Build의 `-debugPickerTransferLog`로 준비했다(비공개 개발 이력).
+- **출력 생성 전 / 한 항목 완료 후 강제 종료:** 기존 DEBUG `-uiTestNormalizerDelay=<ms>`가 각 정규화 항목의 출력 생성 전에 멈추므로 첫 항목의 대기에서 종료하면 "출력 생성 전", 두 번째 항목의 대기에서 종료하면 "한 항목 완료 후"가 된다; 위 DEBUG 브랜치는 대기 지점마다 순번과 완료된 출력 수를 Log한다.
+- **Import 중 Project 삭제 · 대체와 늦은 완료:** 삭제는 Projects 화면의 `더 보기` → `프로젝트 삭제`뿐이며 Select Clips는 선택부터 Commit까지 삭제 · 새 프로젝트 · 불러오기를 막는다. Editor는 Picker 전송 단계(`loadTransferable` 복사)에서 Back이 보이므로 그 사이 Projects 화면에서 삭제 · 대체에 도달할 수 있지만, 전송이 끝나면 Route 확인(`isRouteLive`)이 Attempt 시작 전에 선택을 버리므로 늦은 완료가 생기지 않는다. Attempt가 시작된 뒤(Preflight부터 Commit까지)는 Back이 숨겨지므로 지원되는 UI 경로는 확인되지 않았다; VoiceOver Escape(두 손가락 Z 동작)가 숨겨진 Back에도 Navigation을 Pop하는지는 코드로 정해지지 않으며 기기 확인이 필요하다. Attempt 단계의 경쟁은 Coordinator Test가 덮는다.
+- **코드 읽기로 찾은 잠재 결함(미재현):** `ReceivedVideoFile.admission`은 Select Clips와 Editor의 두 Selector가 공유하는 Static Slot이며 어느 쪽이든 끝날 때 `nil`로 지운다; Editor 전송 단계에서 Back으로 나가 Select Clips를 시작한 뒤 남은 Editor 전송이 늦게 끝나면 Select Clips의 C0가 Gate 없음으로 거부되어 저장 공간 부족 안내가 잘못 나올 수 있다. 재현하지 않았고 Production 변경은 승인이 필요하다.
+
+### 기기 시나리오 실행 G1–G4a — 2026-12-14 (iPhone 12, Needs Device Test 유지)
+
+근거: 비공개 기기 증거 기록; Build는 병합되지 않은 DEBUG 계측 Build(비공개 개발 이력).
+
+| 항목 | 결과 | 남은 것 |
+| --- | --- | --- |
+| 실제 System PhotosPicker Transfer 관측(ADR-050 필수 Integration Gate) | G1: Provider 파일은 Mellow Caches 안 · 전송 Directory와 같은 Volume, Closure 반환 뒤 500 ms 안에 해제, Mellow 복사본은 APFS Clone, `.current`가 두 자산 모두 원본 Byte를 그대로 전달(SHA-256 일치) | 다섯 미지 사항이 기기에서 관찰되었다; 충족 판정은 소유자 확인. iCloud 자산 · 편집된 자산 · 다른 iOS 버전은 관찰하지 않았다 |
+| 강제 종료 뒤 Relaunch: 출력 생성 전 | G2: 출력 없는 Workspace(원본 복사본 + 빈 `attempt-…`)가 다음 실행에서 제거되고 Store · Media 무변경, 화면 안내 없음 | 없음 — **기기 증거로 충족** |
+| 강제 종료 뒤 Relaunch: 한 항목 완료 후 | G3: 원본 복사본 둘 + 완성된 출력 하나의 Workspace가 다음 실행에서 제거되고 Store · Media 무변경, 화면 안내 없음 | 없음 — **검사 가능한 기기 증거로 충족**(역사적 보고 수용 여부는 더 이상 판정할 필요 없음) |
+| 준비 중 취소(추가 관찰) | G3 실행 중 소유자가 단일 항목 시도를 Sheet에서 취소; 흔적 없음 | 없음 |
+| Import 중 Project Delete / Replacement와 늦은 Completion | G4a: Editor 전송 단계에서 지원되는 UI로 `프로젝트 삭제` · `새 프로젝트 시작`이 활성임을 확인; 늦게 끝난 전송 결과는 버려지고 늦은 완료 없음. Attempt 단계(Preflight–Commit)는 지원되는 UI 경로 없음(코드 대조) | 실제 삭제 · 대체 실행은 Project 보존 지시로 하지 않았다; VoiceOver Escape 확인(G4b)은 Deferred; 이 행의 충족 여부는 소유자 판정 |
+| 접근성: VoiceOver Label / Announcement(기기) | 소유자 결정으로 수동 VoiceOver 기기 확인 전체가 Deferred(G4b 포함) — 통과로 표시하지 않는다 | 자동 Accessibility Test와 Source 검토로 대체할 범위; Dynamic Type · Reduce Motion은 별도 |
+
+**Rollback-to-Workspace 공백 1–7 — 2026-12-14 갱신:** 위 대조의 일곱 공백은 병합되지 않은 Test 전용 브랜치(비공개 개발 이력)의 Coordinator · Retry Controller · Select Clips / Editor 흐름 Test로 모두 덮였다(Simulator, 영향받는 6개 Class 177개 통과; Production 코드 변경 없음; 병합되지 않음). 기기 공백과 D4 5항 · D7a 문서 불일치는 그대로다.
+
+**공유 C0 Admission Slot — 2026-12-14 재현:** 위 잠재 결함은 같은 Test 전용 브랜치의 `PhotosVideoSelectorTests.testEditorSessionResolvingClearsTheOpenSelectClipsAdmissionGate`(Strict `XCTExpectFailure`)로 Simulator에서 재현되었다 — Editor Session이 끝나면 열려 있는 Select Clips의 Gate가 지워지고 그 C0가 `admissionUnavailable`로 거부되며, Selector는 이를 저장 공간 부족(`.insufficientStorage`)으로 돌려준다. 기기 재현은 하지 않았고 수정은 Production 변경 승인이 필요하다.
+
+**전송 단계 준비 Overlay — 2026-12-14 제안:** 구현 계획 비공개 기기 증거 기록(즉시 상호작용 차단, 0.5초 표시 지연, 전송 단계 Indeterminate Progress, 정규화 단계로 이어지는 같은 Overlay). ADR-042 Revision 4 개정이 필요하며 승인 전에는 구현하지 않는다.
+
 System PhotosPicker는 Duration으로 항목을 미리 숨기지 못하므로 사용자가 5초 초과 Video를 탭할 수 있다. Mellow는 Metadata Validation 후 해당 항목을 거부하고 Materialize / Normalize / Persist / Append / Replace / Commit 어느 것도 하지 않으며 Photos 원본을 변경하지 않는다. 5.0초 초과 거부는 Phase 5 STEP 6 / 11 / 13이 이미 세 경로(`새 프로젝트 시작` / Editor `+` / `클립 교체`)에서 같은 Validator(`requires import preparation(.tooLong)`)와 같은 Copy(`영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`)로 구현·검증한 동작이며 Phase 6은 이를 유지하고 다른 Duration 정책을 만들지 않는다. 1.0초 미만 거부는 Phase 6이 같은 세 경로에 추가하며 Canonical 안내는 ADR-042 Revision 2(2026-09-17 승인)의 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(Above-maximum 안내와 별개, 세 경로 동일).
 
 Duration 규칙의 구분은 ADR-042의 표를 따른다: Direct Capture(ADR-029 / ADR-033) · Photos Source Eligibility(ADR-042) · Phase-5-ready Media(ADR-034 §2) · Phase-6 Normalization-required Media · Invalid Media · Phase 7 비파괴 Trim.
+
+### 저조도 Source — 2026-12-14 (Simulator 증거로 충족, iPhone 12 확인 별도 실행)
+
+근거: DECISIONS ADR-050 필수 Integration Gate "실제 Source"의 2026-12-14 갱신; 영상 · 보고서 · 측정 Data는 Git 밖 비공개 보관소에 있다.
+
+| 구분 | 내용 | 상태 |
+| --- | --- | --- |
+| Simulator 증거 | `LL-1`(iPhone 12 촬영 저조도 4K 24 fps HEVC SDR)를 Production Selection Preflight · Plan Builder · Normalizer로 3 Run(iPhone 17 Simulator iOS 27.2) | ADR-050 "실제 Source"의 저조도 Noise 충족(소유자 승인) — 기기 검증이 아니다 |
+| iPhone 12 Part A(2026-12-14) | 같은 Harness를 iPhone 12 테스트 기기(iOS 27.2.1)에서 직접 3 Run하고 같은 기준으로 Simulator 출력과 비교 | 실행 · 통과 — 판단은 Simulator와 같다(Raster 사유 하나, `builtInToneMap`, 1080×1920, Frame Duration 1/24 s, `passthroughAAC`, 출력 검증 위반 없음) |
+| iPhone 12 Part B(2026-12-14) | 실제 System PhotosPicker로 Editor Add를 실행해 기기 검증 Project의 9번째 Clip으로 추가(소유자 승인) | 실행 · 통과 — 저장 · 순서 · 길이 · Media 무결성 확인(아래) |
+
+- Simulator 증거와 iPhone 12 기기 검증은 서로 대체하지 않는다; 기기 결과는 이 표에 따로 기록한다.
+- Part A 기기 출력: H.264 High, 76 Frame 모두 25/600 s(24 fps 유지), 1900/600 s, BT.709, 5,861,213 B(Estimate 38,147,900 B의 15.4%); 압축 Audio Packet이 세 Run 모두 Source와 Byte 단위로 같다.
+- Part A 처리: Run당 0.61–0.79 s, Test Host Process의 Physical Footprint 표본 최대 24.3–27.5 MB(Run 전보다 3.1–6.4 MB 증가, 10 ms 표본이므로 정확한 Peak가 아니다), Thermal State Nominal 유지; Simulator의 시간 · Memory는 Host Mac 값이라 비교하지 않는다.
+- Part A 화질(ffmpeg로 축소한 Source 대비, Simulator / iPhone 12): 검정 눌림은 둘 다 없고(Y=235 미만 Band 평균 차 0.12 이하), 색 변화는 0.05 / 0.12 Code Value 이하, 휴대폰 화면 Y ≥ 230 비율은 9.08% / 8.85%(기준 9.09%)로 Highlight가 유지된다.
+- 기기 Encoder는 저조도 Grain을 Simulator보다 훨씬 많이 줄인다: 그림자 Band Luma Noise가 기준의 57–63%(Simulator 85–91%)이고 Bit Rate는 14.7 / 21.6 Mb/s이며, 4배 Gain에서는 매끈한 Patch로 보이지만 보통 밝기에서는 거의 구별되지 않는다; 승인된 규칙에 Noise 기준이 없으므로 위반이 아니며 소유자 지시로 Encoding 설정은 바꾸지 않았다.
+- 처음 5 Frame의 PSNR 저하는 기기가 더 작다(약 1.5 dB, Simulator 약 2.7 dB); 기기 Encoder는 Byte 단위로 결정적이지 않다(Run 1 = Run 2, Run 3 다름).
+- Part A는 Project Data를 바꾸지 않았다(실행 전후 Snapshot의 Store Row와 모든 Media SHA-256 동일); 기기의 평가 Folder는 제거했다.
+- Part B 결과: 다른 Project 3개의 Row와 기존 Media 34개가 모두 그대로이고, 기존 Clip 8개의 Row(순서 0–7, 길이, Trim, Framing)가 그대로이며, 새 Clip은 Sort Order 8, `imported`, Source · Trim 길이 1900/600 s, Media 5,861,213 B로 추가되었다.
+- Part B 출력은 Part A Run 1과 디코드 Frame이 같고 Audio Packet이 Source와 같다; Project 길이는 29.295 s에서 32.462 s가 되었고 `ProjectWorkspace` · `tmp/ProjectMediaTransfer`는 비어 있다.
+- 24 / 30 fps 혼합 Project: 기존 8개 File은 30 fps(모든 간격 20/600 s), 새 File은 24 fps(모든 간격 25/600 s)이며 저장된 길이가 각 File의 길이와 같다.
+- 미검증: 30 → 24 fps Clip 경계의 재생 전환 — Editor Preview 재생이 아직 구현되지 않았으므로 Phase 8 Physical Device Test로 이연한다(소유자 결정).
+- 비교 보고서와 Snapshot은 Git 밖 비공개 보관소에 있다.
+- Phase 6은 In Progress · Needs Device Test 그대로다.
 
 ## Goal
 
@@ -1868,7 +2038,7 @@ ADR-020의 공통 Media Commit Lifecycle(Phase 4 Recording 최소 Lifecycle, Pha
 
 ### Technical Gate — Resolved by ADR-045 (2026-09-18, Final Device Gate PASS)
 
-**상태: Resolved / PASS.** Technical Device Spike(LunaTestphone, Evidence Branch `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7`, main에 병합하지 않음)로 다섯 시나리오가 PASS했다: 4K30 SDR Raster Normalization, 1080p60 → ≤ 30 fps Normalization, 결정적 35% Cancellation Cleanup, SDR H.264 QuickTime Fast-path Copy, HEVC Main10 HLG Rec.2020 Dolby Vision → H.264 8-bit Rec.709(사용자 A/B PASS). 요약 · 해시는 ADR-045에만 기록하며 Raw Media / JSON / Screenshot은 저장소에 넣지 않는다. **이 PASS는 Phase 6 Production 구현 완료가 아니다** — Production Pipeline, Per-item Filtering, Preparation Presentation은 아래 Implementation Tasks대로 여전히 구현 대상이다.
+**상태: Resolved / PASS.** Technical Device Spike(iPhone 12 테스트 기기, Evidence Branch `spike/06-media-technical-gate` @ `04d836127ddb040676a7bec2972836a331d95fe7`, main에 병합하지 않음)로 다섯 시나리오가 PASS했다: 4K30 SDR Raster Normalization, 1080p60 → ≤ 30 fps Normalization, 결정적 35% Cancellation Cleanup, SDR H.264 QuickTime Fast-path Copy, HEVC Main10 HLG Rec.2020 Dolby Vision → H.264 8-bit Rec.709(사용자 A/B PASS). 요약 · 해시는 ADR-045에만 기록하며 Raw Media / JSON / Screenshot은 저장소에 넣지 않는다. **이 PASS는 Phase 6 Production 구현 완료가 아니다** — Production Pipeline, Per-item Filtering, Preparation Presentation은 아래 Implementation Tasks대로 여전히 구현 대상이다.
 
 ADR-045로 확정된 항목(Working Media = QuickTime `.mov` · H.264 High 8-bit · Rec.709 / 709 / 709 Video Range · 1080p-class Portrait Bounding Box(Scale-down만, Crop / Pad 없음, 짝수 내림) · ≤ 30 fps(`max(minFrameDuration, 1/30)`) · Transform Bake + Identity 출력 · AAC Passthrough; Tone-mapping = `AVAssetReaderVideoCompositionOutput` + `AVMutableVideoComposition` Rec.709 Working Color Space + `AVAssetWriter`; 공개 메타데이터는 형식 / HDR 신호 제거만 증명하고 Tone-curve 품질은 기기 A/B가 Acceptance Evidence; `preferredItemEncoding .current`는 HEVC / HDR 원본 Preflight 도달의 필수 전제; AVE 단독은 HDR 신호 아님; SDR Output Contract는 Normalization 출력에만 적용; 출력 Duration 허용 `source <= output <= source + 1/30 s`; Partial Output Cleanup은 생성 Operation 책임; Idempotent Cancellation Token + 완료 후 취소도 Publish 금지; Source Byte / mtime 불변 확인). — **ADR-048(2026-09-30):** AAC Passthrough는 AAC Source에만 적용되고 알려진 non-AAC Audio는 `audioTranscode` 사유로 AAC-LC 48 kHz Mono 96 kbps / Stereo 128 kbps로 변환되며, `minFrameDuration`이 없으면 Nominal Frame Rate, 둘 다 없으면 `1/30`을 사용한다.
 
@@ -1883,8 +2053,8 @@ ADR-045로 확정된 항목(Working Media = QuickTime `.mov` · H.264 High 8-bit
 - ~~정확한 SDR Color Profile / Tagging~~ — Resolved by ADR-045(Rec.709 / 709 / 709 Video Range, HDR 신호 없음)
 - ~~Low-resolution Source Upscaling Policy(ADR-045: Scale-down Rule만 확정, Upscale 여부 Pending)~~ — Resolved by ADR-047(2026-09-18): 절대 Upscale하지 않음, `scale = min(1.0, 1080 / width, 1920 / height)`, 짝수 내림
 - ~~1080p-class Working Media의 정확한 Raster Dimension Rule~~ — Resolved by ADR-045(1080p-class Bounding Box, 짝수 내림, Crop / Pad 없음)
-- 5초 이하 전체 Source, Picker Transient 복사본, Staging, Normalization Intermediate / Output, Project-owned Working Media와 Recovery-safe Overlap을 반영한 Import Storage Estimate Formula
-- Photos Import / Normalization에 필요한 Safety Reserve 정책
+- ~~5초 이하 전체 Source, Picker Transient 복사본, Staging, Normalization Intermediate / Output, Project-owned Working Media와 Recovery-safe Overlap을 반영한 Import Storage Estimate Formula~~ — **승인 Gate로서 Resolved(2026-11-23 문서 대조):** Formula는 ADR-050 050-A / 050-B / 050-C(2026-10-02)와 050-C 실행 경계 승인(2026-10-06)으로 승인되어 구현 · 연결되었고(`50fc45f` · `f61e66b` · `a38817d`) "Picker Transient 복사본"은 OC-5 Option A(2026-11-23)로 정의되었다; 아래 날짜별 기록의 "연결 없음"은 작성 시점의 상태다. 남은 것은 승인이 아니라 검증(ADR-050 필수 Integration Gate, iPhone 12 Peak Additional Storage 측정)이며 Exit Criteria에서 추적한다. — **ADR-050 부분 승인(2026-10-02):** Import 계산 정책(050-A Output Estimate, 050-B Metadata Estimate, 050-C Volume별 계산 · 256 MiB Import Reserve · Fail-closed)은 Accepted이며 Step 5B 순수 `ImportStorageEstimator`로 구현되었다(연결 없음); 검사 경계 연결, Phase 5 Admission 변경, Integration Gate는 Pending. — 2026-10-06: 050-C 검사 경계(C0 / C0a / C1 / C2 / C3 / CR)와 부족 안내가 Accepted되어 Select Clips · Editor Add / Replace에 연결 구현되었다(`50fc45f` · `f61e66b` · `a38817d`); 선택 흐름의 복사 Admission은 C0 / C0a로 바뀌었고 Phase 5 최종 Guard의 퇴역 시점은 미결이다. Integration Gate는 여전히 Pending이다.
+- ~~Photos Import / Normalization에 필요한 Safety Reserve 정책~~ — **승인 Gate로서 Resolved(2026-11-23 문서 대조):** ADR-050 OC-2 — **ADR-050 부분 승인(2026-10-02):** 268,435,456 B(256 MiB) Import 전용 Reserve Accepted(측정되지 않은 위험을 덮는다고 보장하지 않음). Reserve의 합리성 판단은 Exit Criteria의 저장 공간 측정에 남는다.
 - ~~Import Durable Operation Identity / Recovery 깊이(ADR-020 Boundary C / E / F 중 Relaunch에서 재개하는 범위)와 ADR-039 STEP 12B Orphan / Workspace Predicate의 확장 방식~~ — Resolved by ADR-047(2026-09-18): Relaunch에서 재개하는 범위 없음(No Resume), Predicate 확장 없음, 기존 Workspace Sweep 재사용
 - ~~non-AAC Source Audio 처리(ADR-045 §3은 AAC Passthrough만 정의)~~ — Resolved by ADR-048(2026-09-30): `audioTranscode` → AAC-LC 48 kHz Mono 96 kbps / Stereo 128 kbps; 알 수 없거나 모순된 Audio Facts는 Preflight 거부
 - ~~짝수 정렬 후 Portrait이 아닌 Working Raster(근사 정사각형 Portrait Source)~~ — Resolved by ADR-048(2026-09-30): Preflight Working-raster Feasibility 거부(기존 Invalid / Unsupported 범주)
@@ -1892,12 +2062,16 @@ ADR-045로 확정된 항목(Working Media = QuickTime `.mov` · H.264 High 8-bit
 - ~~Source Frame Timing이 출력 Grid와 맞지 않을 때의 정규화 Video Sample Timing(실제 iPhone 촬영본의 `21/600` Interval에서 내장 Composition 출력이 Grid 지점 하나를 내보내지 않음)~~ — Resolved by ADR-048 Revision 1(2026-10-01): Cadence Grid와 Frame Hold
 - ~~짧은 마지막 Sample로 평균 / Metadata Frame Rate가 30.5를 넘는 정확한 Grid 출력의 유효성과 앞쪽 빈 Video 구간 처리~~ — Resolved by ADR-048 Revision 2(2026-10-02): 정확한 Grid가 권위 있는 증거, 평균 Rate는 진단용; 앞쪽 빈 구간은 Typed Runtime 실패
 - ~~정확한 1.0초 / 5.0초 Product 경계에 대한 AVFoundation Duration 비교 정책(현재 5초 상한의 1-frame Quantization 허용치 / Clamp는 구현 세부사항이며 Product 경계를 재정의하지 않는다 — 검증 방식만 결정)~~ — Resolved by ADR-042 + ADR-045 §1 / §11: Source Eligibility는 정확히 `1.0 s ≤ source duration ≤ 5.0 s`(양 끝 포함)이며 정확한 Rational(`MediaTime`) 비교로 판정하고 Frame 기반 허용치를 적용하지 않는다(ADR-045 §7의 출력 Duration 허용 범위 `source <= output <= source + 1/30 s`는 Normalization 출력 Validation 규칙이며 Source Eligibility와 별개다).
-- Phase-5-ready 경계를 벗어나는 항목별 Normalization 처리 범위(Portrait Presentation Source에 한함 — Non-portrait(Landscape / Square)은 ADR-043 Revision 1로 Preflight 제외가 확정되어 Re-encode / Transform 보존 Copy 질문이 사라졌다)
-- Preparation의 구체적 Export Session / Cancellation API 조합, Implementation-specific Aggregate Progress 계산, `다시 시도`의 Source-handle 유지 메커니즘, Filesystem Free-space API와 Race 처리(관찰 가능한 UX / Cleanup / 무변경 보장은 ADR-042 Revision 4로 확정)
+- ~~Phase-5-ready 경계를 벗어나는 항목별 Normalization 처리 범위(Portrait Presentation Source에 한함 — Non-portrait(Landscape / Square)은 ADR-043 Revision 1로 Preflight 제외가 확정되어 Re-encode / Transform 보존 Copy 질문이 사라졌다)~~ — **Resolved(2026-11-23 문서 대조):** Fast Path와 Normalization의 경계 · 사유는 ADR-045 §2 / §3, Raster는 ADR-047(+ Revision 1), Audio · Working-raster Feasibility · Cadence와 사유 순서(HDR → Frame Rate → Raster → Audio Transcode)는 ADR-048(+ Revision 1 / 2), 경로 판정(Fast Path / 내장 Compositor / SDR Geometry / Preflight 거부)은 ADR-049(+ Revision 1)가 정했다. 구현은 `75c2cb9`(Step 4A) · `da1f337`(Step 4B)이며 기기 증거는 `HDR-1` 검증(위 상태표), 기록 §13 K1, §16 AF, §22 K2 · A2다. 이 항목에 취소선이 없던 것은 갱신 누락이다.
+- Preparation의 구체적 Export Session / Cancellation API 조합, Implementation-specific Aggregate Progress 계산, `다시 시도`의 Source-handle 유지 메커니즘, Filesystem Free-space API와 Race 처리(관찰 가능한 UX / Cleanup / 무변경 보장은 ADR-042 Revision 4로 확정) (2026-10-06 갱신: Aggregate Progress 계산은 ADR-050 050-D D7b 5항으로 결정.) — **2026-11-23 문서 대조: 이 항목을 아래 네 항목으로 나눈다.**
+  - ~~Preparation의 Reader / Writer와 Cancellation API 조합~~ — Resolved by ADR-045 §8(Idempotent Cancellation Token, `cancelReading` / `cancelWriting`, 만든 Operation의 Partial Output 즉시 제거); 구현 `da1f337`; 기기 증거 기록 §22.4 CR-K2(취소 뒤 임시 File 제거), §6 D1-3.
+  - ~~Aggregate Progress 계산~~ — Resolved by ADR-050 050-D D7b 5항(2026-10-06); 구현 `f61e66b` · `a38817d`; 기기 증거 기록 §17 PS(`1/5` → `2/5`, 측정된 채움 0.200).
+  - ~~`다시 시도`의 Source-handle 유지 메커니즘~~ — Resolved by ADR-050 050-D D7a(2026-10-05: Rollback-to-Workspace, 보존 Source로 같은 Set Retry)와 D7b 1항(Retry 거부 안내); 구현 `eb46613` · `d910c68` · `557a08d`, 연결 `f61e66b` · `a38817d`; 기기 증거 기록 §20.7, §21(주입된 실패).
+  - **Filesystem Free-space API · 신선도 · Race 처리 — 미결(Pending 유지).** 현재 코드는 `volumeAvailableCapacityForImportantUsage`를 읽는다. ADR-050 050-C는 이 값을 "현재 코드가 읽는 값을 설명할 뿐 용량 API의 선택이나 신선도 보장으로 승인된 것이 아니다"라고 적고, 050-C 실행 경계 승인은 "새 용량 API를 고르지 않으며 그 신선도가 증명되었다고 말하지 않는다"고 적는다. 정해지지 않은 것: (1) 이 API를 Import 용량 읽기로 승인할지, (2) 읽은 값의 신선도와 Purgeable 공간 동작을 어떻게 다룰지, (3) 검사와 쓰기 사이의 Race를 현재의 Runtime 쓰기 실패 처리(R4 §3, OC-6 Option 2)만으로 충분하다고 볼지. 소유자 정책 결정이며 Exit Criteria의 "Phase 6 Technical Gate가 충족"에 걸려 있다. — **2026-11-24: 소유자 결정으로 Resolved(ADR-050 050-C "Capacity Lookup 결정").** 여섯 경계 모두 기존 대상 Volume의 `volumeAvailableCapacityForImportantUsage`를 읽고, 매 조회 직전에 URL의 Cache된 값을 무효화한 뒤 같은 URL에서 읽으며, 읽을 수 없는 값은 계속 거부한다. Race는 따로 막지 않고 기존 Runtime 쓰기 실패 처리(R4 §3, OC-6 Option 2)로 다루며 검사는 공간을 예약하지 않는다. OS의 갱신 주기와 실제 Purgeable 공간 동작은 미검증이다. 실제 기기의 C0a, Runtime Disk Full, 공간 확보 뒤 Retry는 계속 열려 있다. Phase 6은 In Progress / Needs Device Test로 남는다.
 
-이 Gate가 해결되지 않으면 실제 Normalization 구현을 시작하지 않는다.
+이 Gate가 해결되지 않으면 실제 Normalization 구현을 시작하지 않는다. — **명확화(2026-11-23 문서 대조):** 이 문장은 작성 시점(구현 전)의 조건이다. 실제 Normalization은 ADR-045 / ADR-047 / ADR-048 / ADR-049로 위 항목들이 해결된 뒤 구현되었고(`75c2cb9` · `da1f337`) 사용자 흐름에 연결되었다(`f61e66b` · `a38817d`). 지금 남은 미결 항목(Free-space API · 신선도 · Race 처리)은 구현 시작 조건이 아니라 Exit Criteria의 Technical Gate 충족 여부로 추적한다.
 
-Technical Device Spike(2026-09-18, LunaTestphone)의 기기 Gate는 모두 해결되었다(ADR-045): Mid-run Cancellation + Partial File Cleanup PASS, HDR / Dolby Vision → SDR PASS. MP4 → QuickTime Passthrough Remux 기기 Test는 ADR-044로 제거되었고(Spike의 Remux 경로는 일회용 진단 코드로 제거됨), Landscape / Square 변환 Test는 ADR-043으로 요구되지 않는다.
+Technical Device Spike(2026-09-18, iPhone 12 테스트 기기)의 기기 Gate는 모두 해결되었다(ADR-045): Mid-run Cancellation + Partial File Cleanup PASS, HDR / Dolby Vision → SDR PASS. MP4 → QuickTime Passthrough Remux 기기 Test는 ADR-044로 제거되었고(Spike의 Remux 경로는 일회용 진단 코드로 제거됨), Landscape / Square 변환 Test는 ADR-043으로 요구되지 않는다.
 
 1080p-class를 Project Output Canvas로 미리 Crop하거나 저해상도 Source를 확대한다는 의미로 해석하지 않는다. — **ADR-047(2026-09-18):** Raster Formula는 `scale = min(1.0, 1080 / width, 1920 / height)` + 각 변 짝수 내림이며 Upscale은 절대 하지 않는다(720×1280 → 720×1280, 1080×1440 → 1080×1440, 1080×1920 → 1080×1920, 2160×3840 → 1080×1920).
 
@@ -1905,7 +2079,7 @@ Working Media Codec / Container는 Phase 9의 Export Codec / Container와 별개
 
 Tone-mapping 구현 방법은 ADR-045로 확정되었다(AVFoundation Compositor의 Rec.709 Working Color Space; 품질은 기기 A/B가 Acceptance Evidence).
 
-Import Storage Estimate는 5초 이하 전체 Source와 승인된 Pipeline이 Operation lifetime에 추가로 요구하는 Peak Storage를 기준으로 한다. System PhotosPicker는 Photos Read 권한 없이 선택 File 전체를 Mellow 임시 영역으로 전송하므로 그 Transient 복사본은 Peak에 포함하되 Commit 이후 보관하지 않는다.
+Import Storage Estimate는 5초 이하 전체 Source와 승인된 Pipeline이 Operation lifetime에 추가로 요구하는 Peak Storage를 기준으로 한다. System PhotosPicker는 Photos Read 권한 없이 선택 File 전체를 Mellow 임시 영역으로 전송하므로 그 Transient 복사본은 Peak에 포함하되 Commit 이후 보관하지 않는다. — **명확화(2026-11-23, 소유자 승인 — ADR-050 OC-5 Option A, Phase 6 V1):** 이 문서의 "Picker Transient 복사본"은 Mellow 소유 Transfer 복사본(`tmp/ProjectMediaTransfer` → 같은 Volume Rename → Operation Workspace)이며 C0에서 Source Logical 크기로 한 번 계산하고 성공한 Rename 뒤에는 다시 계산하지 않는다. System Provider File의 위치 · Volume · 해제 시점 · Block 공유 · 재Encoding 여부는 관측되지 않은 미지 사항이며 Estimate에 넣지 않는다.
 
 ### Re-trim / Source Reference — Resolved by ADR-042
 
@@ -1947,12 +2121,12 @@ Segment Selection Structural UX Gate는 ADR-042로 제거되었고, 남은 Norma
 11. Import 취소 또는 실패 시 Ownership과 Recovery Classification을 확인하여 Discardable Temporary Artifact만 정리한다.
 12. Import 실패 시 Project에 깨진 Clip Metadata를 남기지 않는다.
 13. Normalization 실패 시 Live Process 안에서는 Valid Source / Staging을 보존하여 `다시 시도`가 같은 Accepted Set을 재시도할 수 있게 하고 Incomplete Derived Output을 Final Media로 취급하지 않는다(ADR-047: Relaunch 이후에는 아무것도 보존 · 재개하지 않으며 Operation Workspace 전체가 시작 시 Sweep 대상이다).
-14. ~~Materialization 이후 Metadata Persistence 실패 시 Recoverable Operation을 보존하여 Relaunch에서 Metadata Commit을 재개한다(ADR-039 STEP 12B Predicate 확장 포함).~~ — **ADR-047(2026-09-18)로 대체:** Materialization 이후 Metadata Persistence가 실패하면 Live Process 안에서 Operation 실패로 Rollback(Materialize된 파일 제거, Project 무변경)하며 Relaunch 재개는 없다. Process 종료로 Row 없이 남은 Project-owned 파일은 기존 STEP 12B Orphan Recovery(Row 없는 Directory / Durable 참조 없는 Media 제거)가 정리하고 Predicate는 확장하지 않는다.
+14. ~~Materialization 이후 Metadata Persistence 실패 시 Recoverable Operation을 보존하여 Relaunch에서 Metadata Commit을 재개한다(ADR-039 STEP 12B Predicate 확장 포함).~~ — **ADR-047(2026-09-18)로 대체:** Materialization 이후 Metadata Persistence가 실패하면 Live Process 안에서 Operation 실패로 Rollback(Materialize된 파일 제거, Project 무변경)하며 Relaunch 재개는 없다. Process 종료로 Row 없이 남은 Project-owned 파일은 기존 STEP 12B Orphan Recovery(Row 없는 Directory / Durable 참조 없는 Media 제거)가 정리하고 Predicate는 확장하지 않는다. — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다.
 15. 반복 시작 시 Cleanup이 Idempotent하고(Resume가 없으므로 Duplicate Clip이 생성될 경로가 없음) 삭제되었거나 존재하지 않는 Project에 Late Result를 등록하지 않도록 한다.
-16. Import / Normalization / Materialization 중 Project Delete / Replacement가 확정되면 영속적인 Invalid Target 전환과 가능한 작업의 Cancellation을 요청하고 Commit 직전 Validity를 검증한다.
+16. Import / Normalization / Materialization 중 Project Delete / Replacement가 확정되면 영속적인 Invalid Target 전환과 가능한 작업의 Cancellation을 요청하고 Commit 직전 Validity를 검증한다. — **좁은 개정(2026-11-19, 소유자 승인 — OD-7 Option A, V1 Phase 6 Media Import의 대상 Project 삭제 · 대체에 한정):** 별도의 Invalid Target 전환과 능동 Cancellation 요청 없이 공유 Lifecycle Gate 직렬화와 Gate 안 Target 재확인으로 이 Task를 충족한다. Commit 전에는 Import가 다음 Target 확인에서 원래 Project 부재를 확인하면 Materialize 전에 멈추고, Import가 Commit Section을 잡은 뒤에는 Save가 먼저 끝나고 대기한 삭제가 그다음 적용되며, 대체 Project는 이전 Import의 Clip을 받지 않는다. 진행 중인 정규화가 다음 확인까지 추가로 실행될 수 있고, Commit 뒤 삭제된 Project의 Media는 다음 시작에 회수되며 Row가 0개인 Store에서는 OD-12 보호로 남을 수 있다(세부: `docs/DECISIONS.md` ADR-050 050-D D6 "OD-7 Option A"). 증거는 Simulator Integration Test이며 기기 확인은 보류다. 지원되는 UI 흐름이 Import 도중 삭제 · 대체를 가능하게 하면 능동 Cancellation을 다시 검토한다. Import가 아닌 작업의 Late Result와 새 Project Identity 실패 안내는 미결이다.
 17. Cancelled / Late Import의 Operation-owned Working / Temporary Media는 ADR-020 Classification과 Active Usage 해제 이후에만 정리하며 Photos 원본과 다른 Draft를 보호한다. Normalizer의 중간 · 출력 파일은 Operation Workspace Directory 안에서만 생성하고(Project Directory 안에 임시 파일 없음) Fast-path / Normalized 출력의 Materialize는 Accepted Set 전체 준비 완료 뒤에만 시작한다(ADR-047).
 18. Preparation Sheet(`영상을 준비하고 있어요` / `잠시만 기다려주세요.`, Progress, `2/5`, `취소`), 실패 / Retry Alert, Storage 부족 Alert, 통합 제외 안내에 3.11절과 `DESIGN.md` 33절의 기존 Accessibility 기준(Label, VoiceOver Announcement, Dynamic Type, Contrast, Reduce Motion)을 처음부터 적용한다.
-19. Source Materialization이나 Normalization을 시작하기 직전에 작업 대상 Volume의 현재 Usable Capacity를 확인하고 5초 이하 전체 Source, Picker Transient 복사본, Staging, 승인된 Normalization Intermediate / Output, Project-owned Working Media, Recovery-safe Overlap과 Safety Reserve를 반영한 Required Free Space를 계산한다.
+19. Source Materialization이나 Normalization을 시작하기 직전에 작업 대상 Volume의 현재 Usable Capacity를 확인하고 5초 이하 전체 Source, Picker Transient 복사본, Staging, 승인된 Normalization Intermediate / Output, Project-owned Working Media, Recovery-safe Overlap과 Safety Reserve를 반영한 Required Free Space를 계산한다. — **구현 상태(2026-10-02):** 계산은 ADR-050 050-A / 050-B / 050-C(계산 정책)의 순수 `ImportStorageEstimator`로 구현되었고(Step 5B) 이 Task가 요구하는 검사 시점 연결은 미구현이다.
 20. Import Storage Preflight가 실패하면 Materialization / Normalization Operation이나 Operation-owned Artifact를 시작하지 않고 Photos 원본과 기존 Project Media를 유지하며 Import Working Media Quality를 조용히 낮추지 않는다.
 21. Preflight 통과 후 Materialization / Normalization / Metadata Persistence 중 Disk Full이 발생하면 Incomplete Output을 정상 Clip으로 Commit하지 않고 Photos 원본, 기존 Project Media와 Recovery Candidate를 보호하며 안전하게 분류된 Disposable Artifact만 정리한다.
 22. 사용자가 공간을 확보한 뒤 Import를 재시도할 수 있게 하며 반복 Recovery / Cleanup이 중복 Clip이나 다른 Draft 손상을 만들지 않게 한다.
@@ -2056,7 +2230,7 @@ Segment Selection Structural UX Gate는 ADR-042로 제거되었고, 남은 Norma
 - Source / Staged Media와 Normalized Output의 각각의 Validation
 - Normalization 도중 실패 후 Valid Source 보존과 Incomplete Derived Output 분류
 - 중단 시나리오(ADR-047, 각각 Relaunch 후): 출력 생성 전 중단, 부분 출력 생성 후 중단, Accepted Set 중 한 항목 완료 후 전체 Commit 전 중단 → Project 무변경 · Clip 없음 · Workspace / 부분 출력이 시작 시 Sweep으로 제거 · Resume 없음; Replace 중단 → 기존 Clip · Media · 순서 · Slot 보존
-- Materialization 후 Metadata Persistence 실패 → Live Process 안에서 Rollback(파일 제거, Project 무변경); Metadata Save 성공 후 UI Update 전 중단 → Relaunch에서 Persisted Row가 Source of Truth이며 중복 없음
+- Materialization 후 Metadata Persistence 실패 → Live Process 안에서 Rollback(파일 제거, Project 무변경); Metadata Save 성공 후 UI Update 전 중단 → Relaunch에서 Persisted Row가 Source of Truth이며 중복 없음 — **ADR-050 분류 규칙 승인(2026-10-02)에 따른 개정:** Save가 성공한 뒤의 Read-back 실패 · 불일치는 Commit 전 실패가 아니라 "Commit됨 · 확인 안 됨"이며 참조 가능 Media를 보존하고 Rollback하지 않는다; Save 오류는 다시 읽은 상태로 분류한다(ADR-050 050-D D8.0). 순수 분류기만 구현되었고 현재 Production 코드는 아직 이 문구의 이전 동작이며 연결은 Pending이다.
 - 시작 시 Cleanup Idempotency: 두 번째 실행 무작업, Committed Media와 Photos 원본 미삭제, Missing 파일 안전 처리, Workspace 밖 · Root 밖 · Symlink · Traversal 경로 미삭제(기존 STEP 12B 보호 그대로)
 - Cancel / Failure 후 Discardable Temporary Artifact Cleanup과 Recoverable Media 보존
 - 반복 Recovery / Cleanup의 Idempotency 및 Invalid Project Late Result의 Commit 차단
@@ -2088,15 +2262,15 @@ iPhone 12에서 실제 Photos Library를 이용하여 검증한다.
 
 Normalization 도중 강제 종료(출력 생성 전 / 부분 출력 후 / 한 항목 완료 후)와 Materialization 후 Metadata Save 실패를 주입한 뒤 Relaunch하여 Project 무변경, 버려진 Workspace / 부분 출력의 시작 시 정리, Resume 없음, Duplicate Clip 없음, Replace의 기존 Clip 보존을 확인한다(ADR-047).
 
-ADR-049: 최종 Step 4B 통합 후 Full-aperture HDR Source의 기존 내장 Compositor HDR → SDR 검증을 LunaTestphone(iPhone 12)에서 반복한다. Dolby Vision A/B는 진짜 승인된 Fixture가 확보될 때까지 Pending이며 합성 Dolby Vision 증명을 주장하지 않는다.
+ADR-049: 최종 Step 4B 통합 후 Full-aperture HDR Source의 기존 내장 Compositor HDR → SDR 검증을 iPhone 12 테스트 기기에서 반복한다. Dolby Vision A/B는 진짜 승인된 Fixture가 확보될 때까지 Pending이며 합성 Dolby Vision 증명을 주장하지 않는다. — **검증 상태(2026-10-02):** 실제 iPhone 촬영본 `HDR-1`(HEVC Main10 HLG / Rec.2020, Dolby Vision `dvvC` Profile 8 · Compatibility ID 4, Full Aperture)의 정규화 출력은 H.264 High SDR Rec.709이고 Sample 137개가 `0 … 2720/600`의 정확한 `20/600` Grid에 있으며 `720/600`에서 Frame을 유지하고 Video / Session은 `2722/600`, Audio는 `2721/600`에 끝나며 엄격한 Validator를 통과했다. 소유자 기기 시각 판정은 `PASS — HDR to SDR appearance is acceptable.`이며 이 판정은 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 경로에만 해당하고 일반 Dolby Vision 인증이나 모든 HDR Source · 모든 기기에 대한 증명이 아니다. **Fixture 조건 해소(2026-10-02):** 위 "진짜 승인된 Fixture" 조건은 진짜 `dvvC` Profile 8 · Compatibility ID 4 신호를 가진 `HDR-1`로 충족되어(구조 검증 통과, 소유자 시각 A/B 통과) 이 Dolby Vision A/B 항목은 더 이상 Pending이 아니다. 이 해소는 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture Tone-mapping 경로에 한정되며 일반 Dolby Vision 지원 · 인증이나 모든 HDR Source · 기기 · 정규화 경로에 대한 증명이 아니다.
 
-ADR-048 Revision 1: Cadence Scheduler 구현 후 실제 iPhone 촬영본 `IMG_0130.MOV`(HEVC Main10 HLG / Rec.2020, Dolby Vision `dvvC` Profile 8 · Compatibility ID 4, Duration `2722/600`)를 LunaTestphone에서 다시 정규화하여 출력 Frame 137개, Grid 지점 36의 유지 Frame 하나, 정확한 `1/30` Cadence, Duration `2722/600`, 기존 출력 계약 전체를 확인한 뒤 Pending인 실제 HDR Tone-mapping Evidence / 시각 A/B를 이어간다. 이 Source로 진짜 Dolby Vision 신호는 구조적으로 실행되었지만(Classification · Plan · 내장 경로) Dolby Vision 시각 품질 승인은 출력 시각 Evidence가 완료될 때까지 Pending이며 통과로 주장하지 않는다.
+ADR-048 Revision 1: Cadence Scheduler 구현 후 실제 iPhone 촬영본 `HDR-1`(HEVC Main10 HLG / Rec.2020, Dolby Vision `dvvC` Profile 8 · Compatibility ID 4, Duration `2722/600`)를 iPhone 12 테스트 기기에서 다시 정규화하여 출력 Frame 137개, Grid 지점 36의 유지 Frame 하나, 정확한 `1/30` Cadence, Duration `2722/600`, 기존 출력 계약 전체를 확인한 뒤 Pending인 실제 HDR Tone-mapping Evidence / 시각 A/B를 이어간다. 이 Source로 진짜 Dolby Vision 신호는 구조적으로 실행되었지만(Classification · Plan · 내장 경로) Dolby Vision 시각 품질 승인은 출력 시각 Evidence가 완료될 때까지 Pending이며 통과로 주장하지 않는다. — **결과(2026-10-02):** Cadence Scheduler 구현(`da1f337`) 후 위 재검증을 완료했고 시각 A/B의 소유자 판정은 `PASS — HDR to SDR appearance is acceptable.`이다(범위는 이 Source · 현재 구현 · iPhone 12 테스트 기기 · 내장 경로로 한정, 일반 Dolby Vision 인증 아님).
 
-ADR-048 Revision 2: `IMG_0130.MOV`는 계속 실제 기기 Cadence Evidence다(Sample 137개, Presentation Time `0 … 2720/600`, 간격 `20/600`, 정확한 종료 `2722/600`). Validator 수정 후에도 이 결과가 유지되어야 하며 실제 HDR 시각 A/B는 Pending이고 통과로 주장하지 않는다.
+ADR-048 Revision 2: `HDR-1`는 계속 실제 기기 Cadence Evidence다(Sample 137개, Presentation Time `0 … 2720/600`, 간격 `20/600`, 정확한 종료 `2722/600`). Validator 수정 후에도 이 결과가 유지되어야 하며 실제 HDR 시각 A/B는 Pending이고 통과로 주장하지 않는다. — **결과(2026-10-02):** 위 문장은 작성 시점의 상태다. Validator 수정 후 위 결과가 유지되었고 실제 HDR 시각 A/B는 이후 통과했다: 소유자 판정 `PASS — HDR to SDR appearance is acceptable.`. 이 결과는 `HDR-1` · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture Tone-mapping 경로에 한정되며 일반 Dolby Vision 지원 · 인증이나 모든 HDR Source · 기기 · 정규화 경로에 대한 증명이 아니다.
 
 Import 중 Project Delete / Replacement와 늦은 Completion을 검증하여 삭제된 Project가 다시 나타나지 않고 Photos 원본이 보존되는지 확인한다.
 
-4K SDR 및 4K HDR / Dolby Vision 5초 이하 Source로 실제 Import Peak Additional Storage(Picker Transient 복사본 포함)와 Preflight Estimate의 합리성을 측정한다.
+4K SDR 및 4K HDR / Dolby Vision 5초 이하 Source로 실제 Import Peak Additional Storage(Picker Transient 복사본 포함)와 Preflight Estimate의 합리성을 측정한다. — **명확화(2026-11-23, 소유자 승인 — ADR-050 OC-5 Option A):** 여기의 "Picker Transient 복사본"은 Mellow 소유 Transfer 복사본이다(System Provider File은 포함하지 않으며 그 동작은 미지 사항으로 기록). 이 확인은 그대로 필수이며 완료되지 않았다: 기존 M08 · K2 실행(비공개 기기 증거 기록 §22.6)은 관측한 Folder 안의 Logical File 증가를 Sample한 것이어서 Transfer Folder에 머문 시간, 실제 순간 Peak, 물리 Disk 증가를 알 수 없고 Estimate의 합리성은 판정되지 않았다.
 
 Storage Preflight 부족과 Normalization 중 Runtime Disk Full을 검증하여 Photos 원본과 기존 Project Media가 유지되고 Partial Output이 등록되지 않으며 공간 확보 후 안전하게 재시도되는지 확인한다.
 
@@ -2133,7 +2307,7 @@ Preparation Sheet(`영상을 준비하고 있어요` / `잠시만 기다려주�
 - ADR-048을 따른다: 짝수 정렬 후 Portrait이 아닌 Raster(예: 1080×1081)는 Preflight에서 기존 Invalid / Unsupported 범주로 제외되고 Crop / Pad / 늘리기 / Upscale로 우회하지 않는다; Audio 없는 Source는 Audio 없이, AAC는 Passthrough로, 알려진 non-AAC는 AAC-LC 48 kHz(Mono 96 kbps / Stereo 128 kbps, 2채널 초과 Downmix)로 정규화되며 알 수 없거나 모순된 Audio Facts는 Preflight에서 제외된다; 출력 Frame Duration은 `minFrameDuration` → Nominal Frame Rate → 30 fps 순서로 유도되고 30 fps를 초과하지 않는다.
 - ADR-049를 따른다: Normalization 사유가 없으면 Aperture와 무관하게 Fast-path Copy이고, 사유가 있으면 Full-aperture Source는 ADR-045 §4 내장 Compositor로, 신뢰성 있는 SDR Rec.709 Non-full Clean Aperture Source는 Clean Aperture 전체를 Crop · Padding · Aperture 밖 번짐 없이 매핑하는 Geometry 전용 경로로 정규화되며, Non-full HDR / Wide-color / SDR 미증명 Source는 Preflight에서 기존 Invalid / Unsupported 범주로 제외되어 어떤 Media Operation도 받지 않는다(새 안내 없음, Replace 기존 Clip 보존); 두 정규화 경로의 출력은 같은 Validation을 통과한다.
 - ADR-049 Revision 1을 따른다: Normalization이 필요한 항목은 모든 관련 Video Format Description이 합의하고 Preferred Transform이 축 정렬(Translation · 1/4 회전 · Mirroring · 유한하고 0이 아닌 Scale)일 때만 정규화되며, 그렇지 않으면 기존 Invalid / Unsupported 범주로 제외되어 어떤 Media Operation도 받지 않는다; 축 정렬 Scale은 거부 사유가 아니고, 사유 없는 Fast-path 항목은 이 조건으로 새로 거부되지 않는다.
-- ADR-048 Revision 1을 따른다: 정규화 Video 출력은 `outputFrameDuration` Grid의 모든 Target(`t_k < E`)에 정확히 한 Frame을 가지며 인접 Presentation Time 차이는 모두 정확히 그 Frame Duration이다; Source Timing Jitter로 새 Frame이 없는 Target은 가장 최근 Rendering Frame을 유지하고 보간 · 미래 Frame · Audio 재타이밍이 없으며, Cadence Validator는 완화되지 않는다; 실제 iPhone 촬영본 `IMG_0130.MOV`의 LunaTestphone 재검증이 통과해야 한다.
+- ADR-048 Revision 1을 따른다: 정규화 Video 출력은 `outputFrameDuration` Grid의 모든 Target(`t_k < E`)에 정확히 한 Frame을 가지며 인접 Presentation Time 차이는 모두 정확히 그 Frame Duration이다; Source Timing Jitter로 새 Frame이 없는 Target은 가장 최근 Rendering Frame을 유지하고 보간 · 미래 Frame · Audio 재타이밍이 없으며, Cadence Validator는 완화되지 않는다; 실제 iPhone 촬영본 `HDR-1`의 iPhone 12 테스트 기기 재검증이 통과해야 한다.
 - ADR-048 Revision 2를 따른다: 출력 Cadence 유효성은 정확한 Presentation-time Grid로만 판정되며, 짧은 마지막 Sample 때문에 평균 / Metadata Frame Rate가 30 또는 30.5를 넘어도 Grid가 정확하면 거부되지 않고, `2d` 간격 · 빠진 Target · Grid 밖 Timestamp는 거부된다; 마지막 Target 생략이나 Session 종료 단축 우회가 없다; 0 이하에 실제 Frame이 없는 Source는 Typed Runtime 실패로 끝나고 검은 Lead-in이나 미래 Frame이 쓰이지 않는다.
 - Project Crop이 Working File에 bake-in되지 않고 Phase 7에서 Framing할 Source의 유효 영역과 Presentation Aspect Ratio / Orientation이 보존된다.
 - Video Codec이 H.264 / HEVC Family가 아닌 QuickTime Source(ProRes / ProRes RAW / MJPEG / 기타 / Unknown, ADR-046)는 Preflight에서 Per-item 제외되어 Fast Path / Normalization / Materialize / Persist / Append / Replace 어느 것에도 들어가지 않으며 기존 Invalid / Unsupported 안내만 사용한다(Codec별 문구 없음); Mellow 직접 촬영은 H.264 QuickTime SDR을 명시 요청하며 Default / HEVC / ProRes로 기록되지 않는다.
@@ -2170,7 +2344,7 @@ Preparation Sheet(`영상을 준비하고 있어요` / `잠시만 기다려주�
 
 Import Production Pipeline이 공통 Media Commit 계약을 따르고 Failure Recovery Integration Test 및 iPhone 12 검증이 완료되어야 한다.
 
-ADR-042의 전체 Source Duration Eligibility(1.0초 미만 거부 / 정확히 1.0초 허용 / 정확히 5.0초 허용 / 5.0초 초과 거부)와 ADR-043 Revision 1의 Non-portrait(Landscape / Square) Preflight 제외, ADR-044의 QuickTime-only Container Preflight 제외(MP4 Import / Remux 없음), ADR-046의 Codec Family Preflight 제외(Unsupported Codec의 Normalization 미도달)와 Direct-camera H.264 Enforcement 회귀가 세 경로에서 검증되고, Revision 3의 다중 선택 Per-item Filtering / 통합 안내 / Accepted Set Atomicity / Replace 보존이 Select Clips · Add · Replace에서 검증되고, ADR-022의 SDR / 30 fps / 1080p-class 및 Framing 보존 계약과 Phase 6 Technical Gate가 충족되어야 하며 HDR / Dolby Vision Import의 iPhone 12 검증 결과 없이 완료로 처리하지 않는다. ADR-049의 경로 판정(Fast Path / 내장 Compositor / SDR Geometry / Preflight 거부)이 Unit · Integration Test로 검증되고 Full-aperture HDR 기기 검증이 최종 Step 4B 통합 후 반복되어야 한다(Dolby Vision A/B는 진짜 Fixture 확보 전까지 Pending으로 명시).
+ADR-042의 전체 Source Duration Eligibility(1.0초 미만 거부 / 정확히 1.0초 허용 / 정확히 5.0초 허용 / 5.0초 초과 거부)와 ADR-043 Revision 1의 Non-portrait(Landscape / Square) Preflight 제외, ADR-044의 QuickTime-only Container Preflight 제외(MP4 Import / Remux 없음), ADR-046의 Codec Family Preflight 제외(Unsupported Codec의 Normalization 미도달)와 Direct-camera H.264 Enforcement 회귀가 세 경로에서 검증되고, Revision 3의 다중 선택 Per-item Filtering / 통합 안내 / Accepted Set Atomicity / Replace 보존이 Select Clips · Add · Replace에서 검증되고, ADR-022의 SDR / 30 fps / 1080p-class 및 Framing 보존 계약과 Phase 6 Technical Gate가 충족되어야 하며 HDR / Dolby Vision Import의 iPhone 12 검증 결과 없이 완료로 처리하지 않는다. ADR-049의 경로 판정(Fast Path / 내장 Compositor / SDR Geometry / Preflight 거부)이 Unit · Integration Test로 검증되고 Full-aperture HDR 기기 검증이 최종 Step 4B 통합 후 반복되어야 한다(Dolby Vision A/B는 진짜 Fixture 확보 전까지 Pending으로 명시). — **검증 상태(2026-10-02):** 이 Exit Criterion의 진짜 Fixture 조건은 진짜 `dvvC` Profile 8 · Compatibility ID 4 신호를 가진 `HDR-1`로 충족되었고 소유자 시각 판정은 `PASS — HDR to SDR appearance is acceptable.`이다. 이 결과는 이 Source · 현재 Step 4B 구현(`da1f337`) · iPhone 12 테스트 기기 · 승인된 내장 Full-aperture 정규화 경로에 한정되며 일반 Dolby Vision 인증이 아니고 모든 Dolby Vision Profile · Metadata 변형 · 기기 · Aperture · Rendering 경로 · Source를 보장하지 않는다. 이 Fixture 한정 항목만 충족되었으며 나머지 Phase 6 Exit Criteria, 사용자 Import 흐름 통합, Phase 6 전체는 완료되지 않았다.
 
 ADR-024의 Import Estimate Formula와 Safety Reserve Gate가 구현 전에 승인되고 Preflight / Runtime Disk Full / Recovery-safe Cleanup / Retry Integration Test 및 iPhone 12 Peak Additional Storage 측정이 완료되어야 한다.
 
@@ -2373,6 +2547,38 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
 - Scrubber와 Preview Control Structure에 영향을 주는 부분
 - Empty / Unavailable Project에서 Full Preview가 Blocked일 때의 State Presentation
 
+**2026-12-14 갱신:** 위 네 항목은 ADR-052로 해결되었다(소유자 승인) — Editor Canvas 아래 Transport 줄, 별도 Preview 화면 없음, 전체 길이 Scrubber, Unavailable Clip이 있으면 선택한 Healthy Clip만 재생하고 안내 표시.
+
+소유자는 Phase 6 Exit 전에 Editor Preview 구현을 먼저 진행하도록 지시했다(순서 예외) — Phase 6은 In Progress · Needs Device Test로 남고 Phase 7 Semantics · Clip Text · Physical Device Test는 Phase 8 Exit에 남는다.
+
+**구현 상태(2026-12-14, Editor Preview 개발 브랜치, Needs Device Test):**
+
+- 구현: 공유 `VideoCompositionBuilder`(Clip 순서, 저장된 Trim, Source Display Transform, 가운데 Fill + Crop과 저장된 Framing, 1080×1920 Canvas, 30 fps Frame Duration, SDR Rec.709, Clip 자체 Audio와 무음 Clip, Direct Concatenation), Committed Working Media 직접 사용(Render · 복사 · Transcode 없음), Editor Canvas의 AVPlayer 재생, ADR-052 Transport 줄, 선택 Clip 위치로 이동, 재생 위치를 따르는 선택, 편집 시작 시 정지, State 변경 시 Composition 재구성과 늦은 결과 · 늦은 Seek 완료 폐기, Unavailable Clip이 있으면 선택한 Healthy Clip만 재생, Preview Active Media Usage(Cleanup은 해제까지 대기), Foreground 이탈 · Audio Interruption 시 정지.
+- Simulator 검증: Unit Test 1142개 통과(1개 Skip, Preview 41개 포함 — 실제 AVPlayer로 30 → 24 fps 경계 통과 재생 포함), Preview UI Test 2개 통과(Accessibility Audit 포함).
+- 30 → 24 fps 경계는 Composition에서 1/30 s Grid 위에 놓이고 24 fps 구간은 Source Frame이 바뀌는 Grid 지점에만 새 Frame이 생긴다(검은 Frame 없음) — Export가 이 Frame Timing을 어떻게 기록할지는 Phase 9 결정이다.
+- 미완료: iPhone 12 기기 확인(기기 검증 Project의 Clip 8 → 9 전환 포함), Phase 7 Trim / Framing 편집 의미, Clip Text, Export Parity.
+
+**Timeline 동기화 기기 측정(2026-12-15, iPhone 12, 기기 검증 Project, 경계 8곳 × 재생 3회 × 2방식):**
+
+- 방식: `baseline`(CADisplayLink `targetTimestamp`)과 `presentation`(UIUpdateLink `estimatedPresentationTime` + 같은 Update의 Scroll 시작)을 같은 Debug Build에서 DEBUG 전용 실행 옵션으로 바꿔 비교했고, 두 방식 모두 Timeline Cell 재렌더링 축소를 포함한다.
+- 외부 240 fps 촬영(iPhone 슬로모션 ×8 구간, 촬영 간격 약 4.2 ms, 중복 Frame 약 10.5%를 구간에 반영, 패널 Scanout을 행 거리로 보정 ±1 ms, Rolling Shutter 허용 ±1 ms): `presentation`은 측정 가능한 16곳 모두에서 Clip 위치 표시와 선택 강조가 영상과 같은 60 Hz Refresh에 바뀌었고(점추정 절댓값 평균 2.5 ms, 최대 4.1 ms), `baseline`은 16곳 모두 정확히 한 Refresh 늦었다(평균 +17.3 ms).
+- 정밀도 구분: iPhone 12 패널은 Refresh 시점에만 화면을 바꾸므로 같은 Refresh는 보이는 오차가 0 Refresh라는 뜻이며, 경계별 측정 구간 자체는 최대 ±11.4 ms라서 1 ms 단위의 10 ms 미만 정밀도를 직접 측정한 것은 아니다.
+- 제외: 고속 촬영의 정상 속도(30 fps) 구간에 놓인 14곳(`baseline` 1회차 1→2 ~ 6→7, `presentation` 3회차)과 Dock 글자를 판독할 수 없던 `baseline` 2곳(2회차 2→3, 3회차 5→6); 48곳 전체는 iOS 화면 녹화(60 Hz 가변, Refresh 단위 판정)로도 확인했으며 결과가 일치한다.
+- Scroll: 명령은 선택과 같은 Update(내부 −0.2 ms)에서 시작하지만 0.22초 Animation의 첫 움직임이 화면에서 검출되는 시점은 중앙값 +43 ms(`baseline` +62 ms)이므로 Scroll이 같은 Refresh에 보인다고 기록하지 않는다.
+- CPU(약 19%)와 Memory(24–33 MB)는 두 방식이 같은 수준이다; Release Build에는 측정 · 자동 재생 실행 옵션이 포함되지 않는다.
+- 소유자 결정: `presentation`을 채택한다(최종 회귀 검증 조건부).
+- 재생 중 선택은 보이는 Refresh보다 한 UI Update 먼저 바뀌므로 그 사이에 멈추면 선택을 화면에 보이는 Clip으로 되돌리고 Delete는 먼저 재생을 멈춘다(5→6, 8→9 경계 회귀 Test 포함).
+- 최종 회귀(Splash 변경 포함 후보, Simulator): Unit Test 1167개 통과(1개 Skip, 실패 0), UI Test 99개 중 97개 통과 — 실패 2개(`testEditorUnverifiedSaveLocksAndReturnsToTheScreenBelow` Contrast, `testExistingLandscapeProjectIsRefusedWithoutMutation` Project 수 2 ≠ 1)는 Phase 6 기준 Commit에서도 같은 순서로 실패하는 기존 실패이며 새 회귀는 없다.
+- 소유자 iPhone 12 확인(2026-12-15, 통합 후보 Debug Build): Audio / Video 동기화, Timeline 동기화, 무음 스위치를 켠 상태의 재생, Background 전환 시 일시정지, Audio 중단 시 일시정지, 재생 중 Reorder 시작 시 정지, 일시정지 Frame과 선택 Clip 일치는 PASS이다.
+- 소유자 iPhone 12 확인 FAIL: Launch Splash가 여전히 이전 Artwork를 표시한다.
+- Splash 조사: 설치된 Build는 통합 후보 Source에서 만들어졌고 새 DerivedData의 Debug / Release Build 모두 `UILaunchStoryboardName = LaunchScreen`, `UILaunchScreen` 없음, `LaunchScreen.storyboardc` 하나, 새 Artwork 하나(`MellowSplashLogo`, Appearance 변형 없음)만 포함하며 다른 Launch Resource나 중복 Asset은 없다.
+- 기기의 SplashBoard Launch Snapshot(통합 후보 설치 뒤 생성)은 이전 Artwork의 색 분포를 가지며, Simulator에서도 설치된 Bundle에는 새 Artwork만 있는데 Launch Screen이 이전 Artwork로 그려지고 Asset 이름을 바꾸면 이전 · 새 Artwork 모두 빈 화면이 되었다.
+- 원인 판단: Launch Screen을 그리는 System Process가 설치된 `Assets.car`가 아닌 이전 Asset Catalog를 계속 사용한 것이며, Simulator를 재시동한 뒤에는 코드 변경 없이 같은 Build가 Light / Dark 모두 새 Artwork로 그려졌다.
+- Storyboard 이름 변경은 재시동 전 Launch Screen을 고치지 못했으므로 채택하지 않았고 Bundle Identifier · Launch 구성 변경, App 삭제, Data 초기화나 인위적인 지연은 사용하지 않았다.
+- 새 DerivedData 통합 후보 Debug Build를 덮어쓰기로 설치했고 설치 전후 Project 4개 · Media File 35개가 기준 상태와 같다.
+- Splash 해결(2026-12-15, 소유자 확인): 기기 재시동 뒤 iPhone 12의 Launch Splash가 새 Artwork를 표시하는 것을 소유자가 직접 확인했으며 Production Code 변경 없이 해결되었다.
+- main 통합(2026-12-15): Phase 6 Import · 정규화 작업과 Editor Preview · Timeline 동기화 · App Icon · Splash 변경이 단일 Squash Commit으로 main에 통합되었으며, 원본 기기 증거 기록은 공개 Repository 밖에 비공개로 보관한다; Phase 6과 Phase 8은 계속 In Progress / Needs Device Test이고 이 통합은 어떤 Gate도 닫지 않는다.
+
 ADR-013의 Shared Preview / Export Composition 실행 계약과 Individual Clip Preview의 effective edited-result 의미는 확정되어 있으며 이 Gate에서 다시 Open으로 만들지 않는다.
 
 Phase 12에는 승인된 Preview 구조의 시각적 Refinement만 남기며 UI 구현을 막는 미결정 사항은 Phase 8 전에 해결한다.
@@ -2457,6 +2663,7 @@ iPhone 12에서 다음을 검증한다.
 - HDR / Dolby Vision에서 시작한 Clip의 안정적인 SDR Preview
 - Reordered, Trimmed, Framing-adjusted Clip의 current effective edited result
 - Clip Boundary에 Automatic Video / Audio Transition이 없는지 확인
+- 30 fps Clip과 24 fps Imported Clip이 섞인 Project의 Clip 경계 재생(30 → 24 fps 전환) — Phase 6 "저조도 Source — 2026-12-14"에서 Preview 재생 미구현으로 미검증 이연(소유자 결정); 기기 Fixture는 기기 검증 Project의 9번째 Clip(`LL-1`, 24 fps)이다
 
 ### Preview Baseline Measurement Evidence
 
@@ -3579,19 +3786,19 @@ ADR-026의 Empty Project와 Unavailable Clip High-level Behavior는 Accepted 상
 - Source Reference 유지 여부 — Resolved by ADR-042: 유지하지 않는다.
 - Working Media Codec / Container / SDR Tagging / Raster Dimension Rule / Tone-mapping 메커니즘 — Resolved by ADR-045(2026-09-18, Final Device Gate PASS; Production 구현은 별도).
 - Low-resolution Source Upscaling Policy — Resolved by ADR-047(2026-09-18): 절대 Upscale하지 않음, `scale = min(1.0, 1080 / width, 1920 / height)`, 짝수 내림.
-- 5초 이하 전체 Source, Picker Transient 복사본과 승인된 Pipeline의 Peak Additional Storage를 반영한 Import Storage Estimate Formula
-- Photos Import / Normalization에 필요한 Safety Reserve 정책
+- 5초 이하 전체 Source, Picker Transient 복사본과 승인된 Pipeline의 Peak Additional Storage를 반영한 Import Storage Estimate Formula — **ADR-050 부분 승인(2026-10-02):** Import 계산 정책(050-A Output Estimate, 050-B Metadata Estimate, 050-C Volume별 계산 · 256 MiB Import Reserve · Fail-closed)은 Accepted이며 Step 5B 순수 `ImportStorageEstimator`로 구현되었다(연결 없음); 검사 경계 연결, Phase 5 Admission 변경, Integration Gate는 Pending. — 2026-10-06: 050-C 검사 경계(C0 / C0a / C1 / C2 / C3 / CR)와 부족 안내가 Accepted되어 Select Clips · Editor Add / Replace에 연결 구현되었다(`50fc45f` · `f61e66b` · `a38817d`); 선택 흐름의 복사 Admission은 C0 / C0a로 바뀌었고 Phase 5 최종 Guard의 퇴역 시점은 미결이다. Integration Gate는 여전히 Pending이다.
+- Photos Import / Normalization에 필요한 Safety Reserve 정책 — **ADR-050 부분 승인(2026-10-02):** 268,435,456 B(256 MiB) Import 전용 Reserve Accepted(측정되지 않은 위험을 덮는다고 보장하지 않음).
 - Import Durable Operation Identity / Recovery 깊이와 ADR-039 STEP 12B Orphan / Workspace Predicate 확장 방식 — Resolved by ADR-047(2026-09-18): No Resume, Ephemeral Workspace UUID, 기존 Sweep 재사용, Predicate 확장 없음.
 - ~~정확한 1.0초 / 5.0초 Product 경계에 대한 AVFoundation Duration 비교 정책(구현 세부사항)~~ — Resolved by ADR-042 + ADR-045 §1 / §11: Source Eligibility는 정확히 `1.0 s ≤ source duration ≤ 5.0 s`(양 끝 포함)이며 정확한 Rational(`MediaTime`) 비교로 판정하고 Frame 기반 허용치를 적용하지 않는다(ADR-045 §7의 출력 Duration 허용 범위 `source <= output <= source + 1/30 s`는 Normalization 출력 Validation 규칙이며 Source Eligibility와 별개다).
-- Preparation의 구체적 Export Session / Cancellation API, Aggregate Progress 계산, Retry Source-handle 메커니즘, Filesystem Free-space API / Race 처리(구현 세부사항; 관찰 가능한 UX는 ADR-042 Revision 4로 확정)
+- Preparation의 구체적 Export Session / Cancellation API, Aggregate Progress 계산, Retry Source-handle 메커니즘, Filesystem Free-space API / Race 처리(구현 세부사항; 관찰 가능한 UX는 ADR-042 Revision 4로 확정) — **2026-11-23 문서 대조:** 앞의 세 가지는 ADR-045 §8, ADR-050 050-D D7b 5항, D7a로 해결 · 구현되었고 Free-space API · 신선도 · Race 처리만 미결이다(세부: Phase 6 "Pending Technical Gate").
 
 1.0초 미만 거부의 개별 안내 Copy(`영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`)는 ADR-042 Revision 2로, 다중 선택의 Per-item Duration Filtering과 통합 안내(`짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`)는 ADR-042 Revision 3으로 확정되었다.
 
 Photos Source Eligibility `1.0s <= entire source duration <= 5.0s`(ADR-042, Imported 최소 1.0초 사용자 승인 — Phase 6 구현 요구), HDR / Dolby Vision Source 허용, SDR / 30 fps / 1080p-class Working 방향과 Project Crop bake-in 금지 / Framing 영역 보존은 ADR-022 / ADR-042 Accepted 기준이다.
 
-위 Technical Gate가 해결되기 전에는 실제 Normalization 구현을 시작하지 않으며 Tone-mapping의 필요한 미결정 사항도 관련 구현 전에 해결한다.
+위 Technical Gate가 해결되기 전에는 실제 Normalization 구현을 시작하지 않으며 Tone-mapping의 필요한 미결정 사항도 관련 구현 전에 해결한다. — **명확화(2026-11-23 문서 대조):** 작성 시점의 조건이다; Normalization은 구현 · 연결되었으며(`da1f337`, `f61e66b` · `a38817d`) 남은 미결은 Free-space API · 신선도 · Race 처리뿐이다.
 
-Import Estimate는 5초 이하 전체 Source의 실제 Materialization / Normalization Pipeline을 기준으로 하며 System PhotosPicker가 Photos Read 권한 없이 전송하는 전체 File의 Transient 복사본을 Peak에 포함하되 Commit 이후 보관하지 않는다.
+Import Estimate는 5초 이하 전체 Source의 실제 Materialization / Normalization Pipeline을 기준으로 하며 System PhotosPicker가 Photos Read 권한 없이 전송하는 전체 File의 Transient 복사본을 Peak에 포함하되 Commit 이후 보관하지 않는다. — **명확화(2026-11-23, 소유자 승인 — ADR-050 OC-5 Option A):** 이 Transient 복사본은 Mellow 소유 Transfer 복사본이며 C0에서 한 번 계산한다(System Provider File의 동작은 미지 사항; 세부는 Phase 6 "Pending Technical Gate"의 같은 명확화).
 
 Phase 6 Structural UX(Normalization-required Import 자동 진입 / Blocking Preparation Sheet / 취소 / Runtime 실패 · Retry / Storage 부족 Presentation / Preflight Invalid Filtering / 통합 안내 우선순위 / Accepted Set 경계)는 ADR-042 Revision 4로 확정되어 Structural UX Gate가 해결되었다. Segment Selection Structural UX Gate는 ADR-042로 제거되었다. 남은 Gate는 위 Technical 항목뿐이다.
 

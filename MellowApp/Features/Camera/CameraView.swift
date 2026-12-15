@@ -54,11 +54,11 @@ struct CameraDestination: View {
 struct UnsupportedCaptureView: View {
     var body: some View {
         VStack(spacing: 10) {
-            Text("Landscape isn’t available yet").font(.headline).multilineTextAlignment(.center)
+            Text(L("Landscape isn’t available yet")).font(.headline).multilineTextAlignment(.center)
             // Label-contrast colour with the smaller font carrying the secondary hierarchy — the
             // same convention as MellowDesignSystem.secondaryText / RecentProjectRow — so the detail
             // text clears the contrast audit with headroom instead of the marginal .secondary grey.
-            Text("This vlog was made in landscape. Mellow currently records in portrait only.")
+            Text(L("This vlog was made in landscape. Mellow currently records in portrait only."))
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(MellowDesignSystem.secondaryText)
@@ -279,24 +279,24 @@ struct CameraView: View {
     @ViewBuilder private var statusOverlay: some View {
         switch model.readiness {
         case .denied, .restricted:
-            message(title: "Camera access is off", detail: "Allow camera access in Settings to use Mellow.") {
-                Button("Open Settings") {
+            message(title: L("Camera access is off"), detail: L("Allow camera access in Settings to record. You can still import videos from Photos in Projects.")) {
+                Button(L("Open Settings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }.accessibilityIdentifier("openSettings")
             }
         case .unavailable:
-            message(title: "Camera unavailable", detail: CameraFailure.cameraUnavailable.message) { EmptyView() }
+            message(title: L("Camera unavailable"), detail: CameraFailure.cameraUnavailable.message) { EmptyView() }
         case .failed(let error):
-            message(title: "Camera unavailable", detail: error.message) { Button("Try Again", action: model.retry) }
+            message(title: L("Camera unavailable"), detail: error.message) { Button(L("Try Again"), action: model.retry) }
         case .interrupted:
-            Text("Camera temporarily unavailable").font(.headline).multilineTextAlignment(.center).padding()
+            Text(L("Camera temporarily unavailable")).font(.headline).multilineTextAlignment(.center).padding()
                 .background(.black.opacity(0.84)).accessibilityIdentifier("cameraInterrupted")
         case .mismatch:
-            Text("Rotate your iPhone").font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
+            Text(L("Rotate your iPhone")).font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.black.opacity(0.6)).clipShape(Capsule())
                 .accessibilityIdentifier("cameraMismatch")
         case .permissionPending, .preparing:
-            ProgressView().tint(.white).accessibilityLabel("Preparing camera")
+            ProgressView().tint(.white).accessibilityLabel(L("Preparing camera"))
         case .recording, .ready, .inactive: EmptyView()
         }
     }
@@ -306,11 +306,11 @@ struct CameraView: View {
         if let failure = model.recording.failure {
             message(title: failure.title, detail: failure.detail) {
                 if failure.offersSettings {
-                    Button("Open Settings") {
+                    Button(L("Open Settings")) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }.accessibilityIdentifier("openSettings")
                 }
-                Button("OK") { model.recording.dismissFailure() }.accessibilityIdentifier("dismissRecordingFailure")
+                Button(L("OK")) { model.recording.dismissFailure() }.accessibilityIdentifier("dismissRecordingFailure")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -338,7 +338,7 @@ private struct CameraZoomAccessibility: ViewModifier {
         // visible layer goes black.
         content
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(enabled ? "Rear camera preview" : "Camera preview")
+            .accessibilityLabel(enabled ? L("Rear camera preview") : L("Camera preview"))
             .accessibilityValue(enabled ? zoom.formatted(.number.precision(.fractionLength(1))) + "×" : "")
             .accessibilityAdjustableAction { direction in
                 guard enabled else { return }
@@ -357,7 +357,7 @@ private struct CameraChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar(isRoot ? .hidden : .visible, for: .navigationBar)
-            .navigationTitle(isRoot ? "" : "Camera").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(isRoot ? "" : L("Camera")).navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }

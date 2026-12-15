@@ -202,6 +202,48 @@ final class RecordingCoordinatorTests: XCTestCase {
         await settle(h.coordinator) { h.coordinator.phase == .idle }
         XCTAssertEqual(h.coordinator.lastStopReason, .captureInterrupted)
         XCTAssertEqual(h.photos.savedURLs.count, 1)
+        XCTAssertEqual(h.haptics.completions, 0, "the interruption was accepted first: no completion haptic")
+    }
+
+    /// ADR-023: an interrupted recording that is long enough is still saved to Photos, without the completion
+    /// haptic; a manual stop and a maximum-duration stop keep exactly one haptic after the save.
+    func testInterruptedSaveHasNoCompletionHapticWhileNormalCompletionsKeepExactlyOne() async {
+        for reason in [RecordingStopReason.captureInterrupted, .appInactive] {
+            let h = await makeHarness()
+            await startRecording(h, maximum: .five)
+            h.service.recordedDurationOverride = 2.2
+            await h.coordinator.requestStop(reason)
+            await settle(h.coordinator) { h.coordinator.phase == .idle }
+            XCTAssertEqual(h.photos.savedURLs.count, 1, "\(reason): the clip is still saved")
+            XCTAssertEqual(h.coordinator.completedSaves, 1, "\(reason)")
+            XCTAssertNil(h.coordinator.failure, "\(reason)")
+            let staged = await stagedCount(h)
+            XCTAssertEqual(staged, 0, "\(reason): staging released after the save")
+            XCTAssertEqual(h.haptics.completions, 0, "\(reason): no completion haptic")
+        }
+        let manual = await makeHarness()
+        await startRecording(manual)
+        manual.service.recordedDurationOverride = 1.4
+        await manual.coordinator.requestStop(.userRequested)
+        await settle(manual.coordinator) { manual.coordinator.phase == .idle }
+        XCTAssertEqual(manual.photos.savedURLs.count, 1)
+        XCTAssertEqual(manual.haptics.completions, 1, "manual stop: one haptic after the save")
+
+        let automatic = await makeHarness()
+        await startRecording(automatic, maximum: .two)
+        automatic.service.simulateMaximumReached()
+        await settle(automatic.coordinator) { automatic.coordinator.phase == .idle }
+        XCTAssertEqual(automatic.photos.savedURLs.count, 1)
+        XCTAssertEqual(automatic.haptics.completions, 1, "maximum-duration stop: one haptic after the save")
+
+        // A failed save never plays it, whatever ended the recording.
+        let failed = await makeHarness()
+        await startRecording(failed)
+        failed.service.recordedDurationOverride = 1.4
+        failed.photos.saveFails = true
+        await failed.coordinator.requestStop(.userRequested)
+        await settle(failed.coordinator) { failed.coordinator.phase == .idle }
+        XCTAssertEqual(failed.haptics.completions, 0)
     }
 
     // MARK: Background / interruption
@@ -249,6 +291,13 @@ final class RecordingCoordinatorTests: XCTestCase {
         XCTAssertEqual(h.haptics.completions, 0)
         XCTAssertEqual(h.coordinator.completedSaves, 0)
         let staged_h_1 = await stagedCount(h); XCTAssertEqual(staged_h_1, 1, "staging kept as a recovery candidate")
+        // The retained-clip copy says what happens next, and is used only for this (retained) failure.
+        XCTAssertEqual(RecordingFailure.photosSaveFailed.title, "Couldn’t save clip")
+        XCTAssertEqual(RecordingFailure.photosSaveFailed.detail, "Mellow kept this clip and will try to save it to Photos the next time the app starts.")
+        XCTAssertFalse(RecordingFailure.photosSaveFailed.offersSettings)
+        XCTAssertEqual(RecordingFailure.photosAccess(.denied).detail, "Allow Mellow to add to your Photos library in Settings.")
+        XCTAssertTrue(RecordingFailure.photosAccess(.denied).offersSettings, "denied access keeps its own explanation and Open Settings")
+        XCTAssertEqual(RecordingFailure.captureFailed.detail, "The clip couldn’t be recorded. Try again.")
         h.coordinator.dismissFailure()
         XCTAssertNil(h.coordinator.failure)
     }
