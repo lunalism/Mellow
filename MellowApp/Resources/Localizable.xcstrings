@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ → %2$@"
+            "value": "%@ → %@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ → %2$@"
+            "value": "%@ → %@"
           }
         }
       }
@@ -2523,13 +2523,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start %1$@, end %2$@"
+            "value": "Start %@, end %@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시작 %1$@, 끝 %2$@"
+            "value": "시작 %@, 끝 %@"
           }
         }
       }
