@@ -1270,11 +1270,15 @@ final class MellowUITests: XCTestCase {
         app.buttons["deleteSelectedClip"].tap()
 
         XCTAssertTrue(app.alerts["저장 확인이 필요해요"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.alerts.staticTexts["변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요."].exists)
+        let body = "변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요."
+        XCTAssertTrue(app.alerts.staticTexts[body].exists)
         let leave = app.alerts.buttons["프로젝트 화면으로"].firstMatch
         XCTAssertTrue(leave.exists)
         XCTAssertFalse(app.alerts.buttons["확인"].exists, "no dismiss-and-stay action: the only way out is back")
-        try auditAndCapture(app, name: "editor-reconciliation-required")
+        // Known platform limitation (ROADMAP): only the system alert body's contrast is exempt here.
+        try auditAndCapture(app, name: "editor-reconciliation-required") { [unowned self] issue in
+            self.isSystemAlertBodyContrast(issue, in: app, body: body)
+        }
         leave.tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5), "the Editor was left for the screen below")
         XCTAssertFalse(app.otherElements["projectEditor"].exists)
@@ -3686,9 +3690,28 @@ final class MellowUITests: XCTestCase {
     }
 
     @MainActor
-    private func auditAndCapture(_ app: XCUIApplication, name: String) throws {
+    private func auditAndCapture(
+        _ app: XCUIApplication,
+        name: String,
+        ignoring isKnownPlatformIssue: ((XCUIAccessibilityAuditIssue) -> Bool)? = nil
+    ) throws {
         capture(app, name: name)
-        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription])
+        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription]) { issue in
+            // `true` drops only an issue the caller has identified as a known platform limitation;
+            // every other finding still fails the test.
+            isKnownPlatformIssue?(issue) ?? false
+        }
+    }
+
+    /// The one known platform limitation: the iOS-rendered `.alert` body text measures 4.37:1 against the
+    /// alert's translucent background over the dark Editor (4.5:1 needed). Mellow sets neither its colour
+    /// nor its background. Matched narrowly: contrast only, a static text inside a system alert, with
+    /// exactly the given body copy.
+    @MainActor
+    private func isSystemAlertBodyContrast(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication, body: String) -> Bool {
+        guard issue.auditType == .contrast, let element = issue.element,
+              element.elementType == .staticText, element.label == body else { return false }
+        return app.alerts.staticTexts[body].exists
     }
 
     @MainActor
