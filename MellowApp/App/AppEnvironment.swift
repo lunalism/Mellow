@@ -612,15 +612,30 @@ final class AppEnvironment {
     /// UI-test-only seeding. Real project creation is owned by the recording phase; this keeps the
     /// Recent / existing-project navigation testable now that V1 has no creation UI. It never runs
     /// without an explicit launch argument, so an ordinary launch still persists nothing.
+    /// The seeded set is exact: projects left behind by an earlier UI test are cleared first, but only
+    /// in the dedicated UI-test Simulator (see `clearUITestSimulatorStore`); a device keeps its data.
     private static func seedUITestProjects(arguments: [String], repository: any ProjectRepository) {
         var orientations: [ProjectOrientation] = []
         if arguments.contains("-uiTestSeedPortrait") { orientations.append(.portrait9x16) }
         if arguments.contains("-uiTestSeedLandscape") { orientations.append(.landscape16x9) }
         guard !orientations.isEmpty else { return }
+        clearUITestSimulatorStore(arguments: arguments, repository: repository)
         for orientation in orientations {
             guard let project = try? VlogProject(orientation: orientation) else { continue }
             try? repository.create(project)
         }
+    }
+
+    /// Removes every project from the store before a deterministic UI-test seed. It acts only when all
+    /// of these hold: a DEBUG build (the caller is DEBUG-only), a Simulator build, and an explicit
+    /// `-uiTestCamera` UI-test launch. On a physical device it does nothing, so real projects are never
+    /// cleared there. Only metadata is removed, the same as the editor seed below; any media file a
+    /// cleared test project left behind is the existing startup cleanup's to reclaim.
+    private static func clearUITestSimulatorStore(arguments: [String], repository: any ProjectRepository) {
+        #if targetEnvironment(simulator)
+        guard arguments.contains("-uiTestCamera"), let existing = try? repository.recentProjects() else { return }
+        for project in existing { try? repository.deleteProject(id: project.id) }
+        #endif
     }
 
     /// STEP 4 deterministic editor routing (DEBUG/UI-tests only). Seeds one Portrait project with a
