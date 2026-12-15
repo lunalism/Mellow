@@ -497,6 +497,29 @@ Trim UI는 전문 Timeline Editor처럼 복잡하게 보이지 않아야 한다.
 
 현재 선택된 구간 길이를 사용자가 쉽게 확인할 수 있어야 한다.
 
+**2026-12-15 Phase 7 Trim B안(ADR-053, 소유자 승인 Mockup `클립 길이 조절`):** Recorded Clip과 Imported Clip은 같은 Edit Mode에서 Trim한다.
+
+- **진입:** Timeline Dock 뒤쪽 열의 `n / N` 아래, 기존 휴지통 자리에 주황 `편집`(`square.and.pencil` + Caption, 44pt Target, Hint `선택한 클립의 길이를 조절하거나 삭제해요.`)을 둔다.
+- `편집`을 누르면 재생을 멈추고 선택을 화면에 보이는 Clip으로 맞춘 뒤 그 Clip의 Edit Mode를 연다.
+- **Navigation Bar:** 앞쪽 `취소`, 가운데 `클립 n / N`(VoiceOver `N개 중 n번째 클립 편집`), 뒤쪽 주황 Capsule `완료`(Near-black 글자); 뒤로 가기와 Undo / Redo는 Edit Mode 동안 없다.
+- **Canvas:** 그대로 9:16 Aspect-fit이며 그 Clip 하나를 받아들여진 편집 범위로 재생한다.
+- **Trim 줄:** 재생 / 일시정지(44pt, `선택 구간 재생`), `0.5초 → 3.2초`(VoiceOver `시작 0.5초, 끝 3.2초`), 뒤쪽 주황 Semibold `선택 2.7초`.
+- **Filmstrip(높이 64pt):** 받아들여진 편집 범위 전체의 Frame을 왼쪽에서 오른쪽으로 보인다.
+- 선택 구간은 3pt 주황 테두리와 양쪽 16pt 주황 Handle(Near-black `chevron.compact` Glyph, 44pt Touch Target)로 감싸고 바깥은 검게 60% 덮으며 흰 2pt Playhead가 재생 위치를 보인다.
+- Handle은 잡은 지점에서 손가락의 이동량만큼 움직이고 그 Clip의 Frame 경계(30fps 1/30초, 24fps 1/24초)에 맞춰지며 선택 구간 안을 끌면 Scrub한다.
+- Handle을 끌면 재생을 멈추고 시작 Handle은 시작 Frame, 끝 Handle은 끝 직전 Frame을 Canvas에 보인다.
+- 재생은 선택 시작에서 시작해 선택 끝에서 스스로 멈추며 소리도 같은 범위만 나온다.
+- VoiceOver에서 Handle은 `시작 지점` / `끝 지점` 조정 가능 요소(값 `0.5초`, Hint `위나 아래로 쓸어서 조절해요.`)이며 한 단계는 0.1초에 처음 도달하는 Frame 수다.
+- **도구 줄:** `✂ 길이 조절`(주황, 선택된 도구 표시) | Hairline 구분선 | `🗑 삭제`.
+- **정밀도:** 표시는 소수 첫째 자리이고 선택은 0.1초 이상(그 Clip의 Frame으로 0.1초에 처음 도달하는 길이) 5초 이하다.
+- **완료:** 바뀐 것이 있으면 한 번 저장하고 Undo / Redo 한 단계(`클립 길이 조절`)가 되며 VoiceOver는 `클립 길이를 조절했어요. 실행 취소할 수 있어요.`를 말한다; 바뀐 것이 없으면 저장 없이 닫는다.
+- 저장 실패(확인된 이전 상태)는 기존 `변경사항을 저장하지 못했어요` Alert를 보이고 초안을 유지하며, 저장 확인 불가는 기존 잠금 Alert로 닫힌다.
+- **취소:** 초안 전체를 버린다.
+- **삭제:** 초안에 변경이 없을 때만 쓸 수 있고(변경이 있으면 비활성, Hint `길이 조절을 완료하거나 취소한 뒤 삭제할 수 있어요.`) 기존 Delete와 같이 확인 없이 지우고 Undo로 되돌린다.
+- **Unavailable Clip:** Edit Mode의 Canvas는 `클립을 사용할 수 없어요` / `파일을 찾을 수 없어요.`만 보이고(`클립 교체` 없음) Filmstrip · Handle · 재생 · `길이 조절` · `완료`는 비활성이며 `취소`와 `삭제`만 쓸 수 있다.
+- 비활성 글자는 `EditorWorkspace.disabledText`(White 0.55)로 Dock 위에서 4.5:1 이상을 유지한다.
+- Re-trim은 첫 Trim이 기록한 원래 편집 끝(Normalization Padding 제외)까지만 늘릴 수 있다.
+
 ---
 
 ## 17. Imported Video Aspect Ratio
@@ -590,7 +613,7 @@ Phase 5 STEP 9 Reorder Interaction(V4.1 Timeline, 2026-09-16 구현 — Physical
 
 Phase 5 STEP 11 Add Clips(V4.1 Timeline, ADR-037, 2026-09-16 구현 — Physical Review Pending): Dock Leading의 `+`(승인된 40pt Circle, 44pt Target, Accessibility Label `클립 추가`, Hint `사진 보관함에서 프로젝트에 클립을 추가합니다.`)는 이제 Production Action이며 Timeline은 그 바로 뒤(Leading Inset 10 + 40 + 8)에서 시작한다. 탭 → System PhotosPicker(Video, 다중 선택) → 전부 Phase-5-ready일 때만 현재 Project 끝에 Picker 순서로 Append, 첫 번째 새 Clip 선택, Total 증가, Undo Enabled. Batch가 진행되는 동안 `+`는 Disabled + Progress 표시이고 Reorder / Delete / Undo / Redo도 Disabled다. Cancel은 조용히 아무것도 바꾸지 않으며 Non-ready / Invalid / Storage / 실패는 Select Clips와 같은 Typed Alert 한 번(공통 `ProjectMediaValidationCopy`: 5초 초과는 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` — 5초 상한은 Mellow 제품 규칙이므로 "현재는" 같은 일시적 표현을 쓰지 않는다; HDR / 해상도 / Frame-rate / Orientation은 이후 Import 준비 대상이므로 "바로 사용할 수 없어요" 표현 유지 —, `클립을 추가하지 못했어요.`)으로 끝나고 Project는 그대로다. 한 Picker Session = 한 History Entry: Undo는 새 Clip 전부를 제거하고 Add 이전 Selection을 복원하며(Media는 보존), Redo는 같은 Clip을 같은 순서로 되살리고 첫 새 Clip을 다시 선택한다(Picker 재표시 없음). VoiceOver: 성공 시 `클립 N개를 추가했어요.`, Undo / Redo Hint `클립 추가 실행 취소` / `클립 추가 다시 실행`. (2026-11-23 문서 대조: Production `+`는 2026-10-06부터 Phase 6 경로를 쓴다(`a38817d`) — 조건에 맞지 않는 영상만 제외하고 나머지를 추가하며 준비가 필요한 영상은 15절의 Preparation Sheet로 준비한 뒤 함께 추가하고 통합 제외 안내를 한 번 보여준다. "전부 Phase-5-ready일 때만" 규칙과 `이 영상은 바로 사용할 수 없어요` / `다른 영상을 선택해주세요.` 안내는 Phase 6 서비스가 없는 Test 전용 구성에만 남아 있고 Production에서는 표시되지 않는다.)
 
-Phase 5 STEP 10 Delete + Session Undo / Redo(V4.1 Timeline, ADR-038, 2026-09-16 구현 — Physical Review Pending): Delete는 ADR-034 §3의 "선택 Clip의 명시적 Action"으로, Dock 우측 열에서 `Total` 아래 Bottom-trailing에 놓인 Compact `trash` Control(44 × 44pt, Accessibility Label `클립 삭제`)이다 — Thumbnail 위에 Trash를 두지 않고 Long Press Reorder와 섞지 않으며 Drag 중 / 저장 중 / 선택 없음이면 Disabled(흐림 + `사용할 수 없음`). 확인 Dialog는 없고(DESIGN §21) Undo가 안전 장치다. 탭 즉시 해당 Clip이 Timeline에서 사라지고 이웃이 자리를 채우며 Total이 줄고 Selection은 결정적으로 이동한다 — 삭제 Clip이 선택 상태였다면 같은 위치로 들어온 다음 Clip, 없으면 이전 Clip, 없으면 선택 없음; 선택 상태가 아니었다면 Selection 유지. **Undo / Redo는 Navigation Bar 우상단의 상시 Control**(`Back  Project  Undo Redo`; `arrow.uturn.backward` / `arrow.uturn.forward`, Symbol만, Native iOS 26 Glass Group, Accessibility Label `실행 취소` / `다시 실행`, Hint는 대상 편집을 말함 — `클립 삭제 실행 취소`, `클립 순서 변경 다시 실행`)로, History가 없거나 Commit / Drag 중이면 Disabled(System Disabled Tint, 어두운 Bar 위에서도 식별 가능)이며 중앙 `Project` Title, Preview Canvas, Dock Geometry를 건드리지 않는다. Delete Snackbar / Toast는 없다. History는 시간순 LIFO(Reorder + Delete, 이후 모든 편집)이고 Editor Session-local이다 — Editor를 떠나거나 재실행하면 Project는 마지막 Autosave 상태 그대로, Undo / Redo는 Disabled. Undo는 편집 전 State(Clip 집합 + Selection)를, Redo는 편집 후 State를 되돌려 각각 한 번 Autosave한다; Undo 뒤 새 편집은 Redo를 버린다. Selection: Reorder Undo는 옮긴 Clip을 유지, Delete Undo는 삭제했던 Clip을 다시 선택, Delete Redo는 삭제 직후 Selection을 복원, 유효하지 않으면 첫 Clip. 마지막 Clip을 삭제하면 Editor는 정상 빈 상태(ADR-026 Valid Draft)로 남는다 — Dock 유지, `Total 0.0s`, Preview `no clip selected`, Trash Disabled, Undo Enabled; Project를 자동 삭제하지 않는다. 저장 실패 Alert: Delete `클립을 삭제하지 못했어요.`, Undo `실행 취소하지 못했어요.`, Redo `다시 실행하지 못했어요.`(`다시 시도해주세요.` / `확인`) — 실패한 편집은 History에 들어가지 않고 실패한 Undo / Redo는 State와 Stack을 바꾸지 않는다. VoiceOver Announce: 삭제 후 `클립을 삭제했어요. 실행 취소할 수 있어요.`, Undo / Redo 후 `클립 삭제 실행 취소했어요.` / `클립 순서 변경 다시 실행했어요.`. Timer / Undo Window / Expiry Cleanup은 없다(ADR-038로 폐기). Phase 5 STEP 12A(ADR-039): Editor를 떠나는 Back은 항상 즉시 완료되고 Pending Clip의 물리 정리는 그 뒤 비동기로 진행되며, 정리 진행 / 실패를 보여주는 UI·Alert·Snackbar는 없다. 정리가 아직 진행 중일 때 같은 Project를 다시 열면 기존 Loading 상태(`Loading project`)가 잠깐 더 유지될 뿐 새 표현은 없다. (2026-11-23 문서 대조: ADR-050 D8.5c 이후 Delete / Undo / Redo의 저장 실패는 `변경사항을 저장하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`이며 `클립을 삭제하지 못했어요.`는 더 이상 표시되지 않는다; `실행 취소하지 못했어요.` / `다시 실행하지 못했어요.`는 상태 복원 자체가 실패한 경우에만 남는다. 저장 결과를 확인할 수 없거나 저장된 상태가 Editor와 다르면 Editor는 잠기고 `프로젝트 화면으로` Action 하나만 있는 Alert(`저장 확인이 필요해요` / `저장 결과를 확인하지 못했어요` / `프로젝트를 다시 확인해주세요` / `프로젝트를 찾을 수 없어요`)를 보인다. "Back은 항상 즉시 완료"는 Pending Clip 정리를 기다리지 않는다는 뜻이며, 편집 Commit이나 Import가 진행되는 동안에는 Back이 숨겨진다(`8e06ece`, D7b 4항).)
+Phase 5 STEP 10 Delete + Session Undo / Redo(V4.1 Timeline, ADR-038, 2026-09-16 구현 — Physical Review Pending; 2026-12-15 Phase 7 ADR-053: Dock의 휴지통 자리는 `편집`이 되었고 Delete는 Edit Mode의 도구 줄 `삭제`로 옮겨졌다 — 동작과 Undo 의미는 같다, 16절): Delete는 ADR-034 §3의 "선택 Clip의 명시적 Action"으로, Dock 우측 열에서 `Total` 아래 Bottom-trailing에 놓인 Compact `trash` Control(44 × 44pt, Accessibility Label `클립 삭제`)이다 — Thumbnail 위에 Trash를 두지 않고 Long Press Reorder와 섞지 않으며 Drag 중 / 저장 중 / 선택 없음이면 Disabled(흐림 + `사용할 수 없음`). 확인 Dialog는 없고(DESIGN §21) Undo가 안전 장치다. 탭 즉시 해당 Clip이 Timeline에서 사라지고 이웃이 자리를 채우며 Total이 줄고 Selection은 결정적으로 이동한다 — 삭제 Clip이 선택 상태였다면 같은 위치로 들어온 다음 Clip, 없으면 이전 Clip, 없으면 선택 없음; 선택 상태가 아니었다면 Selection 유지. **Undo / Redo는 Navigation Bar 우상단의 상시 Control**(`Back  Project  Undo Redo`; `arrow.uturn.backward` / `arrow.uturn.forward`, Symbol만, Native iOS 26 Glass Group, Accessibility Label `실행 취소` / `다시 실행`, Hint는 대상 편집을 말함 — `클립 삭제 실행 취소`, `클립 순서 변경 다시 실행`)로, History가 없거나 Commit / Drag 중이면 Disabled(System Disabled Tint, 어두운 Bar 위에서도 식별 가능)이며 중앙 `Project` Title, Preview Canvas, Dock Geometry를 건드리지 않는다. Delete Snackbar / Toast는 없다. History는 시간순 LIFO(Reorder + Delete, 이후 모든 편집)이고 Editor Session-local이다 — Editor를 떠나거나 재실행하면 Project는 마지막 Autosave 상태 그대로, Undo / Redo는 Disabled. Undo는 편집 전 State(Clip 집합 + Selection)를, Redo는 편집 후 State를 되돌려 각각 한 번 Autosave한다; Undo 뒤 새 편집은 Redo를 버린다. Selection: Reorder Undo는 옮긴 Clip을 유지, Delete Undo는 삭제했던 Clip을 다시 선택, Delete Redo는 삭제 직후 Selection을 복원, 유효하지 않으면 첫 Clip. 마지막 Clip을 삭제하면 Editor는 정상 빈 상태(ADR-026 Valid Draft)로 남는다 — Dock 유지, `Total 0.0s`, Preview `no clip selected`, Trash Disabled, Undo Enabled; Project를 자동 삭제하지 않는다. 저장 실패 Alert: Delete `클립을 삭제하지 못했어요.`, Undo `실행 취소하지 못했어요.`, Redo `다시 실행하지 못했어요.`(`다시 시도해주세요.` / `확인`) — 실패한 편집은 History에 들어가지 않고 실패한 Undo / Redo는 State와 Stack을 바꾸지 않는다. VoiceOver Announce: 삭제 후 `클립을 삭제했어요. 실행 취소할 수 있어요.`, Undo / Redo 후 `클립 삭제 실행 취소했어요.` / `클립 순서 변경 다시 실행했어요.`. Timer / Undo Window / Expiry Cleanup은 없다(ADR-038로 폐기). Phase 5 STEP 12A(ADR-039): Editor를 떠나는 Back은 항상 즉시 완료되고 Pending Clip의 물리 정리는 그 뒤 비동기로 진행되며, 정리 진행 / 실패를 보여주는 UI·Alert·Snackbar는 없다. 정리가 아직 진행 중일 때 같은 Project를 다시 열면 기존 Loading 상태(`Loading project`)가 잠깐 더 유지될 뿐 새 표현은 없다. (2026-11-23 문서 대조: ADR-050 D8.5c 이후 Delete / Undo / Redo의 저장 실패는 `변경사항을 저장하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요.` / `확인`이며 `클립을 삭제하지 못했어요.`는 더 이상 표시되지 않는다; `실행 취소하지 못했어요.` / `다시 실행하지 못했어요.`는 상태 복원 자체가 실패한 경우에만 남는다. 저장 결과를 확인할 수 없거나 저장된 상태가 Editor와 다르면 Editor는 잠기고 `프로젝트 화면으로` Action 하나만 있는 Alert(`저장 확인이 필요해요` / `저장 결과를 확인하지 못했어요` / `프로젝트를 다시 확인해주세요` / `프로젝트를 찾을 수 없어요`)를 보인다. "Back은 항상 즉시 완료"는 Pending Clip 정리를 기다리지 않는다는 뜻이며, 편집 Commit이나 Import가 진행되는 동안에는 Back이 숨겨진다(`8e06ece`, D7b 4항).)
 
 Phase 5 STEP 13 Unavailable Clip + Replace(V4.1 Timeline, ADR-040, 2026-09-16 구현 — Physical Review Pending): **Timeline Cell** — Project-owned 파일이 없는 Active Clip은 같은 44 × 78 Geometry, 같은 위치, 같은 Duration Tag, 같은 Signature Orange Selected Outline을 유지한 채 Neutral Dark Surface 위에 Secondary `video.slash` Glyph만 보인다(빨간 / Destructive 처리 없음, Cell 안 Text 없음, Geometry 확장 없음). 기존 Thumbnail 생성 실패 Cell(`film`)과는 다른 상태이며 서로 바꿔 쓰지 않는다. Accessibility Label은 `Clip N of M, X.Xs, unavailable`(Thumbnail 실패는 `…, thumbnail unavailable` 그대로), Selected Value / `앞으로 이동` / `뒤로 이동`은 그대로다. **Preview Shell** — 선택된 Clip이 Unavailable이면 기존 Full Preview Canvas(같은 Black, Card 없음) 중앙에 Secondary `video.slash`(30pt) → Headline `클립을 사용할 수 없어요`(Primary) → Subheadline `파일을 찾을 수 없어요.`(Secondary) → Capsule Button `클립 교체`(Dock Control Surface, Primary Text, 최소 44pt Target, Accessibility Hint `사진 보관함에서 이 클립을 교체합니다.`)를 세로로 보인다. Editor를 열 때 Alert / Modal은 없고 여러 Clip이 Unavailable이어도 각각 선택했을 때만 그 Shell을 본다. Healthy Clip 선택 시 Shell / Replace는 없다(Preview Accessibility Label `Preview, selected clip N`; Unavailable이면 `…, unavailable`). **Delete 관계** — Delete는 계속 Dock 우하단 Trash 하나이며 Shell에 두 번째 Delete를 두지 않는다. **Replace** — 탭 → System PhotosPicker(Video, 정확히 1개 선택) → Phase-5-ready이면 같은 자리에 새 Clip(새 Thumbnail, 자기 Duration), 새 Clip 선택, Total 갱신, Undo Enabled(Hint `클립 교체 실행 취소` / `클립 교체 다시 실행`), VoiceOver `클립을 교체했어요. 실행 취소할 수 있어요.`. 진행 중에는 Replace Button이 Progress를 보이고 `+` / Trash / Undo / Redo / Reorder가 Disabled다. Cancel은 조용히 아무것도 바꾸지 않고, Non-ready / Invalid / Storage는 Add와 같은 Typed Alert(`영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.` 등), 그 밖의 실패는 `클립을 교체하지 못했어요` / `다시 시도해주세요. 프로젝트는 그대로 있어요.` / `확인`이며 Unavailable Clip은 그대로다. Undo Replace는 Unavailable Clip과 Shell을 되돌리고 Redo는 Picker 없이 같은 새 Clip을 되돌린다. Unavailable Clip의 Reorder / Delete / Undo / Redo는 STEP 9 / 10과 동일하다. (2026-11-23 문서 대조: Production Replace는 2026-10-06부터 Phase 6 경로를 쓴다(`a38817d`) — 후보는 Preflight의 단일 후보 규칙을 따르고, 준비가 필요한 후보는 Preparation Sheet로 준비한 뒤 교체하며, 거부 안내는 15절의 단일 후보 Copy를 쓴다. "Phase-5-ready이면" 조건은 Test 전용 구성에만 남아 있다.)
 
@@ -635,6 +658,8 @@ ADR-038(2026-09-16): Undo Action은 Snackbar가 아니라 Navigation Bar 우상�
 Clip 삭제가 Photos Library의 원본 영상 삭제로 오해되지 않도록 한다.
 
 Unavailable Clip의 Delete도 기존 Clip Delete / Undo 의미를 변경하지 않는다.
+
+ADR-053(2026-12-15): Delete는 Dock의 `편집`으로 여는 Edit Mode의 도구 줄 `삭제`에 있으며 Trim 초안에 변경이 있는 동안에는 비활성이다; 확인 없이 지우고 Undo로 되돌리는 의미는 같다(16절).
 
 ---
 
@@ -1152,10 +1177,10 @@ Phase 12는 핵심 UX 구조를 처음 선택하거나 대규모 Structural Rede
 
 ### Trim
 
-- Thumbnail Filmstrip 사용 여부
-- Trim Handle Visual
-- Time Precision
-- Scrubbing UX
+- Thumbnail Filmstrip 사용 여부 — Resolved by ADR-053 (16절)
+- Trim Handle Visual — Resolved by ADR-053 (16절)
+- Time Precision — Resolved by ADR-053: Clip 자신의 Frame 경계, 표시 0.1초, 최소 0.1초
+- Scrubbing UX — Resolved by ADR-053: 선택 구간 안을 끌어 Scrub, Handle을 끌면 그 경계 Frame 표시
 
 ### Preview
 

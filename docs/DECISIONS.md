@@ -4938,3 +4938,72 @@ DESIGN §19 STEP 8 Editor는 Native Navigation, 9:16 Full Preview Canvas, 약 10
 ## Non-goals
 
 - Fullscreen Preview, 재생 속도 변경, Loop 재생, Frame 단위 이동, 재생 Retry 전용 UI.
+
+---
+
+# ADR-053 — Phase 7 Trim: B Layout, Preserved Editable End, Frame Grid (Trim Only)
+
+**Date:** 2026-12-15
+**Status:** Accepted (소유자 승인)
+
+## Context
+
+소유자는 2026-12-15에 Phase 7을 Trim만으로 시작하도록 지시하고 B안 Mockup(`클립 길이 조절`: 클립 선택 → 남길 구간 조절 → 완료 후 확인)을 Trim UX로 승인했다.
+
+Phase 7 Decision Gate는 Filmstrip 사용, Handle Visual, 시간 정밀도, Scrubbing UX를 구현 전에 승인하도록 요구한다.
+
+저장 구조를 감사한 결과, Normalized Import는 `sourceDuration`에 Working File 길이(최대 1/30초 Padding 포함)를, `trimDuration`에 받아들여진 Source 길이를 저장한다(2026-10-06 결정).
+
+따라서 받아들여진 편집 범위는 첫 Trim 전까지만 `trimDuration`으로 알 수 있고, Trim 뒤 Re-trim에서는 Padding까지 편집 가능해질 수 있었다.
+
+## Decision
+
+- **진입:** Timeline Dock의 뒤쪽 열에서 기존 휴지통 자리에 주황 `편집` Button을 둔다(44pt Target).
+- `편집`은 선택한 Clip에 대해 Edit Mode를 연다; 열기 전에 재생을 멈추고 선택을 화면에 보이는 Clip으로 맞춘다(ADR-052).
+- **Edit Mode 화면:** Navigation Bar는 `취소` / `클립 n / N` / `완료`이며 뒤로 가기와 Undo / Redo는 없다.
+- Canvas 아래에는 재생 / 일시정지, `시작 → 끝`, 주황 `선택 길이` 줄, Filmstrip, 도구 줄(`길이 조절 | 삭제`)이 있다; Transport 줄과 Timeline은 Edit Mode 동안 보이지 않는다.
+- **Filmstrip:** 받아들여진 편집 범위 전체의 Frame을 보여 준다; 선택 구간은 굵은 주황 테두리와 양쪽 Chevron Handle, 바깥은 어둡게, 흰 Playhead.
+- Handle은 손가락의 이동량을 따라 움직인다; 선택 구간 안을 끌면 Scrub한다.
+- VoiceOver에서 두 Handle은 `시작 지점` / `끝 지점` 조정 가능 요소이며 한 단계는 0.1초에 처음 도달하는 Frame 수다.
+- **시간 정밀도:** Handle은 그 Clip 자신의 Frame 경계(30fps는 1/30초, 24fps는 1/24초)에 정확히 맞고 MediaTime으로 정확히 저장된다; 받아들여진 편집 끝이 Frame 경계가 아니면 그 끝도 끝 Handle 위치가 된다.
+- 표시는 소수 첫째 자리(`0.5초 → 3.2초`, `선택 2.7초`)다.
+- **최소 · 최대:** 선택 길이는 0.1초 이상(0.1초에 처음 도달하는 Frame)이고 5초 이하다; 1초 미만과 정수가 아닌 길이를 허용한다.
+- **Preview:** Edit Mode 동안 Canvas는 그 Clip 하나를 받아들여진 편집 범위 전체로 구성한 Shared Composition을 재생한다(Handle 이동마다 다시 만들지 않는다).
+- 재생은 선택 시작부터 선택 끝에서 멈추며 소리도 같은 범위만 재생한다; Handle을 끌면 재생을 멈추고 그 경계 Frame을 보여 준다.
+- Edit Mode 동안 전체 Project Preview는 해제되고 Edit Mode가 닫히면 새 State로 다시 만든다.
+- **완료 / 취소:** `완료`는 한 번만 Commit하며 기존 Save 검증 경로(Lifecycle Gate, 저장 확인, Reconciliation)를 그대로 쓴다; Undo / Redo 한 단계(`클립 길이 조절`)가 된다.
+- 바뀐 것이 없으면 `완료`는 저장 없이 닫는다; 저장되지 않았음이 확인되면 초안을 유지한 채 기존 실패 Alert를 보이고, 저장 확인이 불가능하면 기존 Reconciliation 잠금으로 닫힌다.
+- `취소`는 초안 전체를 버리며 아무것도 쓰지 않는다.
+- **삭제:** 삭제는 Edit Mode의 도구 줄로 옮겨진다; 확인 없이 지우고 Undo로 되돌릴 수 있는 기존 동작은 같다.
+- 초안에 변경이 있으면 `삭제`는 비활성이다(먼저 `완료` 또는 `취소`).
+- **Unavailable Clip:** `편집`은 열 수 있다; Canvas는 기존 `클립을 사용할 수 없어요` 안내(`클립 교체` 없음)를 보이고 Filmstrip · `길이 조절` · `완료`는 비활성이며 `삭제`만 쓸 수 있다.
+- Edit Mode 밖의 `클립 교체`(ADR-040)는 그대로다.
+- **편집 가능한 끝(Editable End):** `PersistedVlogClip`에 선택적 `editableEnd` (value / timescale) 쌍을 추가한다(SwiftData Lightweight Migration).
+- 값이 없으면 아직 Trim하지 않은 Clip이며 그 범위(`trimStart == 0`일 때 `trimDuration`)가 받아들여진 끝이다; 첫 Trim이 이 끝을 저장하고 이후 Re-trim은 이 끝을 넘을 수 없으며 바꾸지 않는다.
+- 이미 줄어든 범위에서 끝을 추론하지 않는다 — 값이 없는데 범위가 줄어든 저장 행은 Trim을 거부한다.
+- 반쪽만 쓰인 쌍은 잘못된 Metadata다.
+- `sourceDuration`의 의미(검증된 Working File 길이)는 바꾸지 않는다; Replace로 생긴 새 Clip도 같은 규칙을 따른다(값 없음 → 첫 Trim이 기록).
+- **Thumbnail:** Trim, 그 Undo / Redo, Replace로 범위가 바뀐 Clip만 이전 Thumbnail을 버리고 새 범위의 대표 Frame을 다시 만든다.
+
+## Explicitly Unchanged
+
+- 비파괴 Metadata Trim(ADR-042): Working Media를 수정 · 복사 · 재인코딩하지 않는다.
+- Clip Identity, 순서, Framing, Media 경로, `sourceDuration`.
+- ADR-013 Shared Composition, ADR-038 Session History, ADR-040 Replace, ADR-050 저장 검증, ADR-052 Preview 구조.
+- Phase 6 Import Normalization과 Encoding 정책.
+
+## Still Pending (Phase 7, not decided here)
+
+- Framing UX 전체: Trim / Crop을 같은 화면 또는 두 단계로 둘지, Pinch Zoom, Crop Reset, Framing 조작, Portrait / Landscape Control 배치.
+- ADR-030 Clip Text 정책과 UI.
+- 도구 줄의 다른 도구(Framing 등) 배치 — 이번 Build는 `길이 조절`과 `삭제`만 둔다.
+
+## Phase Order
+
+- Phase 7은 Trim만으로 In Progress다; Framing과 Clip Text는 Phase 7 Gate에 그대로 남는다.
+- Phase 6(In Progress · Needs Device Test)과 Phase 8(In Progress · Needs Device Test)은 닫지 않는다.
+- Trim Interaction은 iPhone 12 Device Gate 대상이다(AGENTS.md).
+
+## Non-goals
+
+- Framing, Clip Text, BGM, Export, Split, 속도 변경, Slow Motion, 여러 Clip 동시 Trim.

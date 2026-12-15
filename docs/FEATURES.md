@@ -715,6 +715,8 @@ Trim 작업은 원본 Clip을 직접 수정하지 않는 비파괴 방식으로 
 
 ADR-042에 따라 Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`) 원본 Source 전체 범위로 확장할 수 없고 Source Reference를 유지하지 않는다.
 
+ADR-053(2026-12-15): 받아들여진 범위의 끝은 첫 Trim이 기록한 `editableEnd`이며 Normalization Padding은 편집할 수 없다; Trim UI는 Editor Dock의 `편집`으로 여는 Clip Edit Mode(B안)다(DESIGN 16절).
+
 ---
 
 ## F-MVP-029 — Simple Trim Experience

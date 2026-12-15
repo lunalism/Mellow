@@ -354,7 +354,12 @@ Device Orientation과 Project Orientation은 서로 다른 개념으로 취급�
 - `trimStart`
 - `trimDuration`
 - `framing`
+- `editableEnd` (선택, Phase 7 ADR-053)
 - `sortOrder`
+
+`editableEnd`는 받아들여진 편집 범위의 끝이다: 값이 없으면 아직 Trim하지 않은 Clip이고 그 끝은 미Trim 범위의 끝(`trimStart == 0`일 때 `trimDuration`)이며, 첫 Trim이 이 값을 기록하고 Re-trim은 이 끝을 넘거나 바꾸지 않는다.
+
+`sourceDuration`은 검증된 Working File 길이 그대로이며 Normalization Padding(최대 1/30초)을 포함할 수 있으므로 편집 범위의 기준으로 쓰지 않는다.
 
 `sourceKind`는 최소한 다음을 구분할 수 있어야 한다.
 
@@ -1076,6 +1081,13 @@ Clip은 Time Range Metadata를 가진다.
 
 - `trimStart`
 - `trimDuration`
+- `editableEnd` (15절)
+
+Trim 결과는 `0 < trimDuration <= 5 seconds`와 `trimStart + trimDuration <= editableEnd <= sourceDuration`을 만족한다(ADR-053).
+
+Handle 위치는 그 Clip Working Media의 Frame 경계(`minFrameDuration`, 없으면 `nominalFrameRate`, 없으면 1/30초)와 `editableEnd`이며 선택 길이는 0.1초 이상이다(`ClipTrimPolicy`).
+
+Trim 편집 중의 Preview는 그 Clip 하나를 `0 ..< editableEnd` 범위로 구성한 Shared Composition을 재생하고 `forwardPlaybackEndTime`으로 선택 끝에서 멈춘다; Handle 이동은 Seek만 하고 Composition을 다시 만들지 않는다.
 
 Preview와 Export Pipeline은 해당 Time Range를 이용한다.
 

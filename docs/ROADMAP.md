@@ -2418,6 +2418,13 @@ ADR-042에 따라 Phase 6은 Segment Selection 구조를 만들지 않으므로 
 
 Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop bake-in 금지와 Metadata 기반 비파괴 Framing 계약을 유지한다.
 
+**2026-12-15 갱신 — Trim만 시작(소유자 지시):** Trim Gate 항목(Primary Trim Interaction, Thumbnail Filmstrip / Scrubbing 구조, Time Precision)은 ADR-053 B안으로 해결되었다(소유자 승인 Mockup).
+
+- 해결: Dock `편집` → Clip Edit Mode(`취소` / `클립 n / N` / `완료`), Filmstrip과 주황 Handle, Clip 자신의 Frame 경계, 표시 0.1초, 최소 0.1초, 선택 구간만 재생, `완료` 한 번 Commit · Undo 한 단계, `취소`는 초안 전체 폐기, 초안이 있으면 `삭제` 비활성, Unavailable Clip은 `삭제`만.
+- 저장 구조 감사 결과 Normalized Import의 `sourceDuration`(Working File 길이, Padding 포함)으로는 Re-trim 뒤 받아들여진 범위를 알 수 없어 선택적 `editableEnd`를 추가했다(SwiftData Lightweight Migration, 값이 없으면 첫 Trim이 미Trim 범위를 기록, 줄어든 범위에서 추론하지 않음, `sourceDuration` 의미 불변).
+- 아직 Pending(이 갱신이 결정하지 않음): Trim / Crop 화면 구성, Pinch to Zoom, Drag / Position Framing 세부 구조, Crop Reset, Portrait / Landscape Editing Control 배치, ADR-030 Clip Text 정책.
+- Phase 7은 Trim만 In Progress이며 Framing · Clip Text가 남아 있으므로 Phase 7 Exit은 아직 아니다; Phase 6과 Phase 8도 닫지 않는다.
+
 ## Implementation Tasks
 
 1. `trimStart`와 `trimDuration` Editing State를 구현한다.
@@ -3831,6 +3838,8 @@ ADR-030의 Clip Text 입력 / 수정 정책, Metadata / Persistence와 Phase 8�
 ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim Interaction 구조는 이 Gate가 전부 소유하며 ADR-022의 Framing 영역 보존과 Metadata Editing 계약은 변경하지 않는다.
 
 이 Phase의 Pinch to Zoom Pending은 Phase 7 Editing Framing Interaction에 관한 것으로 ADR-023의 승인된 Rear Capture Zoom과 별개다.
+
+2026-12-15: Primary Trim Interaction · Filmstrip / Scrubbing · Time Precision은 ADR-053으로 해결되었다; 나머지 항목(Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Control 배치, Clip Text)은 Pending이다.
 
 ## Before Phase 8
 
