@@ -1,5 +1,32 @@
 import XCTest
 
+/// Phase 7 B layout: Delete moved from the dock into the Clip edit mode. `delete.tap()` opens `편집` for the selected
+/// Clip and taps its `삭제` (the edit mode then closes); `isEnabled` / `frame` / `exists` are the dock's `편집`, which is
+/// enabled exactly when the old dock Delete was (a selected Clip and no edit, drag, import or lock in flight). A tap
+/// on a disabled `편집` is just that — nothing opens.
+struct EditorDeleteControl {
+    let app: XCUIApplication
+    var edit: XCUIElement { app.buttons["editSelectedClip"] }
+    var isEnabled: Bool { edit.isEnabled }
+    var exists: Bool { edit.exists }
+    var frame: CGRect { edit.frame }
+    var isHittable: Bool { edit.isHittable }
+    func waitForExistence(timeout: TimeInterval) -> Bool { edit.waitForExistence(timeout: timeout) }
+
+    func tap(file: StaticString = #filePath, line: UInt = #line) {
+        guard edit.isEnabled else { return edit.tap() }
+        edit.tap()
+        let delete = app.buttons["deleteSelectedClip"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "edit mode Delete", file: file, line: line)
+        delete.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "back in the timeline after Delete", file: file, line: line)
+    }
+}
+
+extension XCUIApplication {
+    var editorDelete: EditorDeleteControl { EditorDeleteControl(app: self) }
+}
+
 final class MellowUITests: XCTestCase {
     @MainActor
     private func cameraTestApp(_ arguments: [String] = []) -> XCUIApplication {
@@ -23,7 +50,7 @@ final class MellowUITests: XCTestCase {
         let saveTitle: String, retained: String, denied: String, openSettings: String, ok: String
         let projectsTitle: String, start: String, load: String, headline: String, more: String, deleteProject: String
         let deleteTitle: String, deleteMessage: String, cancel: String, delete: String
-        let editorTitle: String, undo: String, redo: String, addClips: String, deleteClip: String, clipPrefix: String, positionMarker: String
+        let editorTitle: String, undo: String, redo: String, addClips: String, edit: String, deleteClip: String, clipPrefix: String, positionMarker: String
     }
 
     private static let korean = LanguageCopy(
@@ -34,7 +61,7 @@ final class MellowUITests: XCTestCase {
         projectsTitle: "프로젝트", start: "새 프로젝트 시작", load: "기존 프로젝트 불러오기", headline: "이어서 만들래요?", more: "더 보기",
         deleteProject: "프로젝트 삭제", deleteTitle: "프로젝트를 삭제할까요?",
         deleteMessage: "이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.", cancel: "취소", delete: "삭제",
-        editorTitle: "프로젝트", undo: "실행 취소", redo: "다시 실행", addClips: "클립 추가", deleteClip: "클립 삭제", clipPrefix: "클립 ", positionMarker: "번째")
+        editorTitle: "프로젝트", undo: "실행 취소", redo: "다시 실행", addClips: "클립 추가", edit: "편집", deleteClip: "클립 삭제", clipPrefix: "클립 ", positionMarker: "번째")
 
     private static let english = LanguageCopy(
         code: "en", locale: "en_US",
@@ -44,7 +71,7 @@ final class MellowUITests: XCTestCase {
         projectsTitle: "Projects", start: "Start New Project", load: "Load Existing Project", headline: "Pick up where you left off?", more: "More",
         deleteProject: "Delete Project", deleteTitle: "Delete this project?",
         deleteMessage: "This project and its videos saved in Mellow will be deleted. The original videos in Photos stay as they are.", cancel: "Cancel", delete: "Delete",
-        editorTitle: "Project", undo: "Undo", redo: "Redo", addClips: "Add Clips", deleteClip: "Delete Clip", clipPrefix: "Clip ", positionMarker: " of ")
+        editorTitle: "Project", undo: "Undo", redo: "Redo", addClips: "Add Clips", edit: "Edit", deleteClip: "Delete Clip", clipPrefix: "Clip ", positionMarker: " of ")
 
     /// The real catalog lookup (`-uiTestLocalizedCopy`) in one app language.
     @MainActor
@@ -147,7 +174,15 @@ final class MellowUITests: XCTestCase {
         XCTAssertEqual(app.buttons["editorUndo"].label, copy.undo)
         XCTAssertEqual(app.buttons["editorRedo"].label, copy.redo)
         XCTAssertEqual(app.buttons["addClips"].label, copy.addClips)
+        // Phase 7 B layout: the dock offers `편집`; Delete lives in the edit mode.
+        XCTAssertEqual(app.buttons["editSelectedClip"].label, copy.edit)
+        app.buttons["editSelectedClip"].tap()
+        XCTAssertTrue(app.buttons["deleteSelectedClip"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["deleteSelectedClip"].label, copy.deleteClip)
+        XCTAssertEqual(app.buttons["clipEditCancel"].label, copy.cancel)
+        assertNoLanguageLeak(app, copy, screen: "Clip edit")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
         let clip = app.descendants(matching: .any)["editorClip-1"]
         XCTAssertTrue(clip.waitForExistence(timeout: 5))
         XCTAssertTrue(clip.label.hasPrefix(copy.clipPrefix), clip.label)
@@ -635,6 +670,172 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    // MARK: - Phase 7 Trim (B layout)
+
+    private static let nineClipTrimArguments = ["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor", "-uiTestProductionTimeline",
+                                                "-uiTestSeedEditorDurations600=2260,2399,1800,2399,2260,1800,2399,2260,1900"]
+
+    /// Selects clip `position` (scrolling the strip when it is off screen) and opens `편집`.
+    private func openClipEdit(_ app: XCUIApplication, position: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let cell = app.buttons["editorClip-\(position)"]
+        XCTAssertTrue(cell.waitForExistence(timeout: 5), file: file, line: line)
+        var swipes = 0
+        while !cell.isHittable, swipes < 6 { app.otherElements["editorDock"].swipeLeft(); swipes += 1 }
+        cell.tap()
+        XCTAssertEqual(cell.value as? String, "Selected", file: file, line: line)
+        app.buttons["editSelectedClip"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5), "edit mode", file: file, line: line)
+    }
+
+    /// Drags a Trim handle from its centre by `seconds` of Clip time (the handle follows the finger's translation).
+    private func dragHandle(_ app: XCUIApplication, _ identifier: String, bySeconds seconds: Double, editableEnd: Double) {
+        let strip = app.descendants(matching: .any)["trimFilmstrip"], handle = app.descendants(matching: .any)[identifier]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), identifier)
+        let width = strip.frame.width - 32
+        let dx = seconds / editableEnd * width
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: dx, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    /// Moves a Trim handle until it shows `target` (0.1 s display), correcting by the shown difference — a drag on
+    /// the Simulator can land a frame or two off. The exact frame grid is covered by the unit tests.
+    private func setHandle(_ app: XCUIApplication, _ identifier: String, to target: Double, editableEnd: Double,
+                           file: StaticString = #filePath, line: UInt = #line) {
+        let handle = app.descendants(matching: .any)[identifier]
+        let expected = String(format: "%.1fs", target)
+        for _ in 0..<5 {
+            let shown = (handle.value as? String).flatMap { Double($0.dropLast()) } ?? 0
+            if String(format: "%.1fs", shown) == expected { return }
+            dragHandle(app, identifier, bySeconds: target - shown, editableEnd: editableEnd)
+        }
+        XCTAssertEqual(handle.value as? String, expected, identifier, file: file, line: line)
+    }
+
+    /// The owner's regression: clip 5 of the nine-clip fixture (3.767 s) trimmed to 0.5 s → 3.2 s = 2.7 s selected;
+    /// the project goes from 32.462 s (32.5 s) to 31.395 s (31.4 s). One `완료`, one Undo step, persisted on relaunch.
+    @MainActor
+    func testTrimClipFiveCommitsOnceAndUndoRedoAndRelaunchKeepIt() throws {
+        let app = legacyRecentApp(Self.nineClipTrimArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        assertProjectTotal(app, "32.5s")
+        openClipEdit(app, position: 5)
+
+        // Edit mode chrome: 취소 / 클립 5 / 9 / 완료; no Back, no Undo / Redo, no transport, no timeline.
+        XCTAssertEqual(app.staticTexts["clipEditTitle"].label, "9개 중 5번째 클립 편집")
+        XCTAssertTrue(app.buttons["clipEditCancel"].exists)
+        XCTAssertTrue(app.buttons["clipEditDone"].isEnabled)
+        XCTAssertFalse(app.buttons["editorUndo"].exists); XCTAssertFalse(app.buttons["editorRedo"].exists)
+        XCTAssertEqual(app.navigationBars.firstMatch.buttons.matching(NSPredicate(format: "label == %@", "Back")).count, 0, "Back hidden")
+        XCTAssertFalse(app.buttons["editorClip-1"].exists, "the timeline gives way to the edit panel")
+        XCTAssertFalse(app.sliders["previewScrubber"].exists)
+        expectValue(app.descendants(matching: .any)["trimStartHandle"], "0.0s")
+        expectValue(app.descendants(matching: .any)["trimEndHandle"], "3.8s")
+        expectLabel(app.staticTexts["trimSelectedDuration"], "선택 3.8s")
+        XCTAssertTrue(app.buttons["deleteSelectedClip"].isEnabled, "no draft yet: Delete is offered")
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any)["trimStartHandle"].frame.width, 44)
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any)["trimEndHandle"].frame.height, 44)
+        XCTAssertTrue(app.buttons["trimPlayPause"].waitForExistence(timeout: 2))
+        try auditAndCapture(app, name: "editor-trim-open")
+
+        let editableEnd = 2260.0 / 600
+        setHandle(app, "trimStartHandle", to: 0.5, editableEnd: editableEnd)
+        setHandle(app, "trimEndHandle", to: 3.2, editableEnd: editableEnd)
+        expectValue(app.descendants(matching: .any)["trimStartHandle"], "0.5s")
+        expectValue(app.descendants(matching: .any)["trimEndHandle"], "3.2s")
+        expectLabel(app.staticTexts["trimRange"], "시작 0.5s, 끝 3.2s")
+        expectLabel(app.staticTexts["trimSelectedDuration"], "선택 2.7s")
+        XCTAssertFalse(app.buttons["deleteSelectedClip"].isEnabled, "a draft disables Delete")
+        // Play the selection: playback runs and stops by itself at the end handle (≈2.7 s).
+        app.buttons["trimPlayPause"].tap()
+        expectLabel(app.buttons["trimPlayPause"], "일시정지")
+        expectLabelEventually(app.buttons["trimPlayPause"], "선택 구간 재생", timeout: 8, "stops at the end handle")
+        try auditAndCapture(app, name: "editor-trim-draft")
+
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5), "완료 closes the edit mode")
+        expectLabel(app.buttons["editorClip-5"], "Clip 5 of 9, 2.7s")
+        assertProjectTotal(app, "31.4s", "31.395 s")
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled)
+
+        app.buttons["editorUndo"].tap()
+        expectLabel(app.buttons["editorClip-5"], "Clip 5 of 9, 3.8s")
+        assertProjectTotal(app, "32.5s")
+        app.buttons["editorRedo"].tap()
+        expectLabel(app.buttons["editorClip-5"], "Clip 5 of 9, 2.7s")
+        assertProjectTotal(app, "31.4s")
+        app.terminate()
+
+        // Relaunch without reseeding: the Trim persisted, and the handles reopen on the trimmed range inside the
+        // original 3.767 s.
+        let relaunched = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        relaunched.launch()
+        XCTAssertTrue(relaunched.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        expectLabel(relaunched.buttons["editorClip-5"], "Clip 5 of 9, 2.7s")
+        assertProjectTotal(relaunched, "31.4s")
+        openClipEdit(relaunched, position: 5)
+        expectValue(relaunched.descendants(matching: .any)["trimStartHandle"], "0.5s")
+        expectValue(relaunched.descendants(matching: .any)["trimEndHandle"], "3.2s")
+        dragHandle(relaunched, "trimEndHandle", bySeconds: 2, editableEnd: editableEnd)
+        expectValue(relaunched.descendants(matching: .any)["trimEndHandle"], "3.8s", "re-trim reaches the original end, never beyond")
+        relaunched.buttons["clipEditCancel"].tap()
+        expectLabel(relaunched.buttons["editorClip-5"], "Clip 5 of 9, 2.7s", "취소 discards the draft")
+        assertProjectTotal(relaunched, "31.4s")
+        relaunched.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(relaunched.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: relaunched)
+    }
+
+    /// 취소 discards the whole draft; an unchanged 완료 just closes; neither creates history.
+    @MainActor
+    func testTrimCancelDiscardsTheDraftWithoutHistory() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        assertProjectTotal(app, "6.0s")
+        openClipEdit(app, position: 2)
+        setHandle(app, "trimStartHandle", to: 1, editableEnd: 3)
+        expectValue(app.descendants(matching: .any)["trimStartHandle"], "1.0s")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        expectLabel(app.buttons["editorClip-2"], "Clip 2 of 3, 3.0s")
+        assertProjectTotal(app, "6.0s")
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "nothing to undo")
+        openClipEdit(app, position: 2)
+        expectValue(app.descendants(matching: .any)["trimStartHandle"], "0.0s", "reopens on the committed range")
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "an unchanged 완료 saves nothing")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// An unavailable Clip's edit mode offers only 삭제: the neutral shell (no 클립 교체), no handles, 완료 disabled.
+    @MainActor
+    func testUnavailableClipEditModeOffersOnlyDelete() throws {
+        let app = legacyRecentApp(unavailableArguments("2"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 2)
+        XCTAssertTrue(app.staticTexts["unavailableClipTitle"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["replaceSelectedClip"].exists, "the edit mode offers only Delete")
+        XCTAssertFalse(app.descendants(matching: .any)["trimStartHandle"].exists)
+        XCTAssertFalse(app.buttons["clipEditDone"].isEnabled)
+        XCTAssertFalse(app.buttons["trimPlayPause"].isEnabled)
+        XCTAssertTrue(app.buttons["clipEditCancel"].isEnabled)
+        XCTAssertTrue(app.buttons["deleteSelectedClip"].isEnabled)
+        try auditAndCapture(app, name: "editor-trim-unavailable")
+        app.buttons["deleteSelectedClip"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorClip-3"].exists)
+        assertClipDurations(app, ["2.0s", "1.0s"])
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     @MainActor
     func testEditorPreviewWithAnUnavailableClipPlaysOnlyTheSelectedHealthyClip() throws {
         let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestOpenEditor", "-uiTestUnavailableClips=1"])
@@ -730,9 +931,9 @@ final class MellowUITests: XCTestCase {
         let position = app.staticTexts["selectedClipPosition"]
         XCTAssertTrue(position.exists)
         XCTAssertGreaterThan(position.frame.minX, dock.frame.midX, "quiet trailing clip position")
-        let trash = app.buttons["deleteSelectedClip"]
-        XCTAssertEqual(position.frame.maxX, trash.frame.maxX, accuracy: 1, "trailing-aligned with the Delete control below it")
-        XCTAssertLessThan(position.frame.maxY, trash.frame.minY + 1, "above the Delete control")
+        let edit = app.buttons["editSelectedClip"]
+        XCTAssertEqual(position.frame.maxX, edit.frame.maxX, accuracy: 1, "trailing-aligned with the Edit control below it")
+        XCTAssertLessThan(position.frame.maxY, edit.frame.minY + 1, "above the Edit control")
         assertProjectTotal(app, "6.0s")
 
         XCTAssertEqual(clips[0].value as? String, "Selected")
@@ -1083,7 +1284,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(Self.editorArguments)
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"], clip2 = app.buttons["editorClip-2"], clip3 = app.buttons["editorClip-3"]
         XCTAssertTrue(clip3.waitForExistence(timeout: 2))
         XCTAssertTrue(delete.isEnabled)
@@ -1145,7 +1346,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(Self.editorArguments)
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"], clip2 = app.buttons["editorClip-2"], clip3 = app.buttons["editorClip-3"]
         XCTAssertTrue(clip3.waitForExistence(timeout: 2))
 
@@ -1195,7 +1396,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(Self.editorArguments + ["-uiTestSeedEditorClips=1"])
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"]
         XCTAssertTrue(clip1.waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["editorClip-2"].exists)
@@ -1241,7 +1442,7 @@ final class MellowUITests: XCTestCase {
         let clip2 = app.buttons["editorClip-2"]
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         clip2.tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
 
         XCTAssertTrue(app.alerts["변경사항을 저장하지 못했어요"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.alerts.staticTexts["프로젝트에 변경사항이 저장되지 않았어요."].exists)
@@ -1267,7 +1468,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         app.buttons["editorClip-2"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
 
         XCTAssertTrue(app.alerts["저장 확인이 필요해요"].waitForExistence(timeout: 5))
         let body = "변경사항은 저장되었지만 지금은 확인하지 못했어요. 프로젝트 화면에서 다시 열어 확인해주세요."
@@ -1301,7 +1502,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertNotEqual(backLabel, "실행 취소", "element 0 is the system Back button")
 
         app.buttons["editorClip-2"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
         // Queued behind the held gate: Back hidden, nothing published yet.
         XCTAssertTrue(app.navigationBars.buttons[backLabel].waitForNonExistence(timeout: 2), "Back unavailable while in flight")
         XCTAssertTrue(app.buttons["editorClip-3"].exists, "the last confirmed timeline stays visible")
@@ -1391,7 +1592,7 @@ final class MellowUITests: XCTestCase {
                       "`1/2` is read as a sentence, never as a raw slash: \(app.staticTexts["preparationPosition"].label)")
         // Background isolation (device walkthrough 2026-11-19 found touch exploration reaching these): while the sheet
         // is up, no Editor control or clip below it is an accessibility element at all — not merely un-hittable.
-        let background = ["addClips", "editorClip-1", "editorClip-3", "deleteSelectedClip", "projectEditorPreview", "selectedClipPosition"]
+        let background = ["addClips", "editorClip-1", "editorClip-3", "editSelectedClip", "projectEditorPreview", "selectedClipPosition"]
         let exposed = background.filter { app.descendants(matching: .any)[$0].exists }
         XCTAssertEqual(exposed, [], "Editor elements reachable under the preparation sheet:\n\(app.debugDescription)")
         XCTAssertFalse(app.buttons["editorClip-4"].exists, "the last confirmed timeline stays until completed")
@@ -1501,7 +1702,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(addArguments("ready2"))
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip4 = app.buttons["editorClip-4"], clip5 = app.buttons["editorClip-5"]
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
 
@@ -1595,7 +1796,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(addArguments("ready"))
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"], clip4 = app.buttons["editorClip-4"]
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
 
@@ -1655,7 +1856,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(addArguments("ready", extra: ["-uiTestSeedEditorClips=1"]))
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let add = app.buttons["addClips"], undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"]
         XCTAssertTrue(clip1.waitForExistence(timeout: 2))
         delete.tap()
@@ -1745,7 +1946,7 @@ final class MellowUITests: XCTestCase {
         waitForCleanupSummary(app, "cleanup passes=1 removed=0 absent=0 finalized=0 deferred=0", "startup pass: nothing pending")
 
         openSavedProjectEditor(app)
-        let clip2 = app.buttons["editorClip-2"], delete = app.buttons["deleteSelectedClip"]
+        let clip2 = app.buttons["editorClip-2"], delete = app.editorDelete
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         clip2.tap()
         delete.tap()
@@ -1818,7 +2019,7 @@ final class MellowUITests: XCTestCase {
         openSavedProjectEditor(app)
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         app.buttons["editorClip-2"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
         expectLabel(app.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
 
         leaveEditorToProjects(app, within: 1.5)                 // C: Back never waits on the pass
@@ -1923,7 +2124,7 @@ final class MellowUITests: XCTestCase {
         openSavedProjectEditor(app)
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         app.buttons["editorClip-2"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
         expectLabel(app.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
         leaveEditorToProjects(app)
         app.terminate()
@@ -2010,7 +2211,7 @@ final class MellowUITests: XCTestCase {
         openSavedProjectEditor(app)
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
         app.buttons["editorClip-2"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
         expectLabel(app.buttons["editorClip-2"], "Clip 2 of 2, 1.0s")
         leaveEditorToProjects(app)
         assertCleanupSummaryStays(app, "cleanup passes=1 removed=0 absent=0 finalized=0 deferred=0", "the exit pass is still held")
@@ -2287,13 +2488,13 @@ final class MellowUITests: XCTestCase {
         XCTAssertEqual(clip2.value as? String, "Selected", "unavailable clip selects normally")
         expectUnavailableShell(app, present: true)
         XCTAssertEqual(app.otherElements["projectEditorPreview"].label, "Preview, selected clip 2, unavailable")
-        let replace = app.buttons["replaceSelectedClip"], delete = app.buttons["deleteSelectedClip"]
+        let replace = app.buttons["replaceSelectedClip"], delete = app.editorDelete
         XCTAssertTrue(replace.isEnabled)
         XCTAssertGreaterThanOrEqual(replace.frame.height, 44); XCTAssertGreaterThanOrEqual(replace.frame.width, 44)
         XCTAssertLessThan(replace.frame.maxY, app.otherElements["editorDock"].frame.minY, "Replace lives in the Preview canvas")
-        XCTAssertTrue(delete.isEnabled, "Delete stays the dock trash")
-        XCTAssertEqual(app.buttons.matching(identifier: "deleteSelectedClip").count, 1, "no second Delete")
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == '클립 삭제'")).count, 1)
+        XCTAssertTrue(delete.isEnabled, "편집 stays available for an unavailable clip (its edit mode offers only Delete)")
+        XCTAssertEqual(app.buttons.matching(identifier: "deleteSelectedClip").count, 0, "Delete lives only in the edit mode")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == '클립 삭제'")).count, 0)
         XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "selection is not history")
         try auditAndCapture(app, name: "editor-unavailable-selected")
 
@@ -2396,7 +2597,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(unavailableArguments("2"))
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"], clip2 = app.buttons["editorClip-2"], clip3 = app.buttons["editorClip-3"]
         XCTAssertTrue(clip3.waitForExistence(timeout: 2))
 
@@ -2451,7 +2652,7 @@ final class MellowUITests: XCTestCase {
         expectUnavailableShell(two, present: false, "healthy clip 2")
         two.buttons["editorClip-3"].tap()
         expectUnavailableShell(two, present: true, "clip 3")
-        two.buttons["deleteSelectedClip"].tap()                    // affects only clip 3
+        two.editorDelete.tap()                    // affects only clip 3
         expectLabel(two.buttons["editorClip-1"], "Clip 1 of 2, 2.0s, unavailable")
         expectLabel(two.buttons["editorClip-2"], "Clip 2 of 2, 3.0s")
         two.terminate()
@@ -2466,11 +2667,11 @@ final class MellowUITests: XCTestCase {
         assertClipDurations(all, ["2.0s", "3.0s", "1.0s"])
         XCTAssertEqual(all.buttons["editorClip-1"].value as? String, "Selected")
         expectUnavailableShell(all, present: true, "all unavailable")
-        XCTAssertTrue(all.buttons["replaceSelectedClip"].isEnabled); XCTAssertTrue(all.buttons["deleteSelectedClip"].isEnabled)
+        XCTAssertTrue(all.buttons["replaceSelectedClip"].isEnabled); XCTAssertTrue(all.editorDelete.isEnabled)
         XCTAssertFalse(all.alerts.firstMatch.exists)
         try auditAndCapture(all, name: "editor-all-unavailable")
         // Deleting everything reaches the ordinary valid empty state; the Project is not auto-deleted.
-        for _ in 0..<3 { all.buttons["deleteSelectedClip"].tap() }
+        for _ in 0..<3 { all.editorDelete.tap() }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: all.buttons["editorClip-1"])], timeout: 3), .completed)
         assertProjectTotal(all, "0.0s")
         expectUnavailableShell(all, present: false, "empty Project")
@@ -2488,7 +2689,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(unavailableArguments("2", mode: "ready"))
         app.launch()
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
-        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.buttons["deleteSelectedClip"]
+        let undo = app.buttons["editorUndo"], redo = app.buttons["editorRedo"], delete = app.editorDelete
         let clip1 = app.buttons["editorClip-1"], clip2 = app.buttons["editorClip-2"], clip3 = app.buttons["editorClip-3"]
         XCTAssertTrue(clip3.waitForExistence(timeout: 2))
         clip2.tap()
@@ -2688,7 +2889,7 @@ final class MellowUITests: XCTestCase {
         app.buttons["loadExistingProject"].tap()
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
         app.buttons["editorClip-1"].tap()
-        app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap()
         expectLabel(app.buttons["editorClip-1"], "Clip 1 of 2, 2.0s")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 3))
@@ -2697,7 +2898,7 @@ final class MellowUITests: XCTestCase {
         // Delete every clip → 0-clip Project: neutral placeholder, Load Existing still enabled.
         app.buttons["loadExistingProject"].tap()
         XCTAssertTrue(app.buttons["editorClip-2"].waitForExistence(timeout: 5))
-        app.buttons["deleteSelectedClip"].tap(); app.buttons["deleteSelectedClip"].tap()
+        app.editorDelete.tap(); app.editorDelete.tap()
         assertProjectTotal(app, "0.0s")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 3))
@@ -3672,6 +3873,13 @@ final class MellowUITests: XCTestCase {
 
     /// Same as `expectLabel` with a caller-chosen timeout (fixture media generation + validation).
     @MainActor
+    private func expectValue(_ element: XCUIElement, _ expected: String, _ note: String = "",
+                             file: StaticString = #filePath, line: UInt = #line) {
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 3), .completed,
+                       "value is \(String(describing: element.value)) instead of \(expected) \(note)", file: file, line: line)
+    }
+
     private func expectLabelEventually(_ element: XCUIElement, _ expected: String, timeout: TimeInterval, _ note: String = "") {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", expected), object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: timeout), .completed,

@@ -15,12 +15,14 @@ struct ProjectEditorDestination: View {
     @State private var model: ProjectEditorModel?
     /// Editor preview playback (ADR-052); created with the model, lives as long as this route.
     @State private var preview: EditorPreviewController?
+    /// Trim preview (Phase 7): one Clip over its editable range, used only while the edit mode is open.
+    @State private var trimPreview: TrimPreviewController?
     @State private var unavailable = false
 
     var body: some View {
         Group {
             if let model {
-                ProjectEditorView(model: model, preview: preview, photosSelector: environment.editorPhotosSelector) {
+                ProjectEditorView(model: model, preview: preview, trimPreview: trimPreview, photosSelector: environment.editorPhotosSelector) {
                     // Reconciliation (ADR-050 050-D D8.5a P2): back to the screen below; reopening goes
                     // through this gated load again with an empty session history.
                     environment.router.leaveProjectEditor(projectID)
@@ -45,8 +47,10 @@ struct ProjectEditorDestination: View {
                         thumbnails: environment.clipThumbnails,
                         acquisition: environment.editorClipAcquisition,
                         availability: environment.clipAvailability,
-                        lifecycle: environment.projectLifecycle
+                        lifecycle: environment.projectLifecycle,
+                        trimMedia: environment.clipTrimMedia
                     )
+                    trimPreview = TrimPreviewController(builder: environment.previewCompositionBuilder, usage: environment.previewMediaUsage)
                     let controller = EditorPreviewController(builder: environment.previewCompositionBuilder, usage: environment.previewMediaUsage)
                     // Playback moving into another Clip moves the Editor selection with it (ADR-052).
                     weak let editor = model
@@ -95,6 +99,8 @@ struct ProjectEditorView: View {
     @Bindable var model: ProjectEditorModel
     /// Preview playback; nil only where no player is wanted.
     var preview: EditorPreviewController? = nil
+    /// Trim preview of the edit mode (Phase 7); nil only where no player is wanted.
+    var trimPreview: TrimPreviewController? = nil
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
@@ -105,6 +111,7 @@ struct ProjectEditorView: View {
     var body: some View {
         CoveredByPreparationSheet(isCovered: model.importPreparation != nil) {
         VStack(spacing: 8) {
+            let editing = model.editSession != nil
             ProjectPreviewCanvas(
                 orientation: model.project.orientation,
                 selectedClip: model.selectedClip,
@@ -113,26 +120,80 @@ struct ProjectEditorView: View {
                 canReplace: model.canReplaceSelectedClip,
                 isReplacing: model.isReplacingClip,
                 replace: replaceSelectedClip,
-                player: preview?.engine.player,
-                showsVideo: showsPreviewVideo
+                // The edit mode offers only `삭제` for an unavailable Clip (owner decision 2026-12-15).
+                showsReplace: !editing,
+                player: editing ? trimPreview?.engine.player : preview?.engine.player,
+                showsVideo: editing ? showsTrimVideo : showsPreviewVideo
             )
-            if let preview {
-                PreviewTransportBar(controller: preview)
+            if editing {
+                ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            } else {
+                if let preview {
+                    PreviewTransportBar(controller: preview)
+                }
+                EditorTimelineDock(model: model, editSelected: beginEditing, addClips: addClips,
+                                   suspendsTimelineFollow: preview?.isScrubbing ?? false)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
             }
-            EditorTimelineDock(model: model, deleteSelected: deleteSelectedClip, addClips: addClips,
-                               suspendsTimelineFollow: preview?.isScrubbing ?? false)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
         }
         }
         // Session Undo / Redo (ADR-038): always present top-trailing, enabled by history
         // availability. The history lives in the model for this Editor session only.
         .toolbar {
+            if model.editSession != nil {
+                // Edit mode (B layout): `취소` / `클립 n / N` / `완료`; Back and Undo / Redo are not offered.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: cancelEditing) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canCancelEditing ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canCancelEditing)
+                    .accessibilityIdentifier("clipEditCancel")
+                    .accessibilityLabel(L("취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
+                        .font(.headline).monospacedDigit()
+                        .foregroundStyle(EditorWorkspace.primaryText)
+                        .accessibilityIdentifier("clipEditTitle")
+                        .accessibilityLabel(L("%lld개 중 %lld번째 클립 편집", model.orderedClips.count, selectedPosition ?? 0))
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: commitEditing) {
+                        Text(L("완료"))
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canCommitEditing ? MellowDesignSystem.signatureForeground : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(model.canCommitEditing ? MellowDesignSystem.signatureOrange500 : Color.clear, in: Capsule())
+                            .overlay(Capsule().strokeBorder(model.canCommitEditing ? Color.clear : EditorWorkspace.hairline, lineWidth: 1))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canCommitEditing)
+                    .accessibilityIdentifier("clipEditDone")
+                    .accessibilityLabel(L("완료"))
+                }
+            } else {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 EditorHistoryButton(symbol: "arrow.uturn.backward", label: L("실행 취소"), identifier: "editorUndo",
                                     hint: model.undoTarget.map { L("%@ 실행 취소", $0.description) }, isEnabled: model.canUndo, action: undo)
                 EditorHistoryButton(symbol: "arrow.uturn.forward", label: L("다시 실행"), identifier: "editorRedo",
                                     hint: model.redoTarget.map { L("%@ 다시 실행", $0.description) }, isEnabled: model.canRedo, action: redo)
+            }
             }
         }
         .padding(.top, 8)
@@ -191,7 +252,7 @@ struct ProjectEditorView: View {
         }
         // Leaving the Editor is unavailable while an edit is being committed or an import operation runs / waits
         // (D7b §4; not a general late-result policy).
-        .navigationBarBackButtonHidden(model.isNavigationLocked)
+        .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil)
         // Editor-only workspace appearance: the subtree and its navigation bar render dark whatever
         // the app appearance is; nothing global changes (Projects / Camera are untouched).
         .environment(\.colorScheme, .dark)
@@ -203,7 +264,7 @@ struct ProjectEditorView: View {
         // Re-run whenever the active clip SET changes (Add / Delete / Undo / Redo / Replace): the
         // model re-derives availability, then requests only the thumbnails that are not ready. The key
         // is order-independent, so a reorder or a pure selection change never re-runs it (ADR-040 §6).
-        .task(id: ThumbnailLoadKey(scale: displayScale, clipIDs: Set(model.committedClips.map(\.id)))) {
+        .task(id: ThumbnailLoadKey(scale: displayScale, sources: model.thumbnailLoadIdentity)) {
             await model.loadThumbnails(displayScale: displayScale)
         }
         .navigationTitle(L("Project"))
@@ -212,16 +273,34 @@ struct ProjectEditorView: View {
         // Preview (ADR-052): the plan follows the committed state; a selection change moves playback; any
         // editing interaction holds it; leaving the foreground pauses; leaving the screen releases the media.
         .onAppear { preview?.update(plan: previewPlan, selectedClipID: model.selectedClipID) }
-        .onChange(of: previewPlan) { _, plan in preview?.update(plan: plan, selectedClipID: model.selectedClipID) }
+        .onChange(of: previewPlan) { _, plan in
+            // The full preview is suspended while the edit mode is open; it reloads when the mode closes.
+            guard model.editSession == nil else { return }
+            preview?.update(plan: plan, selectedClipID: model.selectedClipID)
+        }
+        .onChange(of: model.editSession?.id) { _, sessionID in
+            if sessionID == nil {
+                trimPreview?.suspend()
+                preview?.update(plan: previewPlan, selectedClipID: model.selectedClipID)
+            } else {
+                loadTrimPreview()
+            }
+        }
         .onChange(of: model.selectedClipID) { _, clipID in
             guard let preview, let clipID, clipID != preview.activeClipID else { return }
             preview.selectClip(clipID)
         }
         .onChange(of: model.holdsPreviewPlayback, initial: true) { _, held in preview?.setHeldByEditing(held) }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { preview?.appDidLeaveForeground() }
+            if phase != .active {
+                preview?.appDidLeaveForeground()
+                trimPreview?.appDidLeaveForeground()
+            }
         }
-        .onDisappear { preview?.suspend() }
+        .onDisappear {
+            preview?.suspend()
+            trimPreview?.suspend()
+        }
         // `.contain` keeps the preview / dock / timeline individually queryable under the container
         // identifier (a bare identifier would swallow them).
         .accessibilityElement(children: .contain)
@@ -239,6 +318,11 @@ struct ProjectEditorView: View {
         case .fullProject, .selectedClipOnly: return true
         case .blocked, .empty: return false
         }
+    }
+
+    private var showsTrimVideo: Bool {
+        guard let trimPreview, let session = model.editSession, !session.isClipUnavailable else { return false }
+        return trimPreview.phase != .idle && trimPreview.phase != .failed
     }
 
     private var selectedPosition: Int? {
@@ -263,12 +347,41 @@ struct ProjectEditorView: View {
         }
     }
 
-    private func deleteSelectedClip() {
-        guard model.canDeleteSelectedClip else { return }
-        // Stop first: the selection settles on the Clip whose frame is on screen before Delete reads it.
+    /// `편집`: stop first — the selection settles on the Clip whose frame is on screen — then open the edit mode for
+    /// it and release the full preview while it is open.
+    private func beginEditing() {
+        guard model.canBeginEditing else { return }
         preview?.pause()
+        guard model.beginEditing() else { return }
+        preview?.suspend()
+    }
+
+    private func loadTrimPreview() {
+        guard let trimPreview, let session = model.editSession, !session.isClipUnavailable,
+              let clip = model.project.clips.first(where: { $0.id == session.clipID }),
+              let end = clip.acceptedEditableEnd, let selection = session.selection else { return }
+        trimPreview.load(clip: clip, orientation: model.project.orientation, editableEnd: end, draft: selection)
+    }
+
+    private func cancelEditing() {
+        trimPreview?.pause()
+        model.cancelEditing()
+    }
+
+    private func commitEditing() {
+        trimPreview?.pause()
         Task {
-            guard await model.deleteSelectedClip() else { return }
+            guard await model.commitEditing() else { return }
+            AccessibilityNotification.Announcement(L("클립 길이를 조절했어요. 실행 취소할 수 있어요.")).post()
+        }
+    }
+
+    /// `삭제` in the edit mode (no draft): the same Delete as before — no confirmation, Undo restores it.
+    private func deleteEditingClip() {
+        guard model.canDeleteEditingClip else { return }
+        trimPreview?.pause()
+        Task {
+            guard await model.deleteEditingClip() else { return }
             AccessibilityNotification.Announcement(L("클립을 삭제했어요. 실행 취소할 수 있어요.")).post()
         }
     }
@@ -290,10 +403,11 @@ struct ProjectEditorView: View {
     }
 }
 
-/// Identity of one thumbnail load: the display scale and the active clip set (order-independent).
+/// Identity of one thumbnail load: the display scale and the active Clips' media and trim ranges
+/// (order-independent; a Trim, or its Undo / Redo, re-runs it for the changed Clip).
 private struct ThumbnailLoadKey: Hashable {
     let scale: CGFloat
-    let clipIDs: Set<UUID>
+    let sources: Set<ClipThumbnailSource>
 }
 
 /// Hosts the system Photos picker for the Editor's production selector (ADR-037 Add, ADR-040
@@ -366,6 +480,8 @@ struct ProjectPreviewCanvas: View {
     var canReplace = false
     var isReplacing = false
     var replace: () -> Void = {}
+    /// The edit mode hides `클립 교체` (only `삭제` is offered there).
+    var showsReplace = true
     var player: AVPlayer? = nil
     var showsVideo = false
 
@@ -403,7 +519,7 @@ struct ProjectPreviewCanvas: View {
             .accessibilityIdentifier("projectEditorPreview")
             .accessibilityLabel(accessibilityText)
             if isSelectedClipUnavailable {
-                UnavailableClipShell(canReplace: canReplace, isReplacing: isReplacing, replace: replace)
+                UnavailableClipShell(canReplace: canReplace, isReplacing: isReplacing, showsReplace: showsReplace, replace: replace)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -423,6 +539,7 @@ struct ProjectPreviewCanvas: View {
 private struct UnavailableClipShell: View {
     let canReplace: Bool
     let isReplacing: Bool
+    var showsReplace = true
     let replace: () -> Void
 
     var body: some View {
@@ -439,6 +556,7 @@ private struct UnavailableClipShell: View {
                 .font(.subheadline)
                 .foregroundStyle(EditorWorkspace.secondaryText)
                 .accessibilityIdentifier("unavailableClipMessage")
+            if showsReplace {
             Button(action: replace) {
                 ZStack {
                     Text(L("클립 교체"))
@@ -460,6 +578,7 @@ private struct UnavailableClipShell: View {
             .accessibilityIdentifier("replaceSelectedClip")
             .accessibilityLabel(L("클립 교체"))
             .accessibilityHint(L("사진 보관함에서 이 클립을 교체합니다."))
+            }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 24)

@@ -183,6 +183,8 @@ struct EditorHistoryEntry: Equatable, Sendable {
         case add
         /// ADR-040: one unavailable Clip replaced by one NEW Clip in the same logical slot.
         case replace
+        /// Phase 7: one confirmed Trim (`완료`) of one Clip.
+        case trim
 
         /// Short Korean description used in accessibility hints ("클립 삭제 실행 취소").
         var description: String {
@@ -191,6 +193,7 @@ struct EditorHistoryEntry: Equatable, Sendable {
             case .delete: return L("클립 삭제")
             case .add: return L("클립 추가")
             case .replace: return L("클립 교체")
+            case .trim: return L("클립 길이 조절")
             }
         }
     }
@@ -198,6 +201,50 @@ struct EditorHistoryEntry: Equatable, Sendable {
     let kind: Kind
     let before: EditorEditState
     let after: EditorEditState
+}
+
+/// The B-layout edit mode of one selected Clip (Phase 7, owner decisions 2026-12-15): opened by `편집`, holding the
+/// Trim draft until `완료` (one commit, one history entry) or `취소` (the whole draft discarded). Presentation and
+/// draft state only — nothing here is persisted until `완료` commits through the gated edit path.
+struct ClipEditSession: Equatable {
+    /// Identity of this session: asynchronous results (grid, filmstrip) of an earlier session are stale.
+    let id = UUID()
+    let clipID: UUID
+    /// The Clip's media is structurally unavailable: only `삭제` is offered.
+    let isClipUnavailable: Bool
+    /// The committed range when the session opened; nil when the Clip cannot be trimmed (unavailable, or its
+    /// original editable end cannot be resolved).
+    let original: ClipTrimSelection?
+    /// The draft range (frame-snapped).
+    var selection: ClipTrimSelection?
+    /// The Clip's Trim grid, once its frame duration is known.
+    var grid: ClipTrimGrid?
+    /// The frame duration could not be read: the handles stay disabled (Cancel / Delete still work).
+    var gridFailed = false
+
+    var hasChanges: Bool {
+        guard let original, let selection else { return false }
+        return !selection.isSameRange(as: original)
+    }
+
+    /// True when the handles and the filmstrip can be used.
+    var canAdjust: Bool { !isClipUnavailable && selection != nil && grid?.canTrim == true }
+}
+
+/// What one Clip thumbnail depends on: the Clip, its media reference and its effective trim range.
+struct ClipThumbnailSource: Hashable, Sendable {
+    let clipID: UUID
+    let mediaRelativePath: RelativeMediaPath
+    let trimStart: MediaTime
+    let trimDuration: MediaTime
+
+    init(_ clip: VlogClip) {
+        (clipID, mediaRelativePath, trimStart, trimDuration) = (clip.id, clip.mediaRelativePath, clip.trimStart, clip.trimDuration)
+    }
+
+    init(_ request: ClipThumbnailRequest) {
+        (clipID, mediaRelativePath, trimStart, trimDuration) = (request.clipID, request.mediaRelativePath, request.trimStart, request.trimDuration)
+    }
 }
 
 /// Which acquisition transaction owns the picker right now (ADR-037 Add / ADR-040 Replace). One at a
@@ -299,6 +346,16 @@ final class ProjectEditorModel {
     /// second acquisition of either kind — is refused meanwhile, so two pickers can never be presented.
     private(set) var acquisitionMode: EditorClipAcquisitionMode?
 
+    /// The open Clip edit mode (`편집`), or nil. While set, every other Editor mutation, selection change, drag and
+    /// acquisition is refused; only the session's own `완료` / `취소` / `삭제` act.
+    private(set) var editSession: ClipEditSession?
+    /// Filmstrip frames of the open session (presentation only), in time order.
+    private(set) var trimFilmstrip: [CGImage] = []
+    @ObservationIgnored private let trimMedia: (any ClipTrimMediaProviding)?
+    @ObservationIgnored private var trimMediaTask: Task<Void, Never>?
+    /// The media reference and trim range each ready thumbnail was generated for (stale-thumbnail invalidation).
+    @ObservationIgnored private var thumbnailSources: [UUID: ClipThumbnailSource] = [:]
+
     /// `lifecycle` must be the app's shared gate (the acquisition boundary carries the same instance). Unit
     /// tests that pass neither get a private gate in DEBUG only; Release requires the shared one.
     /// Set when an Add / Replace completed through a later `다시 시도` (the original call had already returned), so the
@@ -318,8 +375,9 @@ final class ProjectEditorModel {
     func retryImport() { importPresenter.retry() }
     func cancelImport() { importPresenter.cancel() }
 
-    init(project: VlogProject, repository: any ProjectRepository, thumbnails: any ClipThumbnailProviding, acquisition: EditorClipAcquisition? = nil, availability: (any ClipAvailabilityChecking)? = nil, lifecycle: ProjectLifecycleOperationGate? = nil) {
+    init(project: VlogProject, repository: any ProjectRepository, thumbnails: any ClipThumbnailProviding, acquisition: EditorClipAcquisition? = nil, availability: (any ClipAvailabilityChecking)? = nil, lifecycle: ProjectLifecycleOperationGate? = nil, trimMedia: (any ClipTrimMediaProviding)? = nil) {
         self.project = project
+        self.trimMedia = trimMedia
         self.repository = repository
         self.thumbnails = thumbnails
         self.acquisition = acquisition
@@ -359,7 +417,9 @@ final class ProjectEditorModel {
 
     /// No mutation may start while another (including an acquisition) is in flight, a clip is lifted, or
     /// the Editor requires reconciliation.
-    private var isMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil || reconciliation != nil }
+    private var isMutationBlocked: Bool { isCoreMutationBlocked || editSession != nil }
+    /// The in-flight / lifted / acquiring / locked conditions alone: an open edit session's own commit passes these.
+    private var isCoreMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil || reconciliation != nil }
     /// Back / navigation out of the Editor is unavailable only while an edit is being committed.
     var isNavigationLocked: Bool { isCommittingMutation }
     /// Preview playback is held (paused, transport disabled) while any edit is lifted, committed or acquiring,
@@ -407,8 +467,10 @@ final class ProjectEditorModel {
     /// Selects a clip by identity. Ignores ids that are not part of this project; never mutates the
     /// persisted project and never touches thumbnail state.
     func select(_ clipID: UUID) {
-        // Not a mutation, but a locked or in-flight timeline keeps its selection (the outcome sets it).
-        guard reconciliation == nil, !isCommittingMutation, !isAcquiringClips, project.clips.contains(where: { $0.id == clipID }) else { return }
+        // Not a mutation, but a locked or in-flight timeline keeps its selection (the outcome sets it); so does an
+        // open edit mode, which belongs to its Clip.
+        guard reconciliation == nil, !isCommittingMutation, !isAcquiringClips, editSession == nil,
+              project.clips.contains(where: { $0.id == clipID }) else { return }
         selectedClipID = clipID
     }
 
@@ -735,6 +797,7 @@ final class ProjectEditorModel {
             // State and history change together, synchronously: no observer sees one without the other.
             project = commit.project
             selectedClipID = selection
+            invalidateChangedThumbnails()
             undoStack.append(EditorHistoryEntry(kind: targetID == nil ? .add : .replace,
                                                 before: EditorEditState(project: base, selectedClipID: baseSelection),
                                                 after: EditorEditState(project: commit.project, selectedClipID: selection)))
@@ -880,6 +943,136 @@ final class ProjectEditorModel {
         return newClips
     }
 
+    // MARK: - Edit mode and Trim (Phase 7, B layout)
+
+    /// `편집` is offered for the selected Clip — healthy or unavailable — whenever a mutation could start.
+    var canBeginEditing: Bool { selectedClip != nil && !isMutationBlocked }
+    /// `완료`: not for an unavailable Clip, not while the commit runs or the grid is unknown.
+    var canCommitEditing: Bool {
+        guard let editSession, !isCoreMutationBlocked, !editSession.isClipUnavailable else { return false }
+        return editSession.canAdjust || !editSession.hasChanges
+    }
+    var canCancelEditing: Bool { editSession != nil && !isCommittingMutation }
+    /// `삭제` in the edit mode: only without a Trim draft (owner decision 2026-12-15).
+    var canDeleteEditingClip: Bool {
+        guard let editSession else { return false }
+        return !editSession.hasChanges && !isCoreMutationBlocked
+    }
+    var canAdjustTrim: Bool { editSession?.canAdjust == true && !isCommittingMutation }
+
+    /// Opens the edit mode for the selected Clip. The caller has paused the preview first, so the selection is the
+    /// Clip whose frame was on screen. Loads the Clip's frame grid and filmstrip off the Main Actor.
+    @discardableResult
+    func beginEditing(filmstripFrames: Int = 10, filmstripPixelSize: ClipThumbnailPixelSize = ClipThumbnailPixelSize(width: 72, height: 128)) -> Bool {
+        guard canBeginEditing, let clip = selectedClip else { return false }
+        let unavailable = availability(for: clip.id).isUnavailable
+        let original = (!unavailable && clip.acceptedEditableEnd != nil)
+            ? ClipTrimSelection(start: clip.trimStart, end: clip.trimStart + clip.trimDuration) : nil
+        var session = ClipEditSession(clipID: clip.id, isClipUnavailable: unavailable, original: original, selection: original)
+        trimFilmstrip = []
+        trimMediaTask?.cancel()
+        guard original != nil, let editableEnd = clip.acceptedEditableEnd else {
+            editSession = session
+            return true
+        }
+        guard let trimMedia else {
+            // Unit tests without a media boundary: the default 30 fps grid.
+            session.grid = try? ClipTrimGrid(frameDuration: try MediaTime(value: 1, timescale: 30), editableEnd: editableEnd)
+            editSession = session
+            return true
+        }
+        editSession = session
+        let sessionID = session.id
+        trimMediaTask = Task { [weak self] in
+            let grid: ClipTrimGrid?
+            do { grid = try ClipTrimGrid(frameDuration: try await trimMedia.frameDuration(for: clip), editableEnd: editableEnd) } catch { grid = nil }
+            guard !Task.isCancelled else { return }
+            self?.applyTrimGrid(grid, sessionID: sessionID)
+            let frames = (try? await trimMedia.filmstrip(for: clip, through: editableEnd, count: filmstripFrames, maximumPixelSize: filmstripPixelSize)) ?? []
+            guard !Task.isCancelled else { return }
+            self?.applyFilmstrip(frames, sessionID: sessionID)
+        }
+        return true
+    }
+
+    /// A grid result is applied only to the session it was loaded for.
+    func applyTrimGrid(_ grid: ClipTrimGrid?, sessionID: UUID) {
+        guard editSession?.id == sessionID else { return }
+        if let grid { editSession?.grid = grid } else { editSession?.gridFailed = true }
+    }
+
+    func applyFilmstrip(_ frames: [CGImage], sessionID: UUID) {
+        guard editSession?.id == sessionID else { return }
+        trimFilmstrip = frames
+    }
+
+    /// The start handle dragged toward `seconds` (Clip media time): the draft moves to the nearest allowed frame.
+    func moveTrimStart(toSeconds seconds: Double) {
+        guard canAdjustTrim, let session = editSession, let grid = session.grid, let selection = session.selection,
+              let start = ClipTrimPolicy.start(near: seconds, end: selection.end, grid: grid) else { return }
+        editSession?.selection = ClipTrimSelection(start: start, end: selection.end)
+    }
+
+    /// The end handle dragged toward `seconds` (Clip media time).
+    func moveTrimEnd(toSeconds seconds: Double) {
+        guard canAdjustTrim, let session = editSession, let grid = session.grid, let selection = session.selection,
+              let end = ClipTrimPolicy.end(near: seconds, start: selection.start, grid: grid) else { return }
+        editSession?.selection = ClipTrimSelection(start: selection.start, end: end)
+    }
+
+    /// VoiceOver increment / decrement of a handle: one step is the grid distance that first reaches 0.1 s.
+    func adjustTrimStart(by steps: Int) {
+        guard let session = editSession, let grid = session.grid, let selection = session.selection else { return }
+        moveTrimStart(toSeconds: selection.start.seconds + Double(steps) * ClipTrimPolicy.adjustmentStep(for: grid))
+    }
+
+    func adjustTrimEnd(by steps: Int) {
+        guard let session = editSession, let grid = session.grid, let selection = session.selection else { return }
+        moveTrimEnd(toSeconds: selection.end.seconds + Double(steps) * ClipTrimPolicy.adjustmentStep(for: grid))
+    }
+
+    /// `취소`: the whole draft is discarded; nothing was written.
+    func cancelEditing() {
+        guard canCancelEditing else { return }
+        endEditSession()
+    }
+
+    /// `완료`: an unchanged draft just closes (no save, no history); a changed one commits ONCE through the gated
+    /// edit path as one `.trim` history entry. `completed` closes the edit mode; a save that is known not to have
+    /// happened keeps it open with its draft (the message says so); a reconciliation lock closes it.
+    @discardableResult
+    func commitEditing() async -> Bool {
+        guard canCommitEditing, let session = editSession else { return false }
+        guard session.hasChanges, let selection = session.selection else {
+            endEditSession()
+            return true
+        }
+        var updated = project
+        do { try updated.trimClip(id: session.clipID, start: selection.start, duration: selection.duration) } catch {
+            editorMessage = .changesNotSaved
+            return false
+        }
+        let completed = await runEdit(updated, selecting: session.clipID, transition: .push(.trim), label: "trim")
+        if completed || reconciliation != nil, editSession?.id == session.id { endEditSession() }
+        return completed
+    }
+
+    /// `삭제` in the edit mode (no draft): the edit mode closes and the Clip is deleted exactly like before (no
+    /// confirmation, Undo restores it).
+    @discardableResult
+    func deleteEditingClip() async -> Bool {
+        guard canDeleteEditingClip, let clipID = editSession?.clipID else { return false }
+        endEditSession()
+        return await deleteClip(id: clipID)
+    }
+
+    private func endEditSession() {
+        trimMediaTask?.cancel()
+        trimMediaTask = nil
+        editSession = nil
+        trimFilmstrip = []
+    }
+
     // MARK: - Undo / Redo (ADR-038)
 
     /// Reverses the most recent successful edit: its BEFORE state (clip sets + selection) is
@@ -953,7 +1146,7 @@ final class ProjectEditorModel {
     /// is awaited (blocking every other mutation, drag and navigation) and cleared once the outcome is
     /// applied. Returns true only for a `completed` save.
     private func runEdit(_ updated: VlogProject, selecting selection: UUID?, transition: HistoryTransition, label: StaticString) async -> Bool {
-        guard !isMutationBlocked else { return false }
+        guard !isCoreMutationBlocked else { return false }
         isCommittingMutation = true
         return await runReservedEdit(updated, selecting: selection, transition: transition, label: label)
     }
@@ -1027,6 +1220,7 @@ final class ProjectEditorModel {
             let after = EditorEditState(project: updated, selectedClipID: selection)
             project = updated
             selectedClipID = selection
+            invalidateChangedThumbnails()
             switch transition {
             case .push(let kind):
                 undoStack.append(EditorHistoryEntry(kind: kind, before: EditorEditState(project: base, selectedClipID: baseSelection), after: after))
@@ -1135,6 +1329,20 @@ final class ProjectEditorModel {
         if Task.isCancelled { stopThumbnailLoading() }
     }
 
+    /// A Clip whose media reference or trim range changed (Trim, Undo / Redo of one, Replace) no longer shows its old
+    /// thumbnail: its state returns to loading and the next load (`thumbnailLoadIdentity` changed) asks again.
+    private func invalidateChangedThumbnails() {
+        for clip in project.clips {
+            guard let source = thumbnailSources[clip.id], source != ClipThumbnailSource(clip) else { continue }
+            thumbnailSources[clip.id] = nil
+            thumbnailStates[clip.id] = nil
+        }
+    }
+
+    /// What the thumbnail load depends on: the active Clips' media and trim ranges, order-independent (a reorder or
+    /// a selection change does not re-run it).
+    var thumbnailLoadIdentity: Set<ClipThumbnailSource> { Set(project.clips.map(ClipThumbnailSource.init)) }
+
     /// Ends the active load: any result that arrives afterwards is stale and dropped.
     func stopThumbnailLoading() {
         activeThumbnailScale = nil
@@ -1150,6 +1358,7 @@ final class ProjectEditorModel {
         switch result {
         case .success(let image):
             thumbnailStates[request.clipID] = .ready(image)
+            thumbnailSources[request.clipID] = ClipThumbnailSource(request)
         case .failure(let error):
             // A cancelled request is not a failed thumbnail; the next load simply asks again.
             if let error = error as? ClipThumbnailError, error == .cancelled { return }

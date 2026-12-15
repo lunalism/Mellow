@@ -105,6 +105,7 @@
 		00000000000000000000024E /* PhotosVideoSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014E /* PhotosVideoSelector.swift */; };
 		00000000000000000000024F /* ProjectCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014F /* ProjectCompositionTestDoubles.swift */; };
 		000000000000000000000240 /* ProjectEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000140 /* ProjectEditorModel.swift */; };
+		0000000000000000000002A6 /* ClipEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A6 /* ClipEditViews.swift */; };
 		000000000000000000000241 /* ProjectEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000141 /* ProjectEditorView.swift */; };
 		000000000000000000000242 /* ClipThumbnailStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000142 /* ClipThumbnailStrip.swift */; };
 		000000000000000000000245 /* ProjectsEntryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000145 /* ProjectsEntryModel.swift */; };
@@ -129,6 +130,7 @@
 		000000000000000000000257 /* SavedProjectIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000157 /* SavedProjectIdentityTests.swift */; };
 		000000000000000000000258 /* PhotosVideoSelectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000158 /* PhotosVideoSelectorTests.swift */; };
 		000000000000000000000259 /* ClipThumbnailService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000159 /* ClipThumbnailService.swift */; };
+		0000000000000000000002A5 /* ClipTrimMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A5 /* ClipTrimMedia.swift */; };
 		00000000000000000000025A /* ClipThumbnailTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000015A /* ClipThumbnailTestDoubles.swift */; };
 		00000000000000000000025B /* ClipThumbnailServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000015B /* ClipThumbnailServiceTests.swift */; };
 		00000000000000000000025C /* ClipDeletionRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000015C /* ClipDeletionRecord.swift */; };
@@ -153,9 +155,12 @@
 		00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019A /* PreviewCompositionTestDoubles.swift */; };
 		00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019B /* PreviewPlaybackEngine.swift */; };
 		00000000000000000000029C /* EditorPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019C /* EditorPreviewController.swift */; };
+		0000000000000000000002A4 /* TrimPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A4 /* TrimPreviewController.swift */; };
 		00000000000000000000029D /* EditorPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019D /* EditorPreviewViews.swift */; };
 		00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019E /* EditorPreviewCompositionTests.swift */; };
 		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
+		0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A8 /* TrimPreviewControllerTests.swift */; };
+		0000000000000000000002A7 /* ClipTrimEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A7 /* ClipTrimEditorTests.swift */; };
 		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
 		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
@@ -279,6 +284,7 @@
 		00000000000000000000014E /* PhotosVideoSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosVideoSelector.swift; sourceTree = "<group>"; };
 		00000000000000000000014F /* ProjectCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCompositionTestDoubles.swift; sourceTree = "<group>"; };
 		000000000000000000000140 /* ProjectEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorModel.swift; sourceTree = "<group>"; };
+		0000000000000000000001A6 /* ClipEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditViews.swift; sourceTree = "<group>"; };
 		000000000000000000000141 /* ProjectEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorView.swift; sourceTree = "<group>"; };
 		000000000000000000000142 /* ClipThumbnailStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipThumbnailStrip.swift; sourceTree = "<group>"; };
 		000000000000000000000145 /* ProjectsEntryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsEntryModel.swift; sourceTree = "<group>"; };
@@ -303,6 +309,7 @@
 		000000000000000000000157 /* SavedProjectIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedProjectIdentityTests.swift; sourceTree = "<group>"; };
 		000000000000000000000158 /* PhotosVideoSelectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosVideoSelectorTests.swift; sourceTree = "<group>"; };
 		000000000000000000000159 /* ClipThumbnailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipThumbnailService.swift; sourceTree = "<group>"; };
+		0000000000000000000001A5 /* ClipTrimMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimMedia.swift; sourceTree = "<group>"; };
 		00000000000000000000015A /* ClipThumbnailTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipThumbnailTestDoubles.swift; sourceTree = "<group>"; };
 		00000000000000000000015B /* ClipThumbnailServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipThumbnailServiceTests.swift; sourceTree = "<group>"; };
 		00000000000000000000015C /* ClipDeletionRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipDeletionRecord.swift; sourceTree = "<group>"; };
@@ -327,9 +334,12 @@
 		00000000000000000000019A /* PreviewCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCompositionTestDoubles.swift; sourceTree = "<group>"; };
 		00000000000000000000019B /* PreviewPlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPlaybackEngine.swift; sourceTree = "<group>"; };
 		00000000000000000000019C /* EditorPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewController.swift; sourceTree = "<group>"; };
+		0000000000000000000001A4 /* TrimPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrimPreviewController.swift; sourceTree = "<group>"; };
 		00000000000000000000019D /* EditorPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewViews.swift; sourceTree = "<group>"; };
 		00000000000000000000019E /* EditorPreviewCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewCompositionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
+		0000000000000000000001A8 /* TrimPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrimPreviewControllerTests.swift; sourceTree = "<group>"; };
+		0000000000000000000001A7 /* ClipTrimEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimEditorTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
@@ -400,6 +410,8 @@
 			isa = PBXGroup;
 			children = (
 				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
+				0000000000000000000001A8 /* TrimPreviewControllerTests.swift */,
+				0000000000000000000001A7 /* ClipTrimEditorTests.swift */,
 				0000000000000000000001A3 /* ClipTrimDomainTests.swift */,
 				0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */,
 				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
@@ -576,6 +588,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000140 /* ProjectEditorModel.swift */,
+				0000000000000000000001A6 /* ClipEditViews.swift */,
 				000000000000000000000141 /* ProjectEditorView.swift */,
 				000000000000000000000142 /* ClipThumbnailStrip.swift */,
 				000000000000000000000145 /* ProjectsEntryModel.swift */,
@@ -597,6 +610,7 @@
 				0000000000000000000001A0 /* PreviewSyncTrace.swift */,
 				00000000000000000000019D /* EditorPreviewViews.swift */,
 				00000000000000000000019C /* EditorPreviewController.swift */,
+				0000000000000000000001A4 /* TrimPreviewController.swift */,
 				00000000000000000000019B /* PreviewPlaybackEngine.swift */,
 			);
 			path = Preview;
@@ -691,6 +705,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000159 /* ClipThumbnailService.swift */,
+				0000000000000000000001A5 /* ClipTrimMedia.swift */,
 				00000000000000000000015A /* ClipThumbnailTestDoubles.swift */,
 			);
 			path = Thumbnails;
@@ -906,6 +921,7 @@
 				0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */,
 				00000000000000000000029D /* EditorPreviewViews.swift in Sources */,
 				00000000000000000000029C /* EditorPreviewController.swift in Sources */,
+				0000000000000000000002A4 /* TrimPreviewController.swift in Sources */,
 				00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */,
 				00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */,
 				000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */,
@@ -944,8 +960,10 @@
 				00000000000000000000024E /* PhotosVideoSelector.swift in Sources */,
 				00000000000000000000024F /* ProjectCompositionTestDoubles.swift in Sources */,
 				000000000000000000000259 /* ClipThumbnailService.swift in Sources */,
+				0000000000000000000002A5 /* ClipTrimMedia.swift in Sources */,
 				00000000000000000000025A /* ClipThumbnailTestDoubles.swift in Sources */,
 				000000000000000000000240 /* ProjectEditorModel.swift in Sources */,
+				0000000000000000000002A6 /* ClipEditViews.swift in Sources */,
 				000000000000000000000241 /* ProjectEditorView.swift in Sources */,
 				000000000000000000000242 /* ClipThumbnailStrip.swift in Sources */,
 				000000000000000000000245 /* ProjectsEntryModel.swift in Sources */,
@@ -1004,6 +1022,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
+				0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */,
+				0000000000000000000002A7 /* ClipTrimEditorTests.swift in Sources */,
 				0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */,
 				0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */,
 				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,

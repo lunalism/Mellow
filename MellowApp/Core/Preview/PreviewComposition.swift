@@ -20,6 +20,16 @@ struct PreviewSourceClip: Hashable, Sendable {
         trimDuration = clip.trimDuration
         framing = clip.framing
     }
+
+    /// The Clip over an explicit range of its media (the Trim screen plays the whole accepted editable range while
+    /// the draft is adjusted; Phase 7). Same media, framing and composition semantics as the committed Clip.
+    init(clip: VlogClip, rangeStart: MediaTime, rangeDuration: MediaTime) {
+        clipID = clip.id
+        mediaRelativePath = clip.mediaRelativePath
+        trimStart = rangeStart
+        trimDuration = rangeDuration
+        framing = clip.framing
+    }
 }
 
 /// Everything one composition is built from. Two equal requests describe the same Vlog.

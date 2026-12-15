@@ -35,6 +35,8 @@ final class AppEnvironment {
     /// Editor preview composition (ADR-013 / ADR-052): the shared builder over committed media, or a
     /// synthetic timeline on the seeded UI-test Editor routes (whose Clips never have files).
     let previewCompositionBuilder: any PreviewCompositionBuilding
+    /// Phase 7 Trim: a Clip's frame grid and filmstrip, read-only from committed working media.
+    let clipTrimMedia: any ClipTrimMediaProviding
     /// Active media usage of preview players; deferred cleanup waits on it (ARCHITECTURE §46).
     let previewMediaUsage = PreviewMediaUsageRegistry()
     /// Production Select-Clips boundary (system Photos picker) hosted by the Projects screen.
@@ -419,15 +421,18 @@ final class AppEnvironment {
             let unavailable = Set(positions.compactMap { seededEditorClipIDs.indices.contains($0 - 1) ? seededEditorClipIDs[$0 - 1] : nil })
             clipAvailability = FakeClipAvailabilityChecker(unavailableClipIDs: unavailable)
             previewCompositionBuilder = SyntheticPreviewCompositionBuilder()
+            clipTrimMedia = SyntheticClipTrimMediaProvider()
         } else {
             clipThumbnails = ClipThumbnailService(resolver: projectMediaStore)
             clipAvailability = CommittedMediaAvailabilityChecker(resolver: projectMediaStore)
             previewCompositionBuilder = VideoCompositionBuilder(resolver: projectMediaStore)
+            clipTrimMedia = AVClipTrimMediaProvider(resolver: projectMediaStore)
         }
         #else
         clipThumbnails = ClipThumbnailService(resolver: projectMediaStore)
         clipAvailability = CommittedMediaAvailabilityChecker(resolver: projectMediaStore)
         previewCompositionBuilder = VideoCompositionBuilder(resolver: projectMediaStore)
+        clipTrimMedia = AVClipTrimMediaProvider(resolver: projectMediaStore)
         #endif
 
         // Phase 5 STEP 14: representative thumbnail of the saved Project. Same saved-Project rule as the

@@ -174,7 +174,9 @@ final class ClipTrimDomainTests: XCTestCase {
             try repository.update(project)
         }
         // Relaunch: a new container on the same store.
-        let reopened = SwiftDataProjectRepository(modelContext: try MellowModelContainer.makePersistentContainer(storeURL: url).mainContext)
+        // The container must outlive its context (a released container invalidates the context).
+        let reopenedContainer = try MellowModelContainer.makePersistentContainer(storeURL: url)
+        let reopened = SwiftDataProjectRepository(modelContext: reopenedContainer.mainContext)
         let clip = try XCTUnwrap(try reopened.project(id: projectID)?.clips.first)
         XCTAssertEqual(clip.editableEnd, time(1900))
         XCTAssertEqual(clip.trimStart, time(300))
@@ -228,7 +230,7 @@ final class ClipTrimDomainTests: XCTestCase {
         XCTAssertNil(clipEntity.attributesByName["editableEndValue"])
 
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: legacy)
-        try coordinator.addPersistentStore(type: .sqlite, at: url)
+        _ = try coordinator.addPersistentStore(type: .sqlite, at: url)
         let context = NSManagedObjectContext(.mainQueue)
         context.persistentStoreCoordinator = coordinator
         let now = Date()

@@ -8,8 +8,8 @@ import SwiftUI
 /// shown by the preview transport (`elapsed / total`), not repeated here.
 struct EditorTimelineDock: View {
     let model: ProjectEditorModel
-    /// Explicit delete of the selected Clip; the dock only presents it.
-    var deleteSelected: () -> Void = {}
+    /// `편집` for the selected Clip (Phase 7 B layout: Delete moved into the edit mode); the dock only presents it.
+    var editSelected: () -> Void = {}
     /// Add Clips ("+"); the dock only presents it. Shown whenever the model has an acquisition boundary.
     var addClips: () -> Void = {}
     /// True while the preview scrubber is dragged: the strip follows the selection once the scrub completes.
@@ -31,13 +31,13 @@ struct EditorTimelineDock: View {
                     .font(.caption2).monospacedDigit().foregroundStyle(EditorWorkspace.secondaryText)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .fixedSize()
-                    // As wide as the Delete target below it, trailing-aligned: the column keeps its width
+                    // As wide as the Edit target below it, trailing-aligned: the column keeps its width
                     // when the numbers change (`9 / 9` → `10 / 10`).
                     .frame(minWidth: 44, alignment: .trailing)
                     .accessibilityIdentifier("selectedClipPosition")
                     .accessibilityLabel(position.count == 0 ? L("클립 없음") : L("%lld개 중 %lld번째", position.count, position.index))
                 Spacer(minLength: 0)
-                DeleteClipButton(isEnabled: model.canDeleteSelectedClip, action: deleteSelected)
+                EditClipButton(isEnabled: model.canBeginEditing, action: editSelected)
             }
             .frame(height: ProjectEditorModel.thumbnailPointSize.height)
             .padding(.trailing, 10)
@@ -47,31 +47,6 @@ struct EditorTimelineDock: View {
         .background(EditorWorkspace.dock, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editorDock")
-    }
-}
-
-/// Explicit Delete for the selected Clip (ADR-034 §3): a compact trash control, 44 pt target,
-/// bottom-trailing in the dock so it sits away from the drag surface and never on a thumbnail.
-/// Disabled (dimmed, `사용할 수 없음`) when nothing is selected or a drag / save is in flight. No
-/// confirmation — the session Undo (ADR-038, top-right) is the safety model (DESIGN §21).
-private struct DeleteClipButton: View {
-    let isEnabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash")
-                .font(.body.weight(.medium))
-                .foregroundStyle(isEnabled ? EditorWorkspace.primaryText : EditorWorkspace.hairline)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityIdentifier("deleteSelectedClip")
-        .accessibilityLabel(L("클립 삭제"))
-        .accessibilityHint(L("선택한 클립을 삭제해요. 실행 취소할 수 있어요."))
     }
 }
 
@@ -708,4 +683,7 @@ enum EditorWorkspace {
     static let hairline = Color(white: 0.32)
     static let primaryText = Color.white
     static let secondaryText = Color(white: 0.72)
+    /// Disabled TEXT on the dock / canvas: dimmer than `secondaryText`, still ≥ 4.5:1 on the dock surface (glyph-only
+    /// controls keep `hairline`).
+    static let disabledText = Color(white: 0.55)
 }

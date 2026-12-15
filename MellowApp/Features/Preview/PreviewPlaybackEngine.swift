@@ -33,6 +33,9 @@ protocol PreviewPlaybackEngine: AnyObject {
     var currentTime: CMTime { get }
     /// Exact seek (zero tolerance). `completion` runs once on the Main Actor; `false` = superseded / not finished.
     func seek(to time: CMTime, completion: @escaping @MainActor (Bool) -> Void)
+    /// Forward playback stops at `time` (and reports `engineDidPlayToEnd`); nil = the item's end. Applies to the
+    /// loaded item and to any item loaded later (Trim range playback, Phase 7).
+    func setPlaybackEnd(_ time: CMTime?)
 }
 
 /// AVPlayer-backed engine. Owns the player, its item observation and the audio-session category for
@@ -57,6 +60,7 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
     private var itemObservers: [NSObjectProtocol] = []
     private var sessionObservers: [NSObjectProtocol] = []
     private var wantsPlayback = false
+    private var playbackEnd: CMTime?
     private var isAudioSessionReady = false
     private var isActivatingAudioSession = false
 
@@ -118,6 +122,7 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
         itemObservers.append(center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.itemFailed(item) }
         })
+        item.forwardPlaybackEndTime = playbackEnd ?? .invalid
         avPlayer.replaceCurrentItem(with: item)
         // Clip starts after the first: the Editor highlight switches on the boundary itself instead of up to
         // one periodic interval later.
@@ -167,6 +172,11 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
     }
 
     var currentTime: CMTime { avPlayer.currentTime() }
+
+    func setPlaybackEnd(_ time: CMTime?) {
+        playbackEnd = time
+        avPlayer.currentItem?.forwardPlaybackEndTime = time ?? .invalid
+    }
 
     private func startPlayer() {
         avPlayer.play()

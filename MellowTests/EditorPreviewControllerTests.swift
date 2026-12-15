@@ -14,6 +14,8 @@ final class ScriptedPreviewEngine: PreviewPlaybackEngine {
     private(set) var seeks: [CMTime] = []
     private var pendingSeeks: [(Bool) -> Void] = []
     var isLoaded = false
+    private(set) var playbackEnds: [CMTime?] = []
+    func setPlaybackEnd(_ time: CMTime?) { playbackEnds.append(time) }
 
     func load(_ composition: BuiltPreviewComposition) { loaded.append(composition.request); isLoaded = true }
     func unload() { unloadCount += 1; isLoaded = false }

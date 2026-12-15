@@ -114,14 +114,14 @@ final class EditorSaveOutcomeTests: XCTestCase {
 
     // MARK: Operations under test
 
-    private enum Op: CaseIterable { case reorder, delete, undo, redo }
+    private enum Op: CaseIterable { case reorder, delete, undo, redo, trim }
 
     /// An Editor whose history makes `op` possible (Undo needs one edit, Redo one undone edit).
     private func editor(for op: Op) async throws -> (ProjectEditorModel, VlogProject) {
         let project = try makeProject()
         let model = makeModel(project)
         switch op {
-        case .reorder, .delete: break
+        case .reorder, .delete, .trim: break
         case .undo:
             await XCTAssertTrueAsync(await model.deleteClip(id: project.clips[1].id))
         case .redo:
@@ -137,6 +137,11 @@ final class EditorSaveOutcomeTests: XCTestCase {
         case .delete: return await model.deleteClip(id: model.project.clips[0].id)
         case .undo: return await model.undo()
         case .redo: return await model.redo()
+        // Phase 7: one confirmed Trim through the same gated commit (`완료`).
+        case .trim:
+            guard model.beginEditing() else { return false }
+            model.moveTrimStart(toSeconds: 0.5)
+            return await model.commitEditing()
         }
     }
 
@@ -149,7 +154,7 @@ final class EditorSaveOutcomeTests: XCTestCase {
     /// The one history transition a `completed` `op` must apply.
     private func assertTransition(_ op: Op, from before: HistorySnapshot, to model: ProjectEditorModel, file: StaticString = #filePath, line: UInt = #line) {
         switch op {
-        case .reorder, .delete:
+        case .reorder, .delete, .trim:
             XCTAssertEqual(model.undoStack.count, before.undo.count + 1, "\(op): one entry pushed", file: file, line: line)
             XCTAssertEqual(Array(model.undoStack.dropLast()), before.undo, file: file, line: line)
             XCTAssertTrue(model.redoStack.isEmpty, "\(op): Redo branch abandoned", file: file, line: line)
