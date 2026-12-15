@@ -27,6 +27,7 @@
 		000000000000000000000210 /* VlogClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000112 /* VlogClip.swift */; };
 		000000000000000000000211 /* VlogProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000113 /* VlogProject.swift */; };
 		000000000000000000000212 /* ClipPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000114 /* ClipPolicy.swift */; };
+		0000000000000000000002A2 /* ClipTrimPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A2 /* ClipTrimPolicy.swift */; };
 		000000000000000000000213 /* ProjectDisplayNameFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000115 /* ProjectDisplayNameFormatter.swift */; };
 		000000000000000000000214 /* DomainValidationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000116 /* DomainValidationError.swift */; };
 		000000000000000000000215 /* PersistedVlogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000117 /* PersistedVlogModels.swift */; };
@@ -155,6 +156,7 @@
 		00000000000000000000029D /* EditorPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019D /* EditorPreviewViews.swift */; };
 		00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019E /* EditorPreviewCompositionTests.swift */; };
 		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
+		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
 		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
 /* End PBXBuildFile section */
@@ -199,6 +201,7 @@
 		000000000000000000000112 /* VlogClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlogClip.swift; sourceTree = "<group>"; };
 		000000000000000000000113 /* VlogProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlogProject.swift; sourceTree = "<group>"; };
 		000000000000000000000114 /* ClipPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPolicy.swift; sourceTree = "<group>"; };
+		0000000000000000000001A2 /* ClipTrimPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimPolicy.swift; sourceTree = "<group>"; };
 		000000000000000000000115 /* ProjectDisplayNameFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDisplayNameFormatter.swift; sourceTree = "<group>"; };
 		000000000000000000000116 /* DomainValidationError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainValidationError.swift; sourceTree = "<group>"; };
 		000000000000000000000117 /* PersistedVlogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistedVlogModels.swift; sourceTree = "<group>"; };
@@ -327,6 +330,7 @@
 		00000000000000000000019D /* EditorPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewViews.swift; sourceTree = "<group>"; };
 		00000000000000000000019E /* EditorPreviewCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewCompositionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
+		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -396,6 +400,7 @@
 			isa = PBXGroup;
 			children = (
 				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
+				0000000000000000000001A3 /* ClipTrimDomainTests.swift */,
 				0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */,
 				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
 				000000000000000000000130 /* CameraModelTests.swift */,
@@ -499,6 +504,7 @@
 				000000000000000000000126 /* RepresentativeThumbnailSource.swift */,
 				000000000000000000000125 /* RecentProjectOrdering.swift */,
 				000000000000000000000114 /* ClipPolicy.swift */,
+				0000000000000000000001A2 /* ClipTrimPolicy.swift */,
 				000000000000000000000115 /* ProjectDisplayNameFormatter.swift */,
 			);
 			path = Policies;
@@ -981,6 +987,7 @@
 				000000000000000000000211 /* VlogProject.swift in Sources */,
 				00000000000000000000025C /* ClipDeletionRecord.swift in Sources */,
 				000000000000000000000212 /* ClipPolicy.swift in Sources */,
+				0000000000000000000002A2 /* ClipTrimPolicy.swift in Sources */,
 				000000000000000000000213 /* ProjectDisplayNameFormatter.swift in Sources */,
 				000000000000000000000214 /* DomainValidationError.swift in Sources */,
 				000000000000000000000215 /* PersistedVlogModels.swift in Sources */,
@@ -997,6 +1004,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
+				0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */,
 				0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */,
 				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,
 				000000000000000000000230 /* CameraModelTests.swift in Sources */,

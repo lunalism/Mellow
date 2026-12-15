@@ -85,6 +85,21 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
+    // MARK: - Trim (Phase 7)
+
+    /// Sets the trim range of the active Clip `clipID` (non-destructive metadata, Phase 7): only that Clip's
+    /// `trimStart` / `trimDuration` change, and its original editable end is recorded (`VlogClip.trimmed`).
+    /// Identity, order, media, framing and every other Clip are unchanged. Rejected without mutating anything
+    /// when the Clip is not active or the range is invalid.
+    mutating func trimClip(id clipID: UUID, start: MediaTime, duration: MediaTime, trimmedAt: Date = .now) throws {
+        guard let index = clips.firstIndex(where: { $0.id == clipID }) else {
+            throw DomainValidationError.clipNotFound
+        }
+        let trimmed = try clips[index].trimmed(start: start, duration: duration)
+        clips[index] = trimmed
+        updatedAt = trimmedAt
+    }
+
     // MARK: - Append (ADR-037)
 
     /// Appends already-materialised Clips after the last active Clip, in the given order, with

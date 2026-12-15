@@ -46,6 +46,10 @@ final class PersistedVlogClip {
     var deletionOriginalIndex: Int?
     var deletionPreviousClipID: UUID?
     var deletionNextClipID: UUID?
+    // Original accepted editable end (Phase 7 Trim, owner decision 2026-12-15), additive optional attributes so
+    // stores written before Phase 7 open unchanged: nil = never trimmed. Both are set together by `apply`.
+    var editableEndValue: Int64?
+    var editableEndTimescale: Int32?
     var project: PersistedVlogProject?
 
     init(
@@ -146,6 +150,8 @@ extension PersistedVlogClip {
             deletionPreviousClipID: clip.deletion?.previousClipID,
             deletionNextClipID: clip.deletion?.nextClipID
         )
+        editableEndValue = clip.editableEnd?.value
+        editableEndTimescale = clip.editableEnd?.timescale
     }
 
     func apply(_ clip: VlogClip) {
@@ -166,6 +172,8 @@ extension PersistedVlogClip {
         deletionOriginalIndex = clip.deletion?.originalIndex
         deletionPreviousClipID = clip.deletion?.previousClipID
         deletionNextClipID = clip.deletion?.nextClipID
+        editableEndValue = clip.editableEnd?.value
+        editableEndTimescale = clip.editableEnd?.timescale
     }
 
     func domainValue(projectID: UUID) throws -> VlogClip {
@@ -204,6 +212,17 @@ extension PersistedVlogClip {
             throw ProjectRepositoryError.invalidPersistedMetadata
         }
 
+        // The editable end is written as a pair; a half-written one is invalid metadata, never guessed.
+        let editableEnd: MediaTime?
+        switch (editableEndValue, editableEndTimescale) {
+        case (nil, nil):
+            editableEnd = nil
+        case let (value?, timescale?):
+            editableEnd = try MediaTime(value: value, timescale: timescale)
+        default:
+            throw ProjectRepositoryError.invalidPersistedMetadata
+        }
+
         return try VlogClip(
             id: id,
             projectID: projectID,
@@ -214,6 +233,7 @@ extension PersistedVlogClip {
             trimStart: try MediaTime(value: trimStartValue, timescale: trimStartTimescale),
             trimDuration: try MediaTime(value: trimDurationValue, timescale: trimDurationTimescale),
             framing: framing,
+            editableEnd: editableEnd,
             sortOrder: sortOrder,
             deletion: deletion
         )

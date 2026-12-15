@@ -28,6 +28,24 @@ struct MediaTime: Codable, Hashable, Comparable, Sendable {
         return try! MediaTime(value: sum.value, timescale: sum.timescale)
     }
 
+    static func - (lhs: MediaTime, rhs: MediaTime) -> MediaTime {
+        let difference = CMTimeSubtract(lhs.cmTime, rhs.cmTime)
+        return try! MediaTime(value: difference.value, timescale: difference.timescale)
+    }
+
+    /// `self × count`, exact (frame k of a grid is `frameDuration.multiplied(by: k)`).
+    func multiplied(by count: Int64) -> MediaTime {
+        try! MediaTime(value: value * count, timescale: timescale)
+    }
+
+    /// Same instant whatever the representation (`15/30` and `300/600` are equal here, unlike `==`).
+    func isSameTime(as other: MediaTime) -> Bool {
+        CMTimeCompare(cmTime, other.cmTime) == 0
+    }
+
+    /// Seconds for display and gesture mapping only; edit values stay exact.
+    var seconds: Double { Double(value) / Double(timescale) }
+
     private var cmTime: CMTime {
         CMTime(value: value, timescale: timescale)
     }

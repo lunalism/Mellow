@@ -10,6 +10,12 @@ struct VlogClip: Identifiable, Equatable, Sendable {
     let trimStart: MediaTime
     let trimDuration: MediaTime
     let framing: ClipFraming?
+    /// The end of the Clip's original accepted editable range, in Clip media time (Phase 7 Trim, owner decision
+    /// 2026-12-15). Recorded by the first Trim and never moved by a later one, so normalization padding past the
+    /// accepted source duration (`sourceDuration` is the working file's duration, ADR-045 §7) never becomes
+    /// editable. Nil only for a Clip that was never trimmed: its untrimmed range is then the accepted range
+    /// (`acceptedEditableEnd`). `sourceDuration` keeps its meaning.
+    let editableEnd: MediaTime?
     let sortOrder: Int
     /// Non-nil while the Clip is logically deleted (pending deletion). Active Clips carry nil.
     /// Never set by editing; only `VlogProject.deleteClip` / `restoreDeletedClip` move a Clip
@@ -26,6 +32,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         trimStart: MediaTime = .zero,
         trimDuration: MediaTime,
         framing: ClipFraming? = nil,
+        editableEnd: MediaTime? = nil,
         sortOrder: Int,
         deletion: ClipDeletionRecord? = nil
     ) throws {
@@ -43,6 +50,15 @@ struct VlogClip: Identifiable, Equatable, Sendable {
             throw DomainValidationError.trimRangeExceedsSourceDuration
         }
 
+        if let editableEnd {
+            guard editableEnd > .zero, editableEnd <= sourceDuration else {
+                throw DomainValidationError.invalidEditableEnd
+            }
+            guard trimStart + trimDuration <= editableEnd else {
+                throw DomainValidationError.trimRangeExceedsEditableEnd
+            }
+        }
+
         self.id = id
         self.projectID = projectID
         self.sourceKind = sourceKind
@@ -52,6 +68,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         self.trimStart = trimStart
         self.trimDuration = trimDuration
         self.framing = framing
+        self.editableEnd = editableEnd
         self.sortOrder = sortOrder
         self.deletion = deletion
     }
@@ -60,6 +77,27 @@ struct VlogClip: Identifiable, Equatable, Sendable {
 
     var effectiveDuration: MediaTime {
         trimDuration
+    }
+
+    /// The end of the original accepted editable range: the recorded one, or — for a Clip that was never trimmed —
+    /// the end of its untrimmed range. Nil when it cannot be resolved safely: no recorded end and a range that does
+    /// not start at zero (never derived from an already shortened range).
+    var acceptedEditableEnd: MediaTime? {
+        if let editableEnd { return editableEnd }
+        return trimStart == .zero ? trimDuration : nil
+    }
+
+    /// The same Clip with a new trim range inside its accepted editable range; identity, media, ordering, framing
+    /// and every other field unchanged. The resolved editable end is recorded, so a later re-trim (after relaunch
+    /// too) keeps the original bound.
+    func trimmed(start: MediaTime, duration: MediaTime) throws -> VlogClip {
+        guard let end = acceptedEditableEnd else { throw DomainValidationError.editableEndUnresolvable }
+        guard start + duration <= end else { throw DomainValidationError.trimRangeExceedsEditableEnd }
+        return try VlogClip(
+            id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
+            sourceDuration: sourceDuration, trimStart: start, trimDuration: duration, framing: framing, editableEnd: end,
+            sortOrder: sortOrder, deletion: deletion
+        )
     }
 
     func assigningSortOrder(_ sortOrder: Int) throws -> VlogClip {
@@ -78,6 +116,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
             trimStart: trimStart,
             trimDuration: trimDuration,
             framing: framing,
+            editableEnd: editableEnd,
             sortOrder: sortOrder,
             deletion: deletion
         )
