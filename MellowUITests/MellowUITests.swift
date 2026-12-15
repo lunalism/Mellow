@@ -626,6 +626,108 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// Phase 7 regression guard: the centred timeline follow (on the nine-Clip device fixture: Clips 1–3 keep the
+    /// leading edge, 4–7 are centred, 8–9 keep the trailing edge) keeps working around the Clip edit mode — after
+    /// completed scrubs, direct taps and during playback; before the edit mode, after one opened while paused and
+    /// after one opened while playing, both cancelled. Positions are asserted on the cells' real frames, not on the
+    /// selection. (XCUITest's slider adjustment is approximate, so each step checks whichever Clip the scrub selected
+    /// and the run checks that all three placements were exercised.)
+    @MainActor
+    func testTimelineFollowCentresAroundTheClipEditMode() throws {
+        let app = legacyRecentApp(Self.nineClipTrimArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let strip = app.descendants(matching: .any)["clipThumbnailStrip"].firstMatch
+        let scrubber = app.sliders["previewScrubber"]
+        let play = app.buttons["previewPlayPause"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 3))
+        previewEnabled(play)
+        let clips = (1...9).map { app.buttons["editorClip-\($0)"] }
+        let isSelected = NSPredicate(format: "value == %@", "Selected")
+        func selectedPosition() -> Int? { (1...9).first { isSelected.evaluate(with: clips[$0 - 1]) } }
+        func atTrailingEdge() -> Bool { abs(clips[8].frame.maxX + 8 - strip.frame.maxX) <= 2 }
+        func atLeadingEdge() -> Bool { abs(clips[0].frame.minX - strip.frame.minX) <= 1 }
+        enum Placement: String { case leading, centred, trailing }
+        /// Where Clip `position` is: centred, or clamped at an edge because centring would need empty space there.
+        func placement(_ position: Int) -> Placement? {
+            let offset = clips[position - 1].frame.midX - strip.frame.midX
+            if abs(offset) <= 2 { return .centred }
+            if offset < 0, atLeadingEdge() { return .leading }
+            if offset > 0, atTrailingEdge() { return .trailing }
+            return nil
+        }
+        /// The approved placement on this fixture and strip width.
+        func expected(_ position: Int) -> Placement { position <= 3 ? .leading : position >= 8 ? .trailing : .centred }
+        var seen = Set<String>()
+        func expectFollow(_ step: String, timeout: TimeInterval = 3) {
+            var last = ""
+            let ok = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard let position = selectedPosition() else { return false }
+                let actual = placement(position)
+                last = "selected \(position), expected \(expected(position)), actual \(actual?.rawValue ?? "off")"
+                return actual == expected(position)
+            }, object: nil)], timeout: timeout)
+            let offsets = clips.map { String(format: "%.0f", $0.frame.midX - strip.frame.midX) }.joined(separator: ",")
+            print("FOLLOW \(step): \(last); clip midX − strip midX = [\(offsets)]")
+            XCTAssertEqual(ok, .completed, "\(step): \(last)")
+            if ok == .completed, let position = selectedPosition() { seen.insert(expected(position).rawValue) }
+        }
+        func scrub(_ fraction: Double, _ step: String) {
+            scrubber.adjust(toNormalizedSliderPosition: fraction)
+            expectFollow("\(step) (scrub \(fraction))")
+        }
+        func tapVisible(_ position: Int, _ step: String) {
+            let clip = clips[position - 1]
+            XCTAssertTrue(clip.isHittable, "\(step): Clip \(position) is on screen")
+            clip.tap()
+            expectation(for: isSelected, evaluatedWith: clip)
+            waitForExpectations(timeout: 4)
+            expectFollow(step)
+        }
+        func playing(_ step: String) {
+            play.tap()
+            for index in 0..<4 { expectFollow("\(step): playing \(index + 1)") }
+            if play.label == "일시정지" { play.tap() }
+            previewLabel(play, "재생")
+        }
+        func cancelledEditMode(_ step: String) {
+            app.buttons["editSelectedClip"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5), step)
+            app.buttons["clipEditCancel"].tap()
+            XCTAssertTrue(app.otherElements["editorDock"].waitForExistence(timeout: 5), step)
+            expectFollow("\(step): back from the edit mode")
+        }
+        let sweep = [0.97, 0.03, 0.26, 0.36, 0.48, 0.70, 0.82]
+
+        for fraction in sweep { scrub(fraction, "before edit") }
+        XCTAssertEqual(seen, ["leading", "centred", "trailing"], "the sweep exercised every placement")
+        scrub(0.36, "before edit")
+        playing("before edit")
+
+        scrub(0.48, "paused round trip")
+        cancelledEditMode("paused round trip")
+        seen = []
+        for fraction in sweep { scrub(fraction, "after paused round trip") }
+        XCTAssertEqual(seen, ["leading", "centred", "trailing"], "the sweep exercised every placement")
+        scrub(0.48, "after paused round trip")
+        tapVisible((selectedPosition() ?? 5) - 1, "after paused round trip: tap the previous Clip")
+        tapVisible((selectedPosition() ?? 4) + 2, "after paused round trip: tap two Clips on")
+        playing("after paused round trip")
+
+        scrub(0.36, "playing round trip")
+        play.tap()
+        cancelledEditMode("playing round trip")
+        seen = []
+        for fraction in sweep { scrub(fraction, "after playing round trip") }
+        XCTAssertEqual(seen, ["leading", "centred", "trailing"], "the sweep exercised every placement")
+        scrub(0.36, "after playing round trip")
+        playing("after playing round trip")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// Sync-trace run (DEBUG `-previewSyncTrace`): plays the nine-Clip project through once so the app records
     /// boundary, selection, render and follow-scroll timing in its own tmp trace. The trace is evaluated outside
     /// the test (latency report); the test itself only checks that playback crossed every Clip.
