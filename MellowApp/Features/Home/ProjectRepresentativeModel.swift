@@ -133,7 +133,7 @@ final class ProjectRepresentativeModel {
             publish(.project(id: project.id, thumbnail: nil), request: nil, generation: mine)
             return
         }
-        let request = ClipThumbnailRequest(clip: clip, maximumPixelSize: Self.thumbnailPixelSize)
+        let request = ClipThumbnailRequest(clip: clip, orientation: project.orientation, maximumPixelSize: Self.thumbnailPixelSize)
         publish(.project(id: project.id, thumbnail: images[request]), request: request, generation: mine)
         guard images[request] == nil else { return }
         let thumbnails = self.thumbnails

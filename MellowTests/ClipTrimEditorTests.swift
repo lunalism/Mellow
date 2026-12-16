@@ -360,4 +360,19 @@ struct ScriptedTrimMedia: ClipTrimMediaProviding {
     }
 
     func filmstrip(for clip: VlogClip, through end: MediaTime, count: Int, maximumPixelSize: ClipThumbnailPixelSize) async throws -> [CGImage] { [] }
+
+    /// Framing: per-Clip presentation sizes (default 1080 × 1920); `failing` fails these too.
+    var presentationSizes: [UUID: CGSize] = [:]
+
+    func presentationSize(for clip: VlogClip) async throws -> CGSize {
+        if failing { throw ClipTrimMediaError.noVideoTrack }
+        return presentationSizes[clip.id] ?? CGSize(width: 1080, height: 1920)
+    }
+
+    func frame(for clip: VlogClip, at time: CMTime, maximumPixelSize: ClipThumbnailPixelSize) async throws -> CGImage {
+        guard !failing, let image = SyntheticFramingFrame.image(size: try await presentationSize(for: clip), maximumPixelSize: maximumPixelSize) else {
+            throw ClipTrimMediaError.generationFailed
+        }
+        return image
+    }
 }

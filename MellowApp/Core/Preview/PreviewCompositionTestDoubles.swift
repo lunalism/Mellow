@@ -41,7 +41,8 @@ struct SyntheticPreviewCompositionBuilder: PreviewCompositionBuilding {
                 instruction.backgroundColor = CGColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
                 layer.setOpacity(0, at: segment.start)
             }
-            layer.setTransform(PreviewCanvasGeometry.transform(naturalSize: Self.size, preferredTransform: .identity, canvas: canvas, framing: nil),
+            let framing = request.clips.first { $0.clipID == segment.clipID }?.framing
+            layer.setTransform(PreviewCanvasGeometry.transform(naturalSize: Self.size, preferredTransform: .identity, canvas: canvas, framing: framing),
                                at: segment.start)
             instruction.layerInstructions = [layer]
             instructions.append(instruction)

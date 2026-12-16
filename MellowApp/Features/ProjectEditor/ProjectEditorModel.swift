@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreMedia
 import Foundation
 import Observation
 
@@ -185,6 +186,10 @@ struct EditorHistoryEntry: Equatable, Sendable {
         case replace
         /// Phase 7: one confirmed Trim (`완료`) of one Clip.
         case trim
+        /// Phase 7 Framing: one confirmed framing change (`완료`) of one Clip.
+        case framing
+        /// Phase 7: one `완료` that changed both the Trim and the framing of one Clip (still one entry).
+        case clipEdit
 
         /// Short Korean description used in accessibility hints ("클립 삭제 실행 취소").
         var description: String {
@@ -194,6 +199,8 @@ struct EditorHistoryEntry: Equatable, Sendable {
             case .add: return L("클립 추가")
             case .replace: return L("클립 교체")
             case .trim: return L("클립 길이 조절")
+            case .framing: return L("클립 구도 조절")
+            case .clipEdit: return L("클립 편집")
             }
         }
     }
@@ -203,9 +210,13 @@ struct EditorHistoryEntry: Equatable, Sendable {
     let after: EditorEditState
 }
 
-/// The B-layout edit mode of one selected Clip (Phase 7, owner decisions 2026-12-15): opened by `편집`, holding the
-/// Trim draft until `완료` (one commit, one history entry) or `취소` (the whole draft discarded). Presentation and
-/// draft state only — nothing here is persisted until `완료` commits through the gated edit path.
+/// The tool shown in the edit mode's tool row (Phase 7): `길이 조절` or `구도 조절` (Option C-1, 2026-12-16).
+enum ClipEditTool: Equatable, Sendable { case trim, framing }
+
+/// The B-layout edit mode of one selected Clip (Phase 7, owner decisions 2026-12-15 / 2026-12-16): opened by `편집`,
+/// holding ONE draft of the Clip's Trim and framing until `완료` (one commit, one history entry) or `취소` (the whole
+/// draft discarded). Switching tools keeps both parts of the draft. Presentation and draft state only — nothing here
+/// is persisted until `완료` commits through the gated edit path.
 struct ClipEditSession: Equatable {
     /// Identity of this session: asynchronous results (grid, filmstrip) of an earlier session are stale.
     let id = UUID()
@@ -221,29 +232,60 @@ struct ClipEditSession: Equatable {
     var grid: ClipTrimGrid?
     /// The frame duration could not be read: the handles stay disabled (Cancel / Delete still work).
     var gridFailed = false
+    /// The active tool.
+    var tool: ClipEditTool = .trim
+    /// The committed framing when the session opened (nil = default centred Fill + Crop).
+    var originalFraming: ClipFraming?
+    /// The framing draft (nil = default centred Fill + Crop).
+    var framing: ClipFraming?
+    /// The Clip's oriented presentation geometry, once its size is known (Framing needs it).
+    var framingGeometry: ClipFramingGeometry?
+    /// The presentation size could not be read: the crop cannot be adjusted (Cancel / Delete still work).
+    var framingFailed = false
 
-    var hasChanges: Bool {
+    var hasTrimChanges: Bool {
         guard let original, let selection else { return false }
         return !selection.isSameRange(as: original)
     }
 
+    /// True when the framing draft describes a different crop than the committed one.
+    var hasFramingChanges: Bool {
+        if let framingGeometry { return !framingGeometry.isSame(framing, originalFraming) }
+        return framing != originalFraming
+    }
+
+    var hasChanges: Bool { hasTrimChanges || hasFramingChanges }
+
     /// True when the handles and the filmstrip can be used.
     var canAdjust: Bool { !isClipUnavailable && selection != nil && grid?.canTrim == true }
+
+    /// True when the crop can be moved, resized and reset.
+    var canAdjustFraming: Bool { !isClipUnavailable && framingGeometry != nil }
+
+    /// The draft crop, in presentation pixels.
+    var cropRect: CGRect? { framingGeometry?.rect(for: framing) }
+
+    /// `초기화` applies: the draft is not the default centred Fill + Crop.
+    var canResetFraming: Bool {
+        guard let framingGeometry, let cropRect else { return false }
+        return canAdjustFraming && !framingGeometry.isDefault(cropRect)
+    }
 }
 
-/// What one Clip thumbnail depends on: the Clip, its media reference and its effective trim range.
+/// What one Clip thumbnail depends on: the Clip, its media reference, its effective trim range and its framing.
 struct ClipThumbnailSource: Hashable, Sendable {
     let clipID: UUID
     let mediaRelativePath: RelativeMediaPath
     let trimStart: MediaTime
     let trimDuration: MediaTime
+    let framing: ClipFraming?
 
     init(_ clip: VlogClip) {
-        (clipID, mediaRelativePath, trimStart, trimDuration) = (clip.id, clip.mediaRelativePath, clip.trimStart, clip.trimDuration)
+        (clipID, mediaRelativePath, trimStart, trimDuration, framing) = (clip.id, clip.mediaRelativePath, clip.trimStart, clip.trimDuration, clip.framing)
     }
 
     init(_ request: ClipThumbnailRequest) {
-        (clipID, mediaRelativePath, trimStart, trimDuration) = (request.clipID, request.mediaRelativePath, request.trimStart, request.trimDuration)
+        (clipID, mediaRelativePath, trimStart, trimDuration, framing) = (request.clipID, request.mediaRelativePath, request.trimStart, request.trimDuration, request.framing)
     }
 }
 
@@ -352,6 +394,10 @@ final class ProjectEditorModel {
     private(set) var editSession: ClipEditSession?
     /// Filmstrip frames of the open session (presentation only), in time order.
     private(set) var trimFilmstrip: [CGImage] = []
+    /// The whole oriented frame under the crop while the Framing tool is shown paused (presentation only).
+    private(set) var framingFrame: CGImage?
+    @ObservationIgnored private var framingFrameTime: CMTime?
+    @ObservationIgnored private var framingFrameTask: Task<Void, Never>?
     @ObservationIgnored private let trimMedia: (any ClipTrimMediaProviding)?
     @ObservationIgnored private var trimMediaTask: Task<Void, Never>?
     /// The media reference and trim range each ready thumbnail was generated for (stale-thumbnail invalidation).
@@ -951,15 +997,16 @@ final class ProjectEditorModel {
     /// `완료`: not for an unavailable Clip, not while the commit runs or the grid is unknown.
     var canCommitEditing: Bool {
         guard let editSession, !isCoreMutationBlocked, !editSession.isClipUnavailable else { return false }
-        return editSession.canAdjust || !editSession.hasChanges
+        return editSession.canAdjust || !editSession.hasTrimChanges
     }
     var canCancelEditing: Bool { editSession != nil && !isCommittingMutation }
-    /// `삭제` in the edit mode: only without a Trim draft (owner decision 2026-12-15).
+    /// `삭제` in the edit mode: only without a Trim or framing draft (owner decisions 2026-12-15 / 2026-12-16).
     var canDeleteEditingClip: Bool {
         guard let editSession else { return false }
         return !editSession.hasChanges && !isCoreMutationBlocked
     }
     var canAdjustTrim: Bool { editSession?.canAdjust == true && !isCommittingMutation }
+    var canAdjustFraming: Bool { editSession?.canAdjustFraming == true && !isCommittingMutation }
 
     /// Opens the edit mode for the selected Clip. The caller has paused the preview first, so the selection is the
     /// Clip whose frame was on screen. Loads the Clip's frame grid and filmstrip off the Main Actor.
@@ -970,21 +1017,33 @@ final class ProjectEditorModel {
         let original = (!unavailable && clip.acceptedEditableEnd != nil)
             ? ClipTrimSelection(start: clip.trimStart, end: clip.trimStart + clip.trimDuration) : nil
         var session = ClipEditSession(clipID: clip.id, isClipUnavailable: unavailable, original: original, selection: original)
+        session.originalFraming = clip.framing
+        session.framing = clip.framing
         trimFilmstrip = []
+        clearFramingFrame()
         trimMediaTask?.cancel()
-        guard original != nil, let editableEnd = clip.acceptedEditableEnd else {
+        guard !unavailable else {
             editSession = session
             return true
         }
+        let orientation = project.orientation
         guard let trimMedia else {
-            // Unit tests without a media boundary: the default 30 fps grid.
-            session.grid = try? ClipTrimGrid(frameDuration: try MediaTime(value: 1, timescale: 30), editableEnd: editableEnd)
+            // Unit tests without a media boundary: the default 30 fps grid and a 1080 × 1920 presentation.
+            if let editableEnd = clip.acceptedEditableEnd, original != nil {
+                session.grid = try? ClipTrimGrid(frameDuration: try MediaTime(value: 1, timescale: 30), editableEnd: editableEnd)
+            }
+            session.framingGeometry = ClipFramingGeometry(sourceSize: CGSize(width: 1080, height: 1920), orientation: orientation)
             editSession = session
             return true
         }
         editSession = session
         let sessionID = session.id
+        let editableEnd = original != nil ? clip.acceptedEditableEnd : nil
         trimMediaTask = Task { [weak self] in
+            let size = try? await trimMedia.presentationSize(for: clip)
+            guard !Task.isCancelled else { return }
+            self?.applyFramingGeometry(size.flatMap { ClipFramingGeometry(sourceSize: $0, orientation: orientation) }, sessionID: sessionID)
+            guard let editableEnd else { return }
             let grid: ClipTrimGrid?
             do { grid = try ClipTrimGrid(frameDuration: try await trimMedia.frameDuration(for: clip), editableEnd: editableEnd) } catch { grid = nil }
             guard !Task.isCancelled else { return }
@@ -994,6 +1053,58 @@ final class ProjectEditorModel {
             self?.applyFilmstrip(frames, sessionID: sessionID)
         }
         return true
+    }
+
+    /// A presentation-size result is applied only to the session it was loaded for.
+    func applyFramingGeometry(_ geometry: ClipFramingGeometry?, sessionID: UUID) {
+        guard editSession?.id == sessionID else { return }
+        if let geometry { editSession?.framingGeometry = geometry } else { editSession?.framingFailed = true }
+    }
+
+    // MARK: Framing (Phase 7, Option C-1)
+
+    /// Switches the tool; both parts of the draft are kept.
+    func selectEditTool(_ tool: ClipEditTool) {
+        guard editSession != nil, !isCommittingMutation else { return }
+        editSession?.tool = tool
+    }
+
+    /// The crop moved to `rect` (presentation pixels) by a direct manipulation; stored clamped, as metadata.
+    func setCropRect(_ rect: CGRect) {
+        guard canAdjustFraming, let geometry = editSession?.framingGeometry else { return }
+        editSession?.framing = geometry.framing(for: rect)
+    }
+
+    /// `초기화`: the draft framing returns to the default centred Fill + Crop. The Trim draft is untouched and
+    /// nothing is saved until `완료`.
+    func resetFraming() {
+        guard canAdjustFraming, editSession?.canResetFraming == true else { return }
+        editSession?.framing = nil
+    }
+
+    /// The whole oriented frame at `time` for the Framing editor (latest request wins; a result for another
+    /// session or time is dropped).
+    func loadFramingFrame(at time: CMTime, maximumPixelSize: ClipThumbnailPixelSize) {
+        guard let session = editSession, session.canAdjustFraming, let trimMedia,
+              let clip = project.clips.first(where: { $0.id == session.clipID }) else { return }
+        if let framingFrameTime, framingFrame != nil, CMTimeCompare(framingFrameTime, time) == 0 { return }
+        framingFrameTask?.cancel()
+        framingFrameTime = time
+        let sessionID = session.id
+        framingFrameTask = Task { [weak self] in
+            guard let image = try? await trimMedia.frame(for: clip, at: time, maximumPixelSize: maximumPixelSize),
+                  !Task.isCancelled else { return }
+            guard let self, self.editSession?.id == sessionID, let current = self.framingFrameTime,
+                  CMTimeCompare(current, time) == 0 else { return }
+            self.framingFrame = image
+        }
+    }
+
+    private func clearFramingFrame() {
+        framingFrameTask?.cancel()
+        framingFrameTask = nil
+        framingFrameTime = nil
+        framingFrame = nil
     }
 
     /// A grid result is applied only to the session it was loaded for.
@@ -1044,16 +1155,31 @@ final class ProjectEditorModel {
     @discardableResult
     func commitEditing() async -> Bool {
         guard canCommitEditing, let session = editSession else { return false }
-        guard session.hasChanges, let selection = session.selection else {
+        guard session.hasChanges else {
             endEditSession()
             return true
         }
+        let trims = session.hasTrimChanges, reframes = session.hasFramingChanges
         var updated = project
-        do { try updated.trimClip(id: session.clipID, start: selection.start, duration: selection.duration) } catch {
+        do {
+            if trims, let selection = session.selection {
+                try updated.trimClip(id: session.clipID, start: selection.start, duration: selection.duration)
+            }
+            if reframes {
+                let framing = session.framingGeometry.map { $0.framing(for: $0.rect(for: session.framing)) } ?? session.framing
+                try updated.reframeClip(id: session.clipID, framing: framing)
+            }
+        } catch {
             editorMessage = .changesNotSaved
             return false
         }
-        let completed = await runEdit(updated, selecting: session.clipID, transition: .push(.trim), label: "trim")
+        let kind: EditorHistoryEntry.Kind = trims && reframes ? .clipEdit : (trims ? .trim : .framing)
+        let completed: Bool
+        switch kind {
+        case .clipEdit: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "clip edit")
+        case .framing: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "framing")
+        default: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "trim")
+        }
         if completed || reconciliation != nil, editSession?.id == session.id { endEditSession() }
         return completed
     }
@@ -1072,6 +1198,7 @@ final class ProjectEditorModel {
         trimMediaTask = nil
         editSession = nil
         trimFilmstrip = []
+        clearFramingFrame()
     }
 
     // MARK: - Undo / Redo (ADR-038)
@@ -1298,6 +1425,7 @@ final class ProjectEditorModel {
         guard let scale = activeThumbnailScale, let clip = project.clips.first(where: { $0.id == clipID }) else { return nil }
         return ClipThumbnailRequest(
             clip: clip,
+            orientation: project.orientation,
             maximumPixelSize: ClipThumbnailPixelSize(points: Self.thumbnailPointSize, scale: scale)
         )
     }

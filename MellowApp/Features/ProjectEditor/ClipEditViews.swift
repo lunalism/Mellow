@@ -35,7 +35,7 @@ struct EditClipButton: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityIdentifier("editSelectedClip")
         .accessibilityLabel(L("편집"))
-        .accessibilityHint(L("선택한 클립의 길이를 조절하거나 삭제해요."))
+        .accessibilityHint(L("선택한 클립의 길이나 구도를 조절하거나 삭제해요."))
     }
 }
 
@@ -49,9 +49,21 @@ struct ClipEditPanel: View {
         VStack(spacing: 10) {
             if let session = model.editSession {
                 TrimInfoRow(model: model, session: session, trimPreview: trimPreview)
-                TrimFilmstrip(model: model, session: session, trimPreview: trimPreview)
-                    .frame(height: 64)
-                ClipEditToolRow(isTrimAvailable: session.canAdjust, canDelete: model.canDeleteEditingClip, delete: delete)
+                Group {
+                    if session.tool == .framing {
+                        FramingResetRow(model: model, session: session, pausePlayback: { trimPreview?.pause() })
+                    } else {
+                        TrimFilmstrip(model: model, session: session, trimPreview: trimPreview)
+                    }
+                }
+                .frame(height: 64)
+                ClipEditToolRow(tool: session.tool, isTrimAvailable: session.canAdjust, isFramingAvailable: session.canAdjustFraming,
+                                canDelete: model.canDeleteEditingClip, deleteHint: deleteHint(session),
+                                select: { tool in
+                                    trimPreview?.pause()
+                                    model.selectEditTool(tool)
+                                },
+                                delete: delete)
             }
         }
         .padding(.horizontal, 12)
@@ -59,6 +71,12 @@ struct ClipEditPanel: View {
         .background(EditorWorkspace.dock, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("clipEditPanel")
+    }
+
+    private func deleteHint(_ session: ClipEditSession) -> String {
+        if model.canDeleteEditingClip { return L("선택한 클립을 삭제해요. 실행 취소할 수 있어요.") }
+        return session.hasFramingChanges && !session.hasTrimChanges
+            ? L("구도 조절을 완료하거나 취소한 뒤 삭제할 수 있어요.") : L("길이 조절을 완료하거나 취소한 뒤 삭제할 수 있어요.")
     }
 }
 
@@ -244,23 +262,23 @@ private struct TrimFilmstrip: View {
     }
 }
 
-/// `✂ 길이 조절 | 🗑 삭제`. `길이 조절` is the active (and in this build only) tool — a selected indicator, not a
-/// mode switch. `삭제` deletes the Clip exactly like the old dock trash (no confirmation, Undo restores it), and
-/// is disabled while the Trim draft has changes (owner decision 2026-12-15).
+/// `✂ 길이 조절 | ⌗ 구도 조절 | 🗑 삭제` (Option C-1, 2026-12-16). The selected tool is Mellow orange; switching keeps
+/// both drafts. `삭제` deletes the Clip exactly like the old dock trash (no confirmation, Undo restores it), and is
+/// disabled while the Trim or framing draft has changes (owner decisions 2026-12-15 / 2026-12-16).
 private struct ClipEditToolRow: View {
+    let tool: ClipEditTool
     let isTrimAvailable: Bool
+    let isFramingAvailable: Bool
     let canDelete: Bool
+    let deleteHint: String
+    let select: (ClipEditTool) -> Void
     let delete: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            Label(L("길이 조절"), systemImage: "scissors")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isTrimAvailable ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.disabledText)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(isTrimAvailable ? .isSelected : [])
-                .accessibilityIdentifier("trimTool")
+            toolButton(.trim, title: L("길이 조절"), symbol: "scissors", isAvailable: isTrimAvailable, identifier: "trimTool")
+            Rectangle().fill(EditorWorkspace.hairline).frame(width: 1, height: 22).accessibilityHidden(true)
+            toolButton(.framing, title: L("구도 조절"), symbol: "crop", isAvailable: isFramingAvailable, identifier: "framingTool")
             Rectangle().fill(EditorWorkspace.hairline).frame(width: 1, height: 22).accessibilityHidden(true)
             Button(action: delete) {
                 Label(L("삭제"), systemImage: "trash")
@@ -273,8 +291,24 @@ private struct ClipEditToolRow: View {
             .disabled(!canDelete)
             .accessibilityIdentifier("deleteSelectedClip")
             .accessibilityLabel(L("클립 삭제"))
-            .accessibilityHint(canDelete ? L("선택한 클립을 삭제해요. 실행 취소할 수 있어요.") : L("길이 조절을 완료하거나 취소한 뒤 삭제할 수 있어요."))
+            .accessibilityHint(deleteHint)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func toolButton(_ value: ClipEditTool, title: String, symbol: String, isAvailable: Bool, identifier: String) -> some View {
+        let selected = tool == value
+        return Button { select(value) } label: {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(selected ? .semibold : .medium))
+                .foregroundStyle(!isAvailable ? EditorWorkspace.disabledText
+                                 : (selected ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.primaryText))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EditorTextButtonStyle())
+        .disabled(!isAvailable)
+        .accessibilityIdentifier(identifier)
+        .accessibilityAddTraits(selected && isAvailable ? .isSelected : [])
     }
 }

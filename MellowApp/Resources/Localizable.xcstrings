@@ -1803,6 +1803,57 @@
         }
       }
     },
+    "구도 조절": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Framing"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구도 조절"
+          }
+        }
+      }
+    },
+    "구도 조절을 완료하거나 취소한 뒤 삭제할 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish or cancel the framing to delete this clip."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구도 조절을 완료하거나 취소한 뒤 삭제할 수 있어요."
+          }
+        }
+      }
+    },
+    "구도 초기화": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset framing"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구도 초기화"
+          }
+        }
+      }
+    },
     "기기의 저장 공간을 확보한 후 다시 시도해주세요.": {
       "extractionState": "manual",
       "localizations": {
@@ -1816,6 +1867,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "기기의 저장 공간을 확보한 후 다시 시도해주세요."
+          }
+        }
+      }
+    },
+    "기본 구도": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default framing"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 구도"
           }
         }
       }
@@ -2449,19 +2517,19 @@
         }
       }
     },
-    "선택한 클립의 길이를 조절하거나 삭제해요.": {
+    "선택한 클립의 길이나 구도를 조절하거나 삭제해요.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trims or deletes the selected clip."
+            "value": "Trims, frames or deletes the selected clip."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택한 클립의 길이를 조절하거나 삭제해요."
+            "value": "선택한 클립의 길이나 구도를 조절하거나 삭제해요."
           }
         }
       }
@@ -2581,6 +2649,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행 취소하지 못했어요."
+          }
+        }
+      }
+    },
+    "아래로 옮기기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래로 옮기기"
           }
         }
       }
@@ -2806,6 +2891,23 @@
         }
       }
     },
+    "오른쪽으로 옮기기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move right"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오른쪽으로 옮기기"
+          }
+        }
+      }
+    },
     "완료": {
       "extractionState": "manual",
       "localizations": {
@@ -2823,6 +2925,23 @@
         }
       }
     },
+    "왼쪽으로 옮기기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move left"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "왼쪽으로 옮기기"
+          }
+        }
+      }
+    },
     "위나 아래로 쓸어서 조절해요.": {
       "extractionState": "manual",
       "localizations": {
@@ -2836,6 +2955,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "위나 아래로 쓸어서 조절해요."
+          }
+        }
+      }
+    },
+    "위나 아래로 쓸어서 확대하거나 축소해요. 동작 메뉴로 위치를 옮겨요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up or down to zoom in or out. Use the actions to move it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위나 아래로 쓸어서 확대하거나 축소해요. 동작 메뉴로 위치를 옮겨요."
+          }
+        }
+      }
+    },
+    "위로 옮기기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위로 옮기기"
           }
         }
       }
@@ -3129,6 +3282,23 @@
         }
       }
     },
+    "조절한 구도": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjusted framing"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조절한 구도"
+          }
+        }
+      }
+    },
     "준비 진행률": {
       "extractionState": "manual",
       "localizations": {
@@ -3193,6 +3363,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "짧은 영상이 제외되었어요"
+          }
+        }
+      }
+    },
+    "처음의 가운데 구도로 되돌려요. 완료를 눌러야 저장돼요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Returns to the original centered framing. Saved when you tap Done."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음의 가운데 구도로 되돌려요. 완료를 눌러야 저장돼요."
+          }
+        }
+      }
+    },
+    "초기화": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초기화"
           }
         }
       }
@@ -3278,6 +3482,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "클립 교체"
+          }
+        }
+      }
+    },
+    "클립 구도 조절": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip framing"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립 구도 조절"
+          }
+        }
+      }
+    },
+    "클립 구도를 조절했어요. 실행 취소할 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip framing adjusted. You can undo it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립 구도를 조절했어요. 실행 취소할 수 있어요."
           }
         }
       }
@@ -3384,6 +3622,23 @@
         }
       }
     },
+    "클립 편집": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip edit"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립 편집"
+          }
+        }
+      }
+    },
     "클립을 교체하지 못했어요": {
       "extractionState": "manual",
       "localizations": {
@@ -3465,6 +3720,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "클립을 추가하지 못했어요."
+          }
+        }
+      }
+    },
+    "클립을 편집했어요. 실행 취소할 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip edited. You can undo it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립을 편집했어요. 실행 취소할 수 있어요."
           }
         }
       }
@@ -3788,6 +4060,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "현재 프로젝트에서는 세로 영상을 바로 사용할 수 있어요."
+          }
+        }
+      }
+    },
+    "화면에 담길 영역": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visible area"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면에 담길 영역"
           }
         }
       }

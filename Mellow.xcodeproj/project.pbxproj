@@ -107,6 +107,7 @@
 		00000000000000000000024F /* ProjectCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014F /* ProjectCompositionTestDoubles.swift */; };
 		000000000000000000000240 /* ProjectEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000140 /* ProjectEditorModel.swift */; };
 		0000000000000000000002A6 /* ClipEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A6 /* ClipEditViews.swift */; };
+		000000000000000000002902 /* ClipFramingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001902 /* ClipFramingViews.swift */; };
 		000000000000000000000241 /* ProjectEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000141 /* ProjectEditorView.swift */; };
 		000000000000000000000242 /* ClipThumbnailStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000142 /* ClipThumbnailStrip.swift */; };
 		000000000000000000000245 /* ProjectsEntryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000145 /* ProjectsEntryModel.swift */; };
@@ -287,6 +288,7 @@
 		00000000000000000000014F /* ProjectCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCompositionTestDoubles.swift; sourceTree = "<group>"; };
 		000000000000000000000140 /* ProjectEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorModel.swift; sourceTree = "<group>"; };
 		0000000000000000000001A6 /* ClipEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditViews.swift; sourceTree = "<group>"; };
+		000000000000000000001902 /* ClipFramingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFramingViews.swift; sourceTree = "<group>"; };
 		000000000000000000000141 /* ProjectEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorView.swift; sourceTree = "<group>"; };
 		000000000000000000000142 /* ClipThumbnailStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipThumbnailStrip.swift; sourceTree = "<group>"; };
 		000000000000000000000145 /* ProjectsEntryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsEntryModel.swift; sourceTree = "<group>"; };
@@ -592,6 +594,7 @@
 			children = (
 				000000000000000000000140 /* ProjectEditorModel.swift */,
 				0000000000000000000001A6 /* ClipEditViews.swift */,
+				000000000000000000001902 /* ClipFramingViews.swift */,
 				000000000000000000000141 /* ProjectEditorView.swift */,
 				000000000000000000000142 /* ClipThumbnailStrip.swift */,
 				000000000000000000000145 /* ProjectsEntryModel.swift */,
@@ -967,6 +970,7 @@
 				00000000000000000000025A /* ClipThumbnailTestDoubles.swift in Sources */,
 				000000000000000000000240 /* ProjectEditorModel.swift in Sources */,
 				0000000000000000000002A6 /* ClipEditViews.swift in Sources */,
+				000000000000000000002902 /* ClipFramingViews.swift in Sources */,
 				000000000000000000000241 /* ProjectEditorView.swift in Sources */,
 				000000000000000000000242 /* ClipThumbnailStrip.swift in Sources */,
 				000000000000000000000245 /* ProjectsEntryModel.swift in Sources */,

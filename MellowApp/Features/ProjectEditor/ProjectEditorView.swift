@@ -109,6 +109,8 @@ struct ProjectEditorView: View {
     #endif
     /// Trim preview of the edit mode (Phase 7); nil only where no player is wanted.
     var trimPreview: TrimPreviewController? = nil
+    /// A finger is moving / resizing / pinching the Framing crop: the draft preview is rebuilt once it ends.
+    @State private var framingInteracting = false
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
@@ -131,7 +133,11 @@ struct ProjectEditorView: View {
                 // The edit mode offers only `삭제` for an unavailable Clip (owner decision 2026-12-15).
                 showsReplace: !editing,
                 player: editing ? trimPreview?.engine.player : preview?.engine.player,
-                showsVideo: editing ? showsTrimVideo : showsPreviewVideo
+                showsVideo: editing ? showsTrimVideo && !(isFramingPresented && model.framingFrame != nil) : showsPreviewVideo,
+                framingEditor: isFramingToolActive ? AnyView(
+                    ClipFramingEditor(model: model, image: model.framingFrame, isPlaying: trimPreview?.isPlaying == true,
+                                      pausePlayback: { trimPreview?.pause() }, isInteracting: $framingInteracting)
+                ) : nil
             )
             if editing {
                 ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip)
@@ -292,6 +298,23 @@ struct ProjectEditorView: View {
             guard model.editSession == nil else { return }
             preview?.update(plan: plan, selectedClipID: model.selectedClipID)
         }
+        // Framing (Phase 7 C-1): the paused frame under the crop follows the playhead; the playable composition
+        // follows the framing draft once a manipulation ends (never rebuilt per finger move).
+        .task(id: FramingFrameKey(sessionID: model.editSession?.id, presented: isFramingPresented,
+                                  time: trimPreview?.currentTime ?? .zero)) {
+            guard isFramingPresented, let trimPreview, let session = model.editSession, let selection = session.selection else { return }
+            let latest = CMTimeSubtract(selection.end.asCMTime, TrimPreviewController.halfFrame)
+            let time = CMTimeMaximum(selection.start.asCMTime, CMTimeMinimum(trimPreview.currentTime, latest))
+            model.loadFramingFrame(at: time, maximumPixelSize: ClipThumbnailPixelSize(width: 1080, height: 1920))
+        }
+        .onChange(of: model.editSession?.framing) { _, _ in
+            guard !framingInteracting else { return }
+            loadTrimPreview()
+        }
+        .onChange(of: framingInteracting) { _, interacting in
+            guard !interacting else { return }
+            loadTrimPreview()
+        }
         .onChange(of: model.editSession?.id) { _, sessionID in
             if sessionID == nil {
                 trimPreview?.suspend()
@@ -357,6 +380,15 @@ struct ProjectEditorView: View {
         }
     }
 
+    /// The `구도 조절` tool is shown for an adjustable Clip.
+    private var isFramingToolActive: Bool {
+        guard let session = model.editSession else { return false }
+        return session.tool == .framing && session.canAdjustFraming
+    }
+
+    /// The Framing editing presentation (whole source, crop, handles) is on screen: the tool is active and paused.
+    private var isFramingPresented: Bool { isFramingToolActive && trimPreview?.isPlaying != true }
+
     private var showsTrimVideo: Bool {
         guard let trimPreview, let session = model.editSession, !session.isClipUnavailable else { return false }
         return trimPreview.phase != .idle && trimPreview.phase != .failed
@@ -397,7 +429,9 @@ struct ProjectEditorView: View {
         guard let trimPreview, let session = model.editSession, !session.isClipUnavailable,
               let clip = model.project.clips.first(where: { $0.id == session.clipID }),
               let end = clip.acceptedEditableEnd, let selection = session.selection else { return }
-        trimPreview.load(clip: clip, orientation: model.project.orientation, editableEnd: end, draft: selection)
+        // The draft framing is previewed (Trim tool and Framing playback show the intended crop).
+        let draft = (try? clip.reframed(session.framing)) ?? clip
+        trimPreview.load(clip: draft, orientation: model.project.orientation, editableEnd: end, draft: selection)
     }
 
     private func cancelEditing() {
@@ -407,9 +441,12 @@ struct ProjectEditorView: View {
 
     private func commitEditing() {
         trimPreview?.pause()
+        let trims = model.editSession?.hasTrimChanges == true, reframes = model.editSession?.hasFramingChanges == true
         Task {
-            guard await model.commitEditing() else { return }
-            AccessibilityNotification.Announcement(L("클립 길이를 조절했어요. 실행 취소할 수 있어요.")).post()
+            guard await model.commitEditing(), trims || reframes else { return }
+            let message = trims && reframes ? L("클립을 편집했어요. 실행 취소할 수 있어요.")
+                : (trims ? L("클립 길이를 조절했어요. 실행 취소할 수 있어요.") : L("클립 구도를 조절했어요. 실행 취소할 수 있어요."))
+            AccessibilityNotification.Announcement(message).post()
         }
     }
 
@@ -438,6 +475,13 @@ struct ProjectEditorView: View {
             AccessibilityNotification.Announcement(L("%@ 다시 실행했어요.", kind?.description ?? L("편집"))).post()
         }
     }
+}
+
+/// Identity of the paused Framing frame load: the session, whether the Framing presentation is shown, the playhead.
+private struct FramingFrameKey: Equatable {
+    let sessionID: UUID?
+    let presented: Bool
+    let time: CMTime
 }
 
 /// Identity of one thumbnail load: the display scale and the active Clips' media and trim ranges
@@ -521,6 +565,8 @@ struct ProjectPreviewCanvas: View {
     var showsReplace = true
     var player: AVPlayer? = nil
     var showsVideo = false
+    /// Phase 7 Framing: the crop editor over the whole canvas area (the source may be wider than 9:16).
+    var framingEditor: AnyView? = nil
 
     private var mediaAspect: CGFloat {
         switch orientation {
@@ -555,6 +601,9 @@ struct ProjectPreviewCanvas: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("projectEditorPreview")
             .accessibilityLabel(accessibilityText)
+            if let framingEditor {
+                framingEditor
+            }
             if isSelectedClipUnavailable {
                 UnavailableClipShell(canReplace: canReplace, isReplacing: isReplacing, showsReplace: showsReplace, replace: replace)
             }

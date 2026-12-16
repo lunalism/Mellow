@@ -109,7 +109,12 @@ actor FakeClipThumbnailProvider: ClipThumbnailProviding {
 
     private static func result(_ outcome: Outcome, request: ClipThumbnailRequest) -> Result<CGImage, Error> {
         switch outcome {
-        case .image(let seed): return .success(SyntheticThumbnailImage.make(seed: seed, size: request.maximumPixelSize.cgSize))
+        case .image(let seed):
+            // A framed Clip shows the synthetic framing frame cropped like production, so a framing change is visible.
+            if request.framing != nil, let frame = SyntheticFramingFrame.image(size: CGSize(width: 1080, height: 1920), maximumPixelSize: request.decodePixelSize) {
+                return .success(request.cropped(frame))
+            }
+            return .success(SyntheticThumbnailImage.make(seed: seed, size: request.maximumPixelSize.cgSize))
         case .failure(let error): return .failure(error)
         }
     }

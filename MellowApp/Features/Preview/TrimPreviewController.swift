@@ -49,13 +49,15 @@ final class TrimPreviewController: PreviewPlaybackEngineDelegate {
 
     // MARK: Input
 
-    /// Loads `clip` over `0 ..< editableEnd` and shows the start of `draft`. A different Clip / range rebuilds.
+    /// Loads `clip` over `0 ..< editableEnd` and shows the start of `draft`. A different Clip / range rebuilds; the
+    /// same Clip with only a new framing draft (Phase 7 Framing) rebuilds in place and keeps the playhead.
     func load(clip: VlogClip, orientation: ProjectOrientation, editableEnd: MediaTime, draft: ClipTrimSelection) {
         let request = PreviewCompositionRequest(projectID: clip.projectID, orientation: orientation,
                                                 clips: [PreviewSourceClip(clip: clip, rangeStart: .zero, rangeDuration: editableEnd)])
         selection = Self.range(draft)
         guard request != self.request else { return }
-        currentTime = selection.start
+        let reframesSameClip = self.request?.clips.first.map { $0.clipID == clip.id && $0.trimDuration == editableEnd } ?? false
+        if !reframesSameClip || !CMTimeRangeContainsTime(selection, time: currentTime) { currentTime = selection.start }
         startBuild(request)
     }
 

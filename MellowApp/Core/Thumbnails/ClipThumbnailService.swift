@@ -22,22 +22,49 @@ struct ClipThumbnailPixelSize: Hashable, Sendable {
 
 /// Identity of one Editor thumbnail. Everything that changes the produced image is part of the key —
 /// Project and Clip identity, the committed media reference, the effective trim range (which picks
-/// the representative frame) and the pixel budget. Never an array index (ARCHITECTURE §56 / ADR-021).
+/// the representative frame), the framing (which picks the crop), the output aspect and the pixel budget.
+/// Never an array index (ARCHITECTURE §56 / ADR-021).
 struct ClipThumbnailRequest: Hashable, Sendable {
     let projectID: UUID
     let clipID: UUID
     let mediaRelativePath: RelativeMediaPath
     let trimStart: MediaTime
     let trimDuration: MediaTime
+    /// Phase 7 Framing: a non-default framing crops the thumbnail to the Clip's output crop; nil keeps the
+    /// unchanged whole frame (the cell's aspect-fill shows the same centred Fill + Crop as before).
+    let framing: ClipFraming?
+    let orientation: ProjectOrientation
     let maximumPixelSize: ClipThumbnailPixelSize
 
-    init(clip: VlogClip, maximumPixelSize: ClipThumbnailPixelSize) {
+    init(clip: VlogClip, orientation: ProjectOrientation = .portrait9x16, maximumPixelSize: ClipThumbnailPixelSize) {
         projectID = clip.projectID
         clipID = clip.id
         mediaRelativePath = clip.mediaRelativePath
         trimStart = clip.trimStart
         trimDuration = clip.trimDuration
+        framing = clip.framing
+        self.orientation = orientation
         self.maximumPixelSize = maximumPixelSize
+    }
+
+    /// The pixel budget asked of the decoder: enlarged by the framing magnification (at most 4×) so the cropped
+    /// region still fills the requested budget.
+    var decodePixelSize: ClipThumbnailPixelSize {
+        guard let framing, framing.scale.isFinite, framing.scale > 1 else { return maximumPixelSize }
+        let factor = min(4, framing.scale)
+        return ClipThumbnailPixelSize(width: Int((Double(maximumPixelSize.width) * factor).rounded(.up)),
+                                      height: Int((Double(maximumPixelSize.height) * factor).rounded(.up)))
+    }
+
+    /// The decoded oriented frame cropped to this request's framing (same geometry as the composition); the frame
+    /// itself when there is no framing.
+    func cropped(_ image: CGImage) -> CGImage {
+        guard let framing,
+              let geometry = ClipFramingGeometry(sourceSize: CGSize(width: image.width, height: image.height), orientation: orientation)
+        else { return image }
+        let crop = geometry.rect(for: framing).integral.intersection(geometry.bounds)
+        guard !crop.isEmpty else { return image }
+        return image.cropping(to: crop) ?? image
     }
 
     /// Source time of the representative frame for this request.
@@ -79,8 +106,8 @@ protocol ClipThumbnailGenerating: Sendable {
 }
 
 /// Production generation through `AVAssetImageGenerator`: preferred track transform applied (portrait
-/// media renders upright), aspect-preserving downscale to the request's pixel budget, no cropping and
-/// no Project framing baked in — the media itself is untouched.
+/// media renders upright), aspect-preserving downscale to the request's pixel budget and — only for a Clip
+/// with a framing — the in-memory crop to its output region. The media itself is untouched.
 struct AVAssetClipThumbnailGenerator: ClipThumbnailGenerating {
     func generate(from url: URL, request: ClipThumbnailRequest) async throws -> CGImage {
         let asset = AVURLAsset(url: url)
@@ -97,7 +124,7 @@ struct AVAssetClipThumbnailGenerator: ClipThumbnailGenerating {
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = request.maximumPixelSize.cgSize
+        generator.maximumSize = request.decodePixelSize.cgSize
         // Loose tolerances let AVFoundation return the nearest decoded frame rather than scanning to
         // an exact time; the rule is "a frame near the effective midpoint", not a sample-exact seek.
         let tolerance = CMTime(seconds: 0.25, preferredTimescale: 600)
@@ -105,7 +132,7 @@ struct AVAssetClipThumbnailGenerator: ClipThumbnailGenerating {
         generator.requestedTimeToleranceAfter = tolerance
         do {
             let (image, _) = try await generator.image(at: request.representativeTime)
-            return image
+            return request.cropped(image)
         } catch is CancellationError {
             throw ClipThumbnailError.cancelled
         } catch {

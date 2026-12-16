@@ -709,4 +709,6 @@ enum EditorWorkspace {
     /// Disabled TEXT on the dock / canvas: dimmer than `secondaryText`, still ≥ 4.5:1 on the dock surface (glyph-only
     /// controls keep `hairline`).
     static let disabledText = Color(white: 0.55)
+    /// Framing centre guide (Phase 7 Option C-1): a subtle mint, the colour planned for caption alignment guides.
+    static let framingGuide = Color(red: 0.42, green: 0.90, blue: 0.76)
 }
