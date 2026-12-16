@@ -1242,6 +1242,128 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// Sets the open caption's `불투명도` slider (10–100 %) and returns the value it reports.
+    @MainActor
+    @discardableResult
+    private func setOpacity(_ app: XCUIApplication, _ percent: Int, file: StaticString = #filePath, line: UInt = #line) -> Int {
+        let slider = app.sliders["captionOpacitySlider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), file: file, line: line)
+        // Drag the thumb itself: UISlider's track is inset by half the thumb (about 14 pt) on each side.
+        func current() -> Int { Int((slider.value as? String ?? "").replacingOccurrences(of: "%", with: "")) ?? -1 }
+        func x(for value: Int) -> CGFloat {
+            let inset: CGFloat = 14
+            return inset + CGFloat(value - 10) / 90 * (slider.frame.width - 2 * inset)
+        }
+        var reported = current()
+        for _ in 0..<4 where abs(reported - percent) > 1 {
+            let origin = slider.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: x(for: reported), dy: slider.frame.height / 2))
+            let to = origin.withOffset(CGVector(dx: x(for: percent), dy: slider.frame.height / 2))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+            let settled = NSPredicate { _, _ in true }
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 0.3)
+            reported = current()
+        }
+        // A synthesized drag can land a few percent off (the grab point on the thumb varies, more so on the 390 pt
+        // width); exact values and clamping are unit-tested, so this only checks the slider moved near the target.
+        XCTAssertLessThanOrEqual(abs(reported - percent), 8, "slider near \(percent) %, reports \(reported) %", file: file, line: line)
+        return reported
+    }
+
+    /// Captures the opacity and font-picker review set (ADR-056 Revision 2) in the current app language and checks the
+    /// values survive 적용, 완료 and reopening; nothing is left behind.
+    @MainActor
+    private func captureCaptionOpacity(_ app: XCUIApplication, prefix: String, label: String) throws {
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 1)
+        app.buttons["captionsTool"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        addCaption(app, "TOKYO", font: "boldGothic", size: "large")
+        app.buttons["captionRow_0"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5))
+        app.buttons["captionCategory_color"].tap()
+        let slider = app.sliders["captionOpacitySlider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertEqual(slider.value as? String, "100%", "a new caption is fully opaque")
+        XCTAssertEqual(slider.label, label)
+        XCTAssertTrue(app.staticTexts[label].exists, "the visible label")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'captionColor_'")).count, 8, "all eight colours stay")
+        try auditAndCapture(app, name: "\(prefix)-color-100")
+        for value in [60, 30, 10] {
+            setOpacity(app, value)
+            capture(app, name: "\(prefix)-color-\(value)")
+        }
+        let tokyo = setOpacity(app, 45)
+        app.buttons["captionCategory_size"].tap()
+        app.buttons["captionCategory_color"].tap()
+        XCTAssertEqual(slider.value as? String, "\(tokyo)%", "switching style tabs keeps it")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        capture(app, name: "\(prefix)-tokyo-faded")
+
+        // A multilingual caption with a thick white outline at a different opacity.
+        addCaption(app, "도쿄 東京 Tokyo 🙂", size: "medium")
+        app.buttons["captionRow_1"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5))
+        app.buttons["captionCategory_stroke"].tap()
+        app.buttons["captionStroke_white"].tap()
+        app.buttons["captionStrokeWidth_thick"].tap()
+        app.buttons["captionCategory_color"].tap()
+        app.buttons["captionColor_sky"].tap()
+        let mixed = setOpacity(app, 75)
+        capture(app, name: "\(prefix)-multilingual-outline")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        capture(app, name: "\(prefix)-two-opacities")
+
+        app.buttons["captionRow_0"].tap()
+        app.buttons["captionCategory_font"].tap()
+        XCTAssertTrue(app.buttons["captionFont_rounded"].waitForExistence(timeout: 5))
+        let tiles = ["gothic", "rounded", "serif", "handwriting", "boldGothic"].map { app.buttons["captionFont_\($0)"].frame }
+        XCTAssertEqual(Set(tiles.map { Int($0.minY.rounded()) }).count, 1, "five tiles in one row")
+        XCTAssertEqual(Set(tiles.map { Int($0.height.rounded()) }).count, 1)
+        capture(app, name: "\(prefix)-font-picker")
+        app.buttons["captionCancel"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled, "one 완료 = one Undo step")
+        capture(app, name: "\(prefix)-editor-preview")
+
+        // Reopen: each caption kept its own value.
+        openClipEdit(app, position: 1)
+        app.buttons["captionsTool"].tap()
+        for (row, value) in [(0, tokyo), (1, mixed)] {
+            app.buttons["captionRow_\(row)"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5))
+            app.buttons["captionCategory_color"].tap()
+            XCTAssertEqual(app.sliders["captionOpacitySlider"].value as? String, "\(value)%", "row \(row) after reopening")
+            app.buttons["captionCancel"].tap()
+            XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        }
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        app.buttons["editorUndo"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testCaptionOpacityAndFontPicker() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        try captureCaptionOpacity(app, prefix: "opacity", label: "불투명도")
+    }
+
+    @MainActor
+    func testCaptionOpacityInEnglish() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
+        app.launch()
+        try captureCaptionOpacity(app, prefix: "opacity-en", label: "Opacity")
+    }
+
     /// The `자막` tool in English (ADR-051): tool row, list, nested editor and style labels are localized.
     @MainActor
     func testCaptionsToolIsLocalizedInEnglish() throws {
