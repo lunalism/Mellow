@@ -2426,6 +2426,11 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - Phase 7은 Trim만 In Progress이며 Framing · Clip Text가 남아 있으므로 Phase 7 Exit은 아직 아니다; Phase 6과 Phase 8도 닫지 않는다.
 - 소유자 iPhone 12 확인(2026-12-16, Phase 7 Trim Debug Build, 덮어쓰기 설치, 기존 Project와 미디어 보존 확인): Trim Handle 조작과 선택 구간 재생은 정상이고 현재 편집 화면 구성은 만족스럽다(저장 없는 Part A 확인).
   - 아직 결과가 없는 Part A 항목(Filmstrip 로딩 속도, 삭제 비활성, 최소 0.1초, 취소 후 복귀, 24 fps Clip의 Handle 단위, 백그라운드 · 오디오 중단)은 열려 있다; 수동 VoiceOver 확인은 계속 보류한다.
+- 소유자 iPhone 12 Part B 확인(2026-12-16, 승인된 9-Clip 기기 Project의 Clip 5, 소유자가 직접 조작): PASS.
+  - Trim 저장: 시작 · 끝 · 길이가 모두 30 fps Frame 경계에 저장되었고(약 0.5–3.2초, 표시 2.7초), `editableEnd`는 줄어든 범위가 아니라 원래 받아들여진 전체 범위로 기록되었으며 Project 길이와 Thumbnail이 함께 바뀌었다.
+  - Undo / Redo가 각각 저장되었고, 전체 재생에서 줄어든 Clip 5가 앞 · 뒤 경계 모두 검은 Frame이나 소리 끊김 없이 재생되었으며, 앱을 완전히 종료하고 다시 열어도 값이 유지되었다.
+  - 다시 Trim해 원래 범위로 되돌리자 시작과 길이가 원래 값과 유리수로 정확히 같아졌고(저장 표현의 분모만 다름) Project 길이도 원래와 같아졌다; 끝 Handle은 `editableEnd`를 넘지 못했다.
+  - 모든 단계에서 미디어 파일은 바이트 단위로 같았고 다른 Project의 기록은 바뀌지 않았다(비공개 기기 증거 기록); 실제 Normalization 여백이 있는 Clip의 Re-trim 경계는 Simulator Test로만 확인했다.
 
 ## Implementation Tasks
 
