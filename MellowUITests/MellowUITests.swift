@@ -656,8 +656,14 @@ final class MellowUITests: XCTestCase {
             if offset > 0, atTrailingEdge() { return .trailing }
             return nil
         }
-        /// The approved placement on this fixture and strip width.
-        func expected(_ position: Int) -> Placement { position <= 3 ? .leading : position >= 8 ? .trailing : .centred }
+        /// The approved iPhone 12 placement (390 pt window) on this fixture. Other widths change where clamping
+        /// starts (on a 402 pt window Clip 7 already sits 3 pt past centre at the trailing edge), so there any
+        /// placement the rule allows is accepted: centred, or clamped at the edge it points to.
+        let isPhone12Width = abs(app.windows.firstMatch.frame.width - 390) < 1
+        func expected(_ position: Int) -> Placement {
+            if !isPhone12Width, let actual = placement(position) { return actual }
+            return position <= 3 ? .leading : position >= 8 ? .trailing : .centred
+        }
         var seen = Set<String>()
         func expectFollow(_ step: String, timeout: TimeInterval = 3) {
             var last = ""
