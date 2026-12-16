@@ -14,6 +14,7 @@
 		000000000000000000000205 /* MellowDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000105 /* MellowDesignSystem.swift */; };
 		000000000000000000000206 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000106 /* Assets.xcassets */; };
 		0000000000000000000002F1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F1 /* Localizable.xcstrings */; };
+		000000000000000000002909 /* CaptionFonts in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001909 /* CaptionFonts */; };
 		0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F2 /* InfoPlist.xcstrings */; };
 		000000000000000000000207 /* MellowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000107 /* MellowTests.swift */; };
 		000000000000000000000208 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000109 /* XCTest.framework */; };
@@ -156,6 +157,7 @@
 		000000000000000000000297 /* PreviewComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000197 /* PreviewComposition.swift */; };
 		000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000198 /* VideoCompositionBuilder.swift */; };
 		000000000000000000002905 /* ClipCaptionLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001905 /* ClipCaptionLayout.swift */; };
+		000000000000000000002908 /* ClipCaptionTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001908 /* ClipCaptionTypography.swift */; };
 		000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000199 /* PreviewMediaUsageRegistry.swift */; };
 		00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019A /* PreviewCompositionTestDoubles.swift */; };
 		00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019B /* PreviewPlaybackEngine.swift */; };
@@ -198,6 +200,8 @@
 		000000000000000000000105 /* MellowDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowDesignSystem.swift; sourceTree = "<group>"; };
 		000000000000000000000106 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0000000000000000000001F1 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		000000000000000000001909 /* CaptionFonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CaptionFonts; sourceTree = "<group>"; };
+		00000000000000000000190A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		0000000000000000000001F2 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		000000000000000000000107 /* MellowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowTests.swift; sourceTree = "<group>"; };
 		000000000000000000000108 /* MellowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowUITests.swift; sourceTree = "<group>"; };
@@ -342,6 +346,7 @@
 		000000000000000000000197 /* PreviewComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewComposition.swift; sourceTree = "<group>"; };
 		000000000000000000000198 /* VideoCompositionBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCompositionBuilder.swift; sourceTree = "<group>"; };
 		000000000000000000001905 /* ClipCaptionLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionLayout.swift; sourceTree = "<group>"; };
+		000000000000000000001908 /* ClipCaptionTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionTypography.swift; sourceTree = "<group>"; };
 		000000000000000000000199 /* PreviewMediaUsageRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewMediaUsageRegistry.swift; sourceTree = "<group>"; };
 		00000000000000000000019A /* PreviewCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCompositionTestDoubles.swift; sourceTree = "<group>"; };
 		00000000000000000000019B /* PreviewPlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPlaybackEngine.swift; sourceTree = "<group>"; };
@@ -416,6 +421,7 @@
 				000000000000000000000314 /* Core */,
 				00000000000000000000031C /* DesignSystem */,
 				00000000000000000000031D /* Resources */,
+				00000000000000000000190A /* Info.plist */,
 			);
 			path = MellowApp;
 			sourceTree = "<group>";
@@ -790,6 +796,7 @@
 				0000000000000000000001F2 /* InfoPlist.xcstrings */,
 				000000000000000000000150 /* LaunchScreen.storyboard */,
 				0000000000000000000001F1 /* Localizable.xcstrings */,
+				000000000000000000001909 /* CaptionFonts */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -817,6 +824,7 @@
 				000000000000000000000199 /* PreviewMediaUsageRegistry.swift */,
 				000000000000000000000198 /* VideoCompositionBuilder.swift */,
 				000000000000000000001905 /* ClipCaptionLayout.swift */,
+				000000000000000000001908 /* ClipCaptionTypography.swift */,
 				000000000000000000000197 /* PreviewComposition.swift */,
 			);
 			path = Preview;
@@ -928,6 +936,7 @@
 				000000000000000000000206 /* Assets.xcassets in Resources */,
 				0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */,
 				0000000000000000000002F1 /* Localizable.xcstrings in Resources */,
+				000000000000000000002909 /* CaptionFonts in Resources */,
 				000000000000000000000250 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -948,6 +957,7 @@
 				000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */,
 				000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */,
 				000000000000000000002905 /* ClipCaptionLayout.swift in Sources */,
+				000000000000000000002908 /* ClipCaptionTypography.swift in Sources */,
 				000000000000000000000297 /* PreviewComposition.swift in Sources */,
 				00000000000000000000022F /* CameraControls.swift in Sources */,
 				000000000000000000000231 /* RecordingPolicy.swift in Sources */,
@@ -1168,6 +1178,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = T394S9X9HC;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MellowApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mellow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mellow needs access to the camera to record your vlog clips.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mellow records sound with your clips when the microphone is allowed. Clips are silent otherwise.";
@@ -1191,6 +1202,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = T394S9X9HC;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MellowApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mellow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mellow needs access to the camera to record your vlog clips.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mellow records sound with your clips when the microphone is allowed. Clips are silent otherwise.";

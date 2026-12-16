@@ -25,6 +25,15 @@ struct ClipCaptionLayout {
         let drawX: CGFloat
         /// The glyph outlines (y-down, positioned relative to the block centre); nil glyphs (emoji) are skipped.
         let outline: CGPath
+        /// UTF-16 offset of this line's paragraph in `caption.text` (Core Text run ranges are paragraph-relative).
+        let textOffset: Int
+    }
+
+    /// One shaped Core Text run: the UTF-16 range of `caption.text` it draws and the face actually used
+    /// (after Core Text's own fallback). Tests read this to prove which face drew which script.
+    struct ShapedRun: Equatable {
+        let range: NSRange
+        let postScriptName: String
     }
 
     let caption: ClipCaption
@@ -52,29 +61,83 @@ struct ClipCaptionLayout {
 
     // MARK: Layout
 
-    init(caption: ClipCaption, frameSize: CGSize) {
+    /// The placement-independent part of a layout (text, style, frame size): shaped once and reused while a caption
+    /// is dragged and on every playback frame.
+    private final class Shape {
+        let typesetScale: CGFloat, fontSize: CGFloat, strokeWidth: CGFloat
+        let lines: [Line]
+        let boxHalfWidth: CGFloat, boxHalfHeight: CGFloat, minX: CGFloat, minY: CGFloat
+        init(typesetScale: CGFloat, fontSize: CGFloat, strokeWidth: CGFloat, lines: [Line], boxHalfWidth: CGFloat,
+             boxHalfHeight: CGFloat, minX: CGFloat, minY: CGFloat) {
+            self.typesetScale = typesetScale; self.fontSize = fontSize; self.strokeWidth = strokeWidth; self.lines = lines
+            self.boxHalfWidth = boxHalfWidth; self.boxHalfHeight = boxHalfHeight; self.minX = minX; self.minY = minY
+        }
+    }
+    nonisolated(unsafe) private static let shapes: NSCache<NSString, Shape> = {
+        let cache = NSCache<NSString, Shape>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    init(caption: ClipCaption, frameSize: CGSize, faces: ClipCaptionTypefaces = .approved) {
         self.caption = caption
         self.frameSize = frameSize
+        let style = caption.style
+        // Only the product face table is cached; a test table is always shaped afresh.
+        let key = faces == .approved ? "\(caption.text)\u{0}\(style.font.rawValue)|\(style.color.rawValue)|\(style.stroke?.rawValue ?? "-")|\(style.strokeWidth.rawValue)|\(style.size.rawValue)|\(Double(frameSize.width))x\(Double(frameSize.height))" as NSString : nil
+        let shape: Shape
+        if let key, let hit = Self.shapes.object(forKey: key) {
+            shape = hit
+        } else {
+            shape = Self.shape(text: caption.text, style: style, frameSize: frameSize, faces: faces)
+            if let key { Self.shapes.setObject(shape, forKey: key) }
+        }
+        typesetScale = shape.typesetScale
+        fontSize = shape.fontSize
+        strokeWidth = shape.strokeWidth
+        lines = shape.lines
+        boxHalfWidth = shape.boxHalfWidth
+        boxHalfHeight = shape.boxHalfHeight
+        minX = shape.minX
+        minY = shape.minY
+        let width = Self.typesetWidth, height = max(frameSize.height, 1) / shape.typesetScale
+        let placement = caption.placement
+        let x = Self.target(half: shape.boxHalfWidth / shape.typesetScale, span: width, low: minX, anchor: placement.alignX) ?? CGFloat(placement.centerX)
+        let y = Self.target(half: shape.boxHalfHeight / shape.typesetScale, span: height, low: minY, anchor: placement.alignY) ?? CGFloat(placement.centerY)
+        center = CGPoint(x: min(max(x, minX), 1 - minX) * frameSize.width, y: min(max(y, minY), 1 - minY) * frameSize.height)
+    }
+
+    /// The faces Core Text actually used, run by run, with ranges in `caption.text`.
+    var shapedRuns: [ShapedRun] {
+        lines.flatMap { line in
+            (CTLineGetGlyphRuns(line.line) as? [CTRun] ?? []).compactMap { run -> ShapedRun? in
+                let attributes = CTRunGetAttributes(run) as NSDictionary
+                guard let value = attributes[kCTFontAttributeName] else { return nil }
+                let range = CTRunGetStringRange(run)
+                return ShapedRun(range: NSRange(location: line.textOffset + range.location, length: range.length),
+                                 postScriptName: CTFontCopyPostScriptName(value as! CTFont) as String)
+            }
+        }
+    }
+
+    private static func shape(text: String, style: ClipCaptionStyle, frameSize: CGSize, faces: ClipCaptionTypefaces) -> Shape {
         let scale = max(frameSize.width, 1) / Self.typesetWidth
-        typesetScale = scale
         // Everything below is in typeset space; outputs are scaled back to the frame at the end.
         let width = Self.typesetWidth, height = max(frameSize.height, 1) / scale
         let unit = width / Self.referenceWidth
-        var fontSize = 20.6 * Self.sizeFactor(caption.style.size) * width / 300
-        var typeset = Self.typeset(caption.text, style: caption.style, fontSize: fontSize, wrapWidth: 0.88 * width)
+        var fontSize = 20.6 * Self.sizeFactor(style.size) * width / 300
+        var typeset = Self.typeset(text, style: style, fontSize: fontSize, wrapWidth: 0.88 * width, faces: faces)
         while CGFloat(typeset.count) * fontSize * 1.36 > height * 0.31, fontSize > 11 * unit {
             fontSize = max(11 * unit, fontSize - 0.4 * unit)
-            typeset = Self.typeset(caption.text, style: caption.style, fontSize: fontSize, wrapWidth: 0.88 * width)
+            typeset = Self.typeset(text, style: style, fontSize: fontSize, wrapWidth: 0.88 * width, faces: faces)
         }
-        self.fontSize = fontSize * scale
-        let stroke = caption.style.stroke == nil ? 0 : Self.strokeFactor(caption.style.strokeWidth) * fontSize
-        strokeWidth = stroke * scale
+        let stroke = style.stroke == nil ? 0 : Self.strokeFactor(style.strokeWidth) * fontSize
 
         // Rows (prototype `placeText`): each line's ink is centred horizontally; vertical ink bounds give the box.
         let step = fontSize * 1.36
-        struct Row { let line: CTLine; let ink: CGRect; let y: CGFloat; let outline: CGPath }
+        struct Row { let line: CTLine; let ink: CGRect; let y: CGFloat; let outline: CGPath; let offset: Int }
         var rows: [Row] = []
-        for (index, line) in typeset.enumerated() {
+        for (index, (line, offset)) in typeset.enumerated() {
             let (outline, hasUnoutlinedGlyphs) = Self.outline(of: line)
             var ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
             if hasUnoutlinedGlyphs {
@@ -83,30 +146,25 @@ struct ClipCaptionLayout {
                     : ink.union(CTLineGetBoundsWithOptions(line, .excludeTypographicLeading))
             }
             let ascent = ink.isNull || ink.isEmpty ? 0 : ink.maxY, descent = ink.isNull || ink.isEmpty ? 0 : -ink.minY
-            rows.append(Row(line: line, ink: ink, y: CGFloat(index) * step + (ascent - descent) * 0.5, outline: outline))
+            rows.append(Row(line: line, ink: ink, y: CGFloat(index) * step + (ascent - descent) * 0.5, outline: outline, offset: offset))
         }
         let inked = rows.filter { !$0.ink.isNull && !$0.ink.isEmpty }
         let half = inked.map { $0.ink.width / 2 + stroke / 2 }.max() ?? 0
         let top = inked.map { $0.y - $0.ink.maxY - stroke / 2 }.min() ?? 0
         let bottom = inked.map { $0.y - $0.ink.minY + stroke / 2 }.max() ?? 0
         let middle = (top + bottom) / 2
-        lines = rows.map { row in
+        let lines = rows.map { row in
             let drawX = row.ink.isNull || row.ink.isEmpty ? 0 : -row.ink.midX
             let baseline = row.y - middle
             var place = CGAffineTransform(translationX: drawX, y: baseline)
-            return Line(line: row.line, baselineY: baseline, drawX: drawX, outline: row.outline.copy(using: &place) ?? row.outline)
+            return Line(line: row.line, baselineY: baseline, drawX: drawX, outline: row.outline.copy(using: &place) ?? row.outline,
+                        textOffset: row.offset)
         }
 
         let boxHalfWidth = max(18 * unit, half + 7 * unit), boxHalfHeight = (bottom - top) / 2 + 5 * unit
-        self.boxHalfWidth = boxHalfWidth * scale
-        self.boxHalfHeight = boxHalfHeight * scale
         let minX = min(0.5, (boxHalfWidth + 3 * unit) / width), minY = min(0.5, (boxHalfHeight + 7 * unit) / height)
-        self.minX = minX
-        self.minY = minY
-        let placement = caption.placement
-        let x = Self.target(half: boxHalfWidth, span: width, low: minX, anchor: placement.alignX) ?? CGFloat(placement.centerX)
-        let y = Self.target(half: boxHalfHeight, span: height, low: minY, anchor: placement.alignY) ?? CGFloat(placement.centerY)
-        center = CGPoint(x: min(max(x, minX), 1 - minX) * frameSize.width, y: min(max(y, minY), 1 - minY) * frameSize.height)
+        return Shape(typesetScale: scale, fontSize: fontSize * scale, strokeWidth: stroke * scale, lines: lines,
+                     boxHalfWidth: boxHalfWidth * scale, boxHalfHeight: boxHalfHeight * scale, minX: minX, minY: minY)
     }
 
     /// The normalized centre that puts the box's `anchor` edge (or centre) on the frame's centreline, when allowed.
@@ -132,22 +190,7 @@ struct ClipCaptionLayout {
         }
     }
 
-    // MARK: Fonts & colours (ADR-056 substitutions)
-
-    static func font(_ font: ClipCaptionFont, size: CGFloat) -> UIFont {
-        func system(_ weight: UIFont.Weight, design: UIFontDescriptor.SystemDesign? = nil) -> UIFont {
-            let base = UIFont.systemFont(ofSize: size, weight: weight)
-            guard let design, let descriptor = base.fontDescriptor.withDesign(design) else { return base }
-            return UIFont(descriptor: descriptor, size: size)
-        }
-        switch font {
-        case .gothic: return system(.semibold)
-        case .rounded: return system(.bold, design: .rounded)
-        case .serif: return system(.bold, design: .serif)
-        case .handwriting: return UIFont(name: "Noteworthy-Bold", size: size) ?? system(.medium, design: .rounded)
-        case .boldGothic: return system(.heavy)
-        }
-    }
+    // MARK: Colours
 
     static func color(_ color: ClipCaptionColor) -> CGColor {
         switch color {
@@ -182,18 +225,17 @@ struct ClipCaptionLayout {
 
     // MARK: Typesetting
 
-    /// Lines of `text`: explicit line breaks kept, each paragraph wrapped at `wrapWidth` (words first, then
-    /// grapheme clusters for an unbreakable run — Core Text's line breaking).
-    private static func typeset(_ text: String, style: ClipCaptionStyle, fontSize: CGFloat, wrapWidth: CGFloat) -> [CTLine] {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font(style.font, size: fontSize),
-            .foregroundColor: UIColor(cgColor: color(style.color)),
-        ]
-        var lines: [CTLine] = []
-        for paragraph in text.components(separatedBy: .newlines) {
-            let string = NSAttributedString(string: paragraph, attributes: attributes)
+    /// Lines of `text` with the UTF-16 offset of their paragraph: explicit line breaks kept (each newline character
+    /// ends a paragraph), each paragraph resolved into its faces (`ClipCaptionTypography`) and wrapped at
+    /// `wrapWidth` (words first, then grapheme clusters for an unbreakable run — Core Text's line breaking).
+    private static func typeset(_ text: String, style: ClipCaptionStyle, fontSize: CGFloat, wrapWidth: CGFloat,
+                                faces: ClipCaptionTypefaces) -> [(CTLine, Int)] {
+        let colour: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor(cgColor: color(style.color))]
+        var lines: [(CTLine, Int)] = []
+        for (paragraph, offset) in paragraphs(text) {
+            let string = ClipCaptionTypography.attributed(paragraph, font: style.font, size: fontSize, faces: faces, extra: colour)
             guard string.length > 0 else {
-                lines.append(CTLineCreateWithAttributedString(string))
+                lines.append((CTLineCreateWithAttributedString(string), offset))
                 continue
             }
             let typesetter = CTTypesetterCreateWithAttributedString(string)
@@ -204,11 +246,24 @@ struct ClipCaptionLayout {
                 count = max(count, 1)
                 let range = CFRange(location: start, length: count)
                 // A wrapped line's trailing whitespace has no ink, so it never shifts the centring.
-                lines.append(CTTypesetterCreateLine(typesetter, range))
+                lines.append((CTTypesetterCreateLine(typesetter, range), offset))
                 start += count
             }
         }
         return lines
+    }
+
+    /// `text` split at every newline character (as `components(separatedBy: .newlines)`), with UTF-16 offsets.
+    private static func paragraphs(_ text: String) -> [(String, Int)] {
+        let units = Array(text.utf16)
+        var result: [(String, Int)] = []
+        var start = 0
+        for (index, unit) in units.enumerated() where [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029].contains(unit) {
+            result.append((String(decoding: units[start..<index], as: UTF16.self), start))
+            start = index + 1
+        }
+        result.append((String(decoding: units[start...], as: UTF16.self), start))
+        return result
     }
 
     /// The glyph outlines of `line` with its baseline origin at zero (y-down); glyphs without an outline (colour

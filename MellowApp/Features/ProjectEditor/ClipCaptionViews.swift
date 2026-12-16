@@ -1,4 +1,5 @@
 import CoreMedia
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -357,7 +358,7 @@ struct CaptionListContent: View {
                 model.beginEditingCaption(id: caption.id)
             } label: {
                 HStack(spacing: 10) {
-                    CaptionStyleSample(style: caption.style)
+                    CaptionStyleSample(text: caption.text, style: caption.style)
                     Text(caption.text.replacingOccurrences(of: "\n", with: " "))
                         .font(.subheadline)
                         .foregroundStyle(EditorWorkspace.primaryText)
@@ -455,14 +456,27 @@ struct CaptionListContent: View {
     }
 }
 
-/// `Aa` in the caption's font and text colour on a dark tile.
+/// The row badge (ADR-056 R1): `가`, `Aa`, `あ` or `12` from the caption's first supported letter, drawn in that
+/// caption's face for the script and in its text colour on a dark tile. Decorative: the row label carries the text.
 struct CaptionStyleSample: View {
+    let text: String
     let style: ClipCaptionStyle
 
     var body: some View {
-        Text("Aa")
-            .font(Font(ClipCaptionLayout.font(style.font, size: 17)))
-            .foregroundStyle(Color(cgColor: ClipCaptionLayout.color(style.color)))
+        let badge = ClipCaptionTypography.badge(for: text)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: badge.rawValue, attributes: [
+            .font: ClipCaptionTypography.badgeFont(badge, font: style.font, size: 17),
+            .foregroundColor: UIColor(cgColor: ClipCaptionLayout.color(style.color)),
+        ]))
+        // Centred on the glyph ink, not the line box: faces such as Dongle have a very tall line box.
+        Canvas { context, size in
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            context.withCGContext { cg in
+                cg.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+                cg.textPosition = CGPoint(x: size.width / 2 - ink.midX, y: size.height / 2 + ink.midY)
+                CTLineDraw(line, cg)
+            }
+        }
             .frame(width: 34, height: 34)
             .background(style.color == .black ? Color(white: 0.55) : Color(white: 0.06),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -677,8 +691,7 @@ struct CaptionStyleOptions: View {
                 let selected = style.font == font
                 Button { set { $0.font = font } } label: {
                     VStack(spacing: 6) {
-                        Text(sampleText)
-                            .font(Font(ClipCaptionLayout.font(font, size: 20)))
+                        Text(ClipCaptionTypography.swiftUIText(sampleText, font: font, size: 20))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                             .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.primaryText)
@@ -785,7 +798,10 @@ struct CaptionStyleOptions: View {
                 }
                 Button { set { $0.size = size } } label: {
                     tile(selected: selected, title: title) {
-                        Text("가").font(.system(size: [15, 21, 28][ClipCaptionSize.allCases.firstIndex(of: size) ?? 0], weight: .semibold))
+                        Text(ClipCaptionTypography.swiftUIText("가", font: style.font,
+                                                               size: [15, 21, 28][ClipCaptionSize.allCases.firstIndex(of: size) ?? 0]))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .dynamicTypeSize(.large)
                     }
                 }

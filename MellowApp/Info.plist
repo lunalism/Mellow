@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>CaptionFonts/gothica1/GothicA1-Medium.ttf</string>
+		<string>CaptionFonts/gothica1/GothicA1-Black.ttf</string>
+		<string>CaptionFonts/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf</string>
+		<string>CaptionFonts/zenkakugothicnew/ZenKakuGothicNew-Black.ttf</string>
+		<string>CaptionFonts/dongle/Dongle-Bold.ttf</string>
+		<string>CaptionFonts/zenmarugothic/ZenMaruGothic-Bold.ttf</string>
+		<string>CaptionFonts/nanummyeongjo/NanumMyeongjo-Bold.ttf</string>
+		<string>CaptionFonts/zenoldmincho/ZenOldMincho-SemiBold.ttf</string>
+		<string>CaptionFonts/nanumpenscript/NanumPenScript-Regular.ttf</string>
+		<string>CaptionFonts/zenkurenaido/ZenKurenaido-Regular.ttf</string>
+	</array>
+</dict>
+</plist>
