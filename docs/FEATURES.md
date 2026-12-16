@@ -1152,6 +1152,10 @@ Font 선택, Position, Size, Text Duration과 Animation 세부 정책은 Phase 7
 
 Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Export는 승인된 동일 Text 결과를 반영한다.
 
+2026-12-16 ADR-056(B-1)이 세부 정책을 정했다: `T`는 Clip Edit Mode의 `자막` 도구이며 Clip마다 개수 제한 없는 자막 목록, 다섯 가지 스타일 분류(글꼴 · 글자색 · 윤곽선 · 크기 · 위치), 끌어 옮기기와 부드러운 Guide 맞춤, `이전 클립 자막 복사`를 제공한다.
+
+자막은 Trim된 Clip 전체 동안 보이고 Animation · 자막별 시간 범위 · 음성 인식은 없으며, Preview는 같은 Layout 계약으로 그린다(Export Burn-in은 Phase 9).
+
 ---
 
 # 21. Post-MVP — Music
@@ -1526,7 +1530,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 
 ## Future Editing
 
-- 가벼운 MVP Clip Text의 세부 정책 — Before Phase 7
+- 가벼운 MVP Clip Text의 세부 정책 — Before Phase 7 (2026-12-16 ADR-056으로 해결; 한글 전용 글꼴은 Pending)
 - Music 기능의 구체적인 범위
 - Transition 기능의 구체적인 범위
 - Video Look 기능 도입 여부

@@ -414,6 +414,12 @@ Editor의 큰 Preview와 가벼운 Tools는 기존 Feature / Composition 경계�
 
 Clip Text의 Metadata / Persistence와 Composition 연결 계약은 Phase 7 구현 전에 결정하고 Phase 8 Preview / Phase 9 Export에서 같은 승인 결과를 표현하며 이 문서 작업에서 Schema나 Rendering 기술을 선택하지 않는다.
 
+2026-12-16 ADR-056: Clip Text는 Domain `VlogClip.captions`(`ClipCaption` 목록)이고, 저장은 `PersistedVlogClip.captionsData`(선택 속성, 버전이 있는 JSON Envelope)로 하며 기존 Row는 Lightweight Migration으로 빈 목록이 된다.
+
+읽을 수 없거나 버전이 맞지 않거나 내용이 잘못된 자막 Data는 빈 목록으로 바꾸지 않고 기존 Persisted Metadata 오류로 처리하며, 사용자 글자는 Log에 남기지 않는다.
+
+`ClipCaptionLayout`(Core Preview)이 글자 배치 · 줄바꿈 · 윤곽선 · 상자 · 화면 안 제한을 1080 폭 기준으로 한 번 계산해 결과 화면 크기로 비례시키므로 Preview와 이후 Export Burn-in이 같은 계약을 쓴다; Framing과 마찬가지로 미디어는 바꾸지 않는다.
+
 ---
 
 ## 17. Project Duration

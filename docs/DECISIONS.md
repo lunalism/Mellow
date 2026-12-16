@@ -5106,3 +5106,108 @@ Framing Metadata(`normalizedCenterX`, `normalizedCenterY`, `scale`)와 그 저�
 ## Non-goals
 
 - Captions, BGM, Export, 회전, 비율 선택, Preset Zoom, Keyframe / 시간에 따른 Framing.
+
+---
+
+# ADR-056 — Phase 7 Simple Clip Text (B-1): Per-Clip Captions, Versioned Metadata, Shared Layout
+
+**Date:** 2026-12-16
+**Status:** Accepted (소유자 승인 B-1 설계; 데이터 · Migration · Rendering 계약은 구현 전 이 문서로 고정)
+
+## Context
+
+ADR-030은 가벼운 Clip Text를 Phase 7에 배정하고 세부 Text 정책과 Metadata / Persistence 계약을 구현 전에 승인하도록 했다.
+
+소유자는 2026-12-16에 B-1 설계(편집 화면 Mockup 두 장과 Interactive Prototype)를 승인했다.
+
+ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver 제외)는 그대로 유지한다.
+
+## Reconciliation with ADR-030
+
+- ADR-030의 "Clip을 선택한 뒤 명시적인 `T` Tool"은 B-1에서 `편집`으로 여는 Clip Edit Mode 도구 줄의 `자막`(T 기호)이다; Single Tap은 계속 선택만 한다.
+- ADR-030이 고정하지 않은 Font / Position / Size / Duration 정책은 아래 Decision으로 확정한다; Animation, Sticker, Typography System은 계속 범위 밖이다.
+
+## Decision — 화면
+
+- 도구 줄은 `길이 조절 | 구도 조절 | 자막 | 클립 삭제`이며 기호 위에 이름을 둔다; 선택된 도구는 Mellow 주황이다.
+- `자막` 화면: 최종 Crop 결과 Preview, 선택 구간 재생 · 위치 이동, Clip 길이, `자막 n개`, `+ 자막 추가`, 순서 있는 목록(스타일 견본 `Aa`, 글자, `>`, 휴지통).
+- 목록은 iPhone 12에서 두 줄이 보이고 나머지는 Scroll로 닿는다; 자막 개수 상한은 없다.
+- 자막 하나 삭제는 확인을 묻고 초안만 바꾼다; Clip 삭제와 별개다.
+- 빈 Clip: 큰 `+ 자막 추가`; 바로 앞 활성 Clip에 자막이 있으면 `이전 클립 자막 복사`와 "자막 n개의 스타일과 위치도 함께 복사해요."를 함께 보인다(첫 Clip에는 없음).
+- 복사는 새 Identity의 깊은 복사이며 한 번만, 연결 없이, 기존 자막을 덮어쓰지 않는다(자막이 0개일 때만 제공).
+- **중첩 자막 편집:** 목록 행 또는 Preview의 자막을 탭해 연다; 새 자막은 입력란에 Focus를 둔 채 시작한다.
+- Navigation은 `취소` / `자막 추가` 또는 `자막 편집`(부제 `클립 n / N`) / `적용`이다.
+- `적용`은 앞뒤 공백을 다듬고 빈 글자를 거절("자막을 입력해 주세요.")한 뒤 목록으로 돌아간다; 중첩 `취소`는 그 자막의 변경만 버린다.
+- 스타일 분류 `글꼴 / 글자색 / 윤곽선 / 크기 / 위치`는 한 번에 하나만 보인다.
+  - 글꼴: 기본 고딕 / 둥근 고딕 / 명조 / 손글씨 / 굵은 고딕.
+  - 글자색 8개: 흰색 · 검정 · 노랑 · 살구 · 분홍 · 민트 · 하늘 · 보라.
+  - 윤곽선: 없음 + 8색, 두께 얇게 / 보통 / 두껍게.
+  - 크기: 작게 / 보통 / 크게.
+  - 위치: 위 / 가운데 / 아래(빠른 위치); Preview에서 끌기는 항상 가능하다.
+- 입력 중(Keyboard 표시)에는 스타일 선택 영역을 접어 Preview 공간을 지킨다; 분류를 누르거나 Preview를 탭하면 Keyboard가 닫힌다.
+
+## Decision — 시간 · 위치 · Guide
+
+- 모든 자막은 Clip의 실제(Trim된) 길이 전체 동안 보인다; 자막별 시간 범위는 없다.
+- 위치는 Crop 이후 최종 9:16 화면에 대한 정규화 좌표(자막 상자 중심, 0–1)이며 기기 Point를 저장하지 않는다; Framing 확대 · 이동은 자막을 옮기거나 키우지 않는다.
+- 축마다 선택적 정렬(`start` / `centre` / `end`: 상자의 왼쪽 · 가운데 · 오른쪽 끝, 위 · 가운데 · 아래 끝이 화면 가운데선에 닿음)을 함께 저장하여 글자나 스타일이 바뀌어도 가운데 · 끝 정렬을 유지한다.
+- 끌기 중 상자의 세 기준(끝 · 가운데 · 끝)이 해당 가운데선 가까이 오면 민트 Guide를 보이며 두 축 동시에 가능하다.
+- 맞춤은 약하다: 들어올 때 `min(5pt, 반폭 × 0.38)`, 유지는 `min(9pt, 반폭 × 0.58)`; 놓으면 Guide가 사라지고 정렬은 저장된다; 정밀한 자유 위치가 가능하다.
+- 상자는 글자 잉크 경계 + 윤곽선 + 작은 여백이며 터치 영역(44pt)으로 커지지 않는다; 상자는 항상 화면 안에 있다.
+- 기준 예: 제목의 아래 끝과 시간의 위 끝이 같은 가로 가운데선에 닿고 둘 다 세로 가운데선에 중심이 놓인다.
+
+## Decision — 데이터 · Migration
+
+- Domain: `VlogClip.captions: [ClipCaption]`(순서 = 표시 · 목록 순서). `ClipCaption`은 `id`(UUID), `text`, `style`(`font`, `color`, `stroke`(nil = 없음), `strokeWidth`, `size` — 모두 바뀌지 않는 문자열 Key), `placement`(`centerX`, `centerY`, `alignX?`, `alignY?`)다.
+- 저장: `PersistedVlogClip.captionsData: Data?` 하나를 더하는 가벼운 Migration이다; 값은 `{"version":1,"captions":[…]}` JSON Envelope이고 빈 목록은 `nil`이다.
+- 이전 Store의 Clip은 `nil` → 자막 없음으로 열린다(Migration Test로 확인).
+- 읽을 수 없는 내용, 모르는 Version, 빈 글자 · 중복 Identity · 범위 밖 좌표는 `invalidPersistedMetadata`이며 빈 목록으로 조용히 바꾸지 않는다.
+- 자막 글자는 Log에 남기지 않는다.
+- 자막은 Clip Identity를 따라간다: 순서 변경, 논리 삭제, 복원, Undo / Redo에 그대로 함께한다.
+- Replace(ADR-040)의 새 Clip은 자막 없이 시작한다(새 Identity, 새 Media); 이전 Clip과 자막은 원래 Identity로 Pending 상태에 남아 Undo로 돌아온다 — 소유자가 정하지 않은 부분의 Engineering 선택이다.
+- 길이 · `editableEnd` · Framing · Media는 자막 변경으로 바뀌지 않는다.
+
+## Decision — Clip Edit 초안 · 저장
+
+- Trim, Framing, 자막은 Clip Edit 초안 하나다; 도구 전환은 모든 초안을 유지하고 바깥 `취소`는 전부 버린다.
+- `완료`는 바뀐 항목을 기존 검증 Save 경로로 한 번에 저장하며 Undo / Redo 한 단계다(`클립 자막`; 둘 이상의 종류가 바뀌면 `클립 편집`); 바뀐 것이 없으면 쓰지 않는다.
+- 중첩 `적용`, 입력, 끌기, 자막 삭제, 복사는 그 자체로 저장하지 않는다.
+- 저장 실패는 초안을 유지하고 미확인 저장은 기존 잠금 · Reconciliation을 따른다.
+- `클립 삭제`는 어느 초안이든 변경이 있거나 중첩 편집이 열려 있으면 비활성이다; Unavailable Clip은 `자막`도 비활성이다.
+
+## Decision — Rendering 계약 (Preview와 향후 Export 공용)
+
+- 하나의 해상도 독립 Layout(`ClipCaptionLayout`)이 최종 화면 크기 W × H만으로 결정한다: 단위 `u = W / 249.75`(승인 Prototype 화면 폭).
+- 글자 크기 `fs = 20.6 × {0.86, 1.25, 1.96}[size] × W / 300`; 줄 간격 `1.36 fs`; 줄바꿈 폭 `0.88 W`(단어 → 글자 단위, 직접 넣은 줄바꿈 유지).
+- 높이가 `0.31 H`를 넘으면 `fs`를 `0.4u`씩 줄인다(최소 `11u`).
+- 윤곽선 두께 `{0.079, 0.146, 0.22} × fs`(바깥으로 그린 뒤 글자를 채움, 둥근 이음); 윤곽선이 없으면 부드러운 그림자(`#14110980`, Blur `3.5u`, 아래 `1u`).
+- 상자 반폭 `max(18u, 잉크 반폭 + 윤곽선/2 + 7u)`, 반높이 `잉크 반높이 + 윤곽선/2 + 5u`; 중심은 `[(반폭+3u)/W, 1 − …]`, `[(반높이+7u)/H, 1 − …]` 안으로 제한한다.
+- 정렬이 있는 축은 저장된 비율 대신 `0.5 − 부호 × 반폭/W`(또는 높이)를 쓴다(제한 범위 안일 때).
+- Preview는 같은 Layout을 Crop된 9:16 영상 영역 위에 그린다; Framing 조작 화면(원본 전체)에는 그리지 않고 그 재생에는 그린다.
+- Timeline Thumbnail과 Trim Filmstrip에는 자막을 넣지 않는다.
+- 전체 재생에서는 화면에 실제로 보이는 Clip(ADR-052의 Presentation 기준 활성 Clip)의 자막만 보이며, 다음 Clip에 자막이 없을 때도 같은 시점에 바뀐다.
+- **글꼴 대체(표시 · 기록 필요):** Prototype의 데모 글꼴(Jua, Noto Serif CJK, Nanum Pen, Do Hyeon)은 앱에 넣지 않는다.
+  - 기본 고딕 = 시스템 Semibold(한글 Apple SD Gothic Neo).
+  - 둥근 고딕 = 시스템 Rounded Bold.
+  - 명조 = 시스템 Serif(New York) Bold.
+  - 손글씨 = Noteworthy Bold.
+  - 굵은 고딕 = 시스템 Heavy.
+  - iOS에는 한글 Rounded · 명조 · 손글씨 글꼴이 없어 한글은 Apple SD Gothic Neo의 해당 굵기로 표시된다; 라이선스가 확인된 글꼴 도입은 소유자 결정이 필요하다(Pending).
+
+## Explicitly Unchanged
+
+- ADR-052 Preview · Timeline 동기화, 0.22초 Follow, Scrubber 즉시 가운데 맞춤, 수동 Scroll 유예; ADR-053 Trim; ADR-055 Framing과 Pinch 방향; ADR-038 History; ADR-040 Replace; ADR-050 저장 검증; Phase 6 Import · Encoding.
+
+## Still Pending
+
+- 한글 전용 글꼴(둥근 · 명조 · 손글씨) 도입 여부와 라이선스.
+- Export에서의 자막 Burn-in(Phase 9, 이 Layout 계약을 사용).
+
+## Phase Order
+
+- Phase 7: Trim(기기 검증), Framing(기기 검증), Clip Text(구현, Needs Device Test). Phase 7 Exit 아님.
+- 자막 Interaction은 iPhone 12 Device Gate 대상이며 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+
+## Non-goals
+
+- 자막 Animation, 음성 인식, 자막별 시간 범위, Sticker, BGM, Export, 회전, 자유 글꼴 크기 Slider.

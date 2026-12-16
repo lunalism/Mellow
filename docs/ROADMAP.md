@@ -2469,6 +2469,15 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - 아직 Pending: ADR-030 Clip Text 정책과 UI, Landscape Editing Control 배치(Landscape는 V1 범위 밖).
 - Phase 7은 Clip Text가 남아 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
+**2026-12-16 갱신 — Simple Clip Text 구현(소유자 승인 B-1, ADR-056):** ADR-030 Clip Text 정책과 UI가 ADR-056으로 해결되었다.
+
+- 구현: Clip Edit Mode의 `길이 조절 | 구도 조절 | 자막 | 클립 삭제`, Clip별 자막 목록(개수 제한 없음, 삭제 확인), 같은 화면 안의 자막 편집(다섯 스타일 분류, 빈 글자 거부, 끌어 옮기기와 부드러운 Guide 맞춤, 빠른 위치), `이전 클립 자막 복사`, 길이 · 구도 · 자막을 한 번에 저장하는 `완료`(Undo 한 단계), 편집 Preview와 전체 재생의 자막 표시.
+- 저장: Clip에 선택 속성 하나(버전이 있는 자막 Data)를 추가했다; 기존 Project는 Lightweight Migration으로 자막 없음이 되며, 손상된 자막 Data는 빈 목록으로 바뀌지 않는다.
+- 미디어 · Thumbnail · Filmstrip은 바뀌지 않으며, Export Burn-in은 Phase 9에 남는다.
+- 상태: Simulator 자동 검증, **Needs Device Test** — iPhone 12에서 입력 · 키보드, 스타일, 끌어 옮기기와 Guide, 복사, 전체 재생 자막 전환, 저장 · Undo / Redo · 재실행 · 복원을 확인해야 한다; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+- 아직 Pending: 한글 전용 글꼴(현재 시스템 글꼴 대체), Landscape Editing Control 배치(V1 범위 밖).
+- Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
+
 ## Implementation Tasks
 
 1. `trimStart`와 `trimDuration` Editing State를 구현한다.
@@ -3892,6 +3901,8 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 2026-12-15: Primary Trim Interaction · Filmstrip / Scrubbing · Time Precision은 ADR-053으로 해결되었다; 나머지 항목(Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Control 배치, Clip Text)은 Pending이다.
 
 2026-12-16: Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Portrait Control 배치는 ADR-055(Option C-1)로 해결되었다; Clip Text와 Landscape Control 배치는 Pending이다.
+
+2026-12-16: Clip Text 입력 / 수정 정책과 Metadata / Persistence · Shared Layout 계약은 ADR-056(B-1)으로 해결되었다; 한글 전용 글꼴과 Landscape Control 배치는 Pending이다.
 
 ## Before Phase 8
 
