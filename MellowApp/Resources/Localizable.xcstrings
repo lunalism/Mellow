@@ -2585,6 +2585,23 @@
         }
       }
     },
+    "불투명도": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacity"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "불투명도"
+          }
+        }
+      }
+    },
     "사용할 수 없는 클립이 있어 전체 재생은 할 수 없어요.": {
       "extractionState": "manual",
       "localizations": {

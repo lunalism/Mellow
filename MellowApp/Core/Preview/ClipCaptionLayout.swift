@@ -59,6 +59,11 @@ struct ClipCaptionLayout {
         CGRect(x: center.x - boxHalfWidth, y: center.y - boxHalfHeight, width: 2 * boxHalfWidth, height: 2 * boxHalfHeight)
     }
 
+    /// Where the caption can paint (frame points): the box plus room for a shadow blur; bounds the opacity layer.
+    var compositingBounds: CGRect {
+        boxRect.insetBy(dx: -(strokeWidth + 6 * unit), dy: -(strokeWidth + 6 * unit))
+    }
+
     // MARK: Layout
 
     /// The placement-independent part of a layout (text, style, frame size): shaped once and reused while a caption
@@ -306,6 +311,14 @@ struct ClipCaptionLayout {
         guard !lines.isEmpty else { return }
         context.saveGState()
         defer { context.restoreGState() }
+        // ADR-056 Revision 2: opacity fades the caption as ONE group (outline or shadow, fill, emoji), so the
+        // overlap of fill and outline is not double-blended. Fully opaque captions skip the layer: identical output.
+        let opacity = caption.style.opacity
+        if opacity < ClipCaptionOpacity.full {
+            context.setAlpha(CGFloat(opacity) / CGFloat(ClipCaptionOpacity.full))
+            context.beginTransparencyLayer(in: compositingBounds, auxiliaryInfo: nil)
+        }
+        defer { if opacity < ClipCaptionOpacity.full { context.endTransparencyLayer() } }
         // Shadows are specified in base (device) space, which is y-up and unscaled: convert from frame points.
         let device = hypot(context.ctm.a, context.ctm.b)
         context.translateBy(x: center.x, y: center.y)

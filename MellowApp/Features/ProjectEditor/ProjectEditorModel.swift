@@ -231,6 +231,8 @@ struct CaptionEditorDraft: Equatable {
     var category: CaptionStyleCategory = .font
     /// `적용` found no text: the inline notice is shown until the text changes.
     var showsEmptyNotice = false
+    /// The `불투명도` slider is being dragged: the selection box is hidden so the faded caption is seen on its own.
+    var isAdjustingOpacity = false
 
     var isNew: Bool { original == nil }
 
@@ -1262,6 +1264,19 @@ final class ProjectEditorModel {
     func updateCaptionStyle(_ style: ClipCaptionStyle) {
         guard editSession?.captionEditor != nil else { return }
         editSession?.captionEditor?.style = style
+    }
+
+    /// `불투명도` (ADR-056 Revision 2): the edited caption's whole-caption opacity, clamped to 10–100 %.
+    func updateCaptionOpacity(_ opacity: Int) {
+        guard editSession?.captionEditor != nil else { return }
+        let value = min(max(opacity, ClipCaptionOpacity.minimum), ClipCaptionOpacity.full)
+        guard editSession?.captionEditor?.style.opacity != value else { return }
+        editSession?.captionEditor?.style.opacity = value
+    }
+
+    func setCaptionOpacityAdjusting(_ adjusting: Bool) {
+        guard editSession?.captionEditor != nil, editSession?.captionEditor?.isAdjustingOpacity != adjusting else { return }
+        editSession?.captionEditor?.isAdjustingOpacity = adjusting
     }
 
     func updateCaptionPlacement(_ placement: ClipCaptionPlacement) {

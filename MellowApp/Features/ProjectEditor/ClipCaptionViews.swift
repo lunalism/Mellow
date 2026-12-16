@@ -485,6 +485,41 @@ struct CaptionStyleSample: View {
     }
 }
 
+/// A short caption sample in the caption's own faces, centred on its glyph ink (not the line box) and scaled down
+/// only when wider than the space: every face then sits at the same visual height.
+struct CaptionInkSample: View {
+    let text: String
+    let font: ClipCaptionFont
+    let size: CGFloat
+    let color: UIColor
+
+    /// The ink bounds (Core Text glyph-path bounds, baseline-relative, y up) at `size`; they scale linearly with size.
+    private var ink: CGRect {
+        let line = CTLineCreateWithAttributedString(ClipCaptionTypography.attributed(text, font: font, size: size))
+        return CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    }
+
+    var body: some View {
+        GeometryReader { area in
+            let ink = ink
+            if ink.width > 0, ink.height > 0 {
+                let fit = min(1, (area.size.width - 6) / ink.width, (area.size.height - 2) / ink.height)
+                // A real `Text` (so the tile reads as text to accessibility and the contrast audit), placed by its
+                // ink: its baseline sits `ink.midY` below the centre and its origin `ink.midX` left of it.
+                ZStack {
+                    Text(ClipCaptionTypography.swiftUIText(text, font: font, size: size * fit))
+                        .foregroundStyle(Color(uiColor: color))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - ink.midY * fit }
+                        .alignmentGuide(HorizontalAlignment.center) { $0[.leading] + ink.midX * fit }
+                }
+                .frame(width: area.size.width, height: area.size.height)
+            }
+        }
+    }
+}
+
 // MARK: - Nested editor
 
 /// The nested caption editor below the preview: play, the text field and the duration; the five style categories;
@@ -648,6 +683,9 @@ struct CaptionStyleOptions: View {
         return trimmed.isEmpty ? "가" : String(trimmed.prefix(2))
     }
 
+    static let fontSampleHeight: CGFloat = 30
+    static let fontLabelHeight: CGFloat = 16
+
     static func fontTitle(_ font: ClipCaptionFont) -> String {
         switch font {
         case .gothic: L("기본 고딕")
@@ -690,17 +728,20 @@ struct CaptionStyleOptions: View {
             ForEach(ClipCaptionFont.allCases, id: \.self) { font in
                 let selected = style.font == font
                 Button { set { $0.font = font } } label: {
-                    VStack(spacing: 6) {
-                        Text(ClipCaptionTypography.swiftUIText(sampleText, font: font, size: 20))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.primaryText)
-                            .dynamicTypeSize(.large)
+                    // A fixed sample area (glyphs centred on their ink, whatever the face's line box) above a fixed
+                    // label row, so the five labels share one baseline (Dongle's tall line box used to push its down).
+                    VStack(spacing: 4) {
+                        CaptionInkSample(text: sampleText, font: font, size: 20,
+                                         color: UIColor(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.primaryText))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.fontSampleHeight)
                         Text(Self.fontTitle(font))
                             .font(.caption2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.secondaryText)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.fontLabelHeight)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(EditorWorkspace.control.opacity(selected ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -717,11 +758,14 @@ struct CaptionStyleOptions: View {
     }
 
     private var colors: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(L("글자색")).font(.footnote).foregroundStyle(EditorWorkspace.secondaryText)
-                Spacer()
-                Text(Self.colorTitle(style.color)).font(.footnote.weight(.semibold)).foregroundStyle(EditorWorkspace.primaryText)
+        VStack(spacing: 4) {
+            // The empty-text notice takes 26 pt from this area: the title row gives way so the slider keeps its room.
+            if !editor.showsEmptyNotice {
+                HStack {
+                    Text(L("글자색")).font(.footnote).foregroundStyle(EditorWorkspace.secondaryText)
+                    Spacer()
+                    Text(Self.colorTitle(style.color)).font(.footnote.weight(.semibold)).foregroundStyle(EditorWorkspace.primaryText)
+                }
             }
             HStack(spacing: 0) {
                 ForEach(ClipCaptionColor.allCases, id: \.self) { color in
@@ -735,6 +779,8 @@ struct CaptionStyleOptions: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+            CaptionOpacityControl(model: model, opacity: style.opacity)
         }
     }
 
@@ -860,6 +906,58 @@ struct CaptionStyleOptions: View {
 }
 
 /// One colour choice: a 30 pt swatch (44 pt target), a coral ring and a check when selected.
+/// `불투명도` (ADR-056 Revision 2): label, a continuous 10–100 % slider in 1 % steps (orange active track) and the
+/// value in orange tabular digits. Dragging updates the draft live and hides the caption's selection box so the
+/// faded caption can be judged on its own; nothing is saved until the outer `완료`.
+struct CaptionOpacityControl: View {
+    let model: ProjectEditorModel
+    let opacity: Int
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(L("불투명도"))
+                .font(.footnote)
+                .foregroundStyle(EditorWorkspace.secondaryText)
+                .lineLimit(1)
+                .fixedSize()
+            Slider(
+                value: Binding(get: { Double(opacity) }, set: { model.updateCaptionOpacity(ClipCaptionOpacity.clamped($0)) }),
+                in: Double(ClipCaptionOpacity.minimum)...Double(ClipCaptionOpacity.full),
+                step: 1,
+                onEditingChanged: { model.setCaptionOpacityAdjusting($0) }
+            )
+            .tint(MellowDesignSystem.signatureOrange400)
+            .accessibilityIdentifier("captionOpacitySlider")
+            .accessibilityLabel(L("불투명도"))
+            .accessibilityValue(Self.percent(opacity))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: model.updateCaptionOpacity(Self.stepped(opacity, up: true))
+                case .decrement: model.updateCaptionOpacity(Self.stepped(opacity, up: false))
+                @unknown default: break
+                }
+            }
+            Text(verbatim: Self.percent(opacity))
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(MellowDesignSystem.signatureOrange400)
+                .frame(width: 44, alignment: .trailing)
+                .accessibilityHidden(true)
+                .accessibilityIdentifier("captionOpacityValue")
+        }
+        .frame(minHeight: 36)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    static func percent(_ value: Int) -> String { "\(value)%" }
+
+    /// The assistive adjustment: the next whole 10 % up or down (a value between tens lands on the nearest ten in that
+    /// direction), clamped to 10–100 %. The slider itself still allows every 1 %.
+    static func stepped(_ value: Int, up: Bool) -> Int {
+        let next = up ? (value / 10 + 1) * 10 : ((value + 9) / 10 - 1) * 10
+        return min(max(next, ClipCaptionOpacity.minimum), ClipCaptionOpacity.full)
+    }
+}
+
 private struct Swatch: View {
     let color: Color
     let selected: Bool

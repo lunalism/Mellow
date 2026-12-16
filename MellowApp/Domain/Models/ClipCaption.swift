@@ -60,9 +60,58 @@ struct ClipCaptionStyle: Hashable, Sendable, Codable {
     var stroke: ClipCaptionStrokeColor?
     var strokeWidth: ClipCaptionStrokeWidth
     var size: ClipCaptionSize
+    /// Whole-caption opacity in percent (`불투명도`, ADR-056 Revision 2): applied once to the composited caption (fill,
+    /// outline or shadow together), never to geometry. `ClipCaptionOpacity.range`, default 100.
+    var opacity: Int
 
-    /// A new caption: basic gothic, white, thin black outline, medium (the B-1 prototype default).
+    init(font: ClipCaptionFont, color: ClipCaptionColor, stroke: ClipCaptionStrokeColor?, strokeWidth: ClipCaptionStrokeWidth,
+         size: ClipCaptionSize, opacity: Int = ClipCaptionOpacity.full) {
+        self.font = font
+        self.color = color
+        self.stroke = stroke
+        self.strokeWidth = strokeWidth
+        self.size = size
+        self.opacity = opacity
+    }
+
+    /// A new caption: basic gothic, white, thin black outline, medium, fully opaque (the B-1 prototype default).
     static let standard = ClipCaptionStyle(font: .gothic, color: .white, stroke: .black, strokeWidth: .thin, size: .medium)
+
+    private enum CodingKeys: String, CodingKey { case font, color, stroke, strokeWidth, size, opacity }
+
+    /// A stored style without `opacity` (every caption saved before Revision 2) is fully opaque.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        font = try container.decode(ClipCaptionFont.self, forKey: .font)
+        color = try container.decode(ClipCaptionColor.self, forKey: .color)
+        stroke = try container.decodeIfPresent(ClipCaptionStrokeColor.self, forKey: .stroke)
+        strokeWidth = try container.decode(ClipCaptionStrokeWidth.self, forKey: .strokeWidth)
+        size = try container.decode(ClipCaptionSize.self, forKey: .size)
+        opacity = try container.decodeIfPresent(Int.self, forKey: .opacity) ?? ClipCaptionOpacity.full
+    }
+
+    /// Full opacity is not written, so a fully opaque caption keeps the exact Revision 1 encoding.
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(font, forKey: .font)
+        try container.encode(color, forKey: .color)
+        try container.encodeIfPresent(stroke, forKey: .stroke)
+        try container.encode(strokeWidth, forKey: .strokeWidth)
+        try container.encode(size, forKey: .size)
+        if opacity != ClipCaptionOpacity.full { try container.encode(opacity, forKey: .opacity) }
+    }
+}
+
+/// `불투명도` (owner-approved 2026-12-16): 10–100 %, 1 % steps, default 100 %.
+enum ClipCaptionOpacity {
+    static let full = 100
+    static let minimum = 10
+    static let range = minimum...full
+
+    static func clamped(_ value: Double) -> Int {
+        guard value.isFinite else { return full }
+        return min(max(Int(value.rounded()), minimum), full)
+    }
 }
 
 /// Which part of the caption box sits on the frame's centreline along one axis: its leading / top edge (`start`),
@@ -128,7 +177,9 @@ enum ClipCaptionPolicy {
     /// A stored caption list is valid: unique identities, non-empty normalized text, finite in-range placement.
     static func isValid(_ captions: [ClipCaption]) -> Bool {
         guard Set(captions.map(\.id)).count == captions.count else { return false }
-        return captions.allSatisfy { normalizedText($0.text) == $0.text && $0.placement.isValid }
+        return captions.allSatisfy {
+            normalizedText($0.text) == $0.text && $0.placement.isValid && ClipCaptionOpacity.range.contains($0.style.opacity)
+        }
     }
 
     /// The vertical slot for a new caption: the first B-1 candidate level not within 0.082 of an existing caption.
@@ -140,8 +191,14 @@ enum ClipCaptionPolicy {
 
 /// The versioned persisted form of one Clip's caption list (an additive optional attribute: nil = no captions).
 /// Decoding never turns unreadable or unknown-version content into an empty list.
+///
+/// Version 1: the B-1 fields. Version 2 (ADR-056 Revision 2) adds the optional per-caption `opacity`; it is written
+/// only when some caption is not fully opaque, so fully opaque lists keep the exact version 1 bytes and an older build
+/// refuses (never silently flattens) a list that uses opacity.
 struct ClipCaptionsEnvelope: Codable, Equatable, Sendable {
-    static let currentVersion = 1
+    static let baseVersion = 1
+    static let currentVersion = 2
+    static let supportedVersions = baseVersion...currentVersion
 
     let version: Int
     let captions: [ClipCaption]
@@ -152,16 +209,21 @@ struct ClipCaptionsEnvelope: Codable, Equatable, Sendable {
         guard !captions.isEmpty else { return nil }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(ClipCaptionsEnvelope(version: currentVersion, captions: captions))
+        let version = captions.allSatisfy { $0.style.opacity == ClipCaptionOpacity.full } ? baseVersion : currentVersion
+        return try encoder.encode(ClipCaptionsEnvelope(version: version, captions: captions))
     }
 
     static func decode(_ data: Data?) throws(DecodingFailure) -> [ClipCaption] {
         guard let data else { return [] }
         struct VersionProbe: Decodable { let version: Int }
         guard let probe = try? JSONDecoder().decode(VersionProbe.self, from: data) else { throw .unreadable }
-        guard probe.version == currentVersion else { throw .unsupportedVersion(probe.version) }
+        guard supportedVersions.contains(probe.version) else { throw .unsupportedVersion(probe.version) }
         guard let envelope = try? JSONDecoder().decode(ClipCaptionsEnvelope.self, from: data) else { throw .unreadable }
         guard !envelope.captions.isEmpty, ClipCaptionPolicy.isValid(envelope.captions) else { throw .invalidContent }
+        // Version 1 never carried opacity: a non-default value there is not trustworthy content.
+        if envelope.version == baseVersion, envelope.captions.contains(where: { $0.style.opacity != ClipCaptionOpacity.full }) {
+            throw .invalidContent
+        }
         return envelope.captions
     }
 }

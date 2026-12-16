@@ -460,7 +460,8 @@ struct ProjectEditorView: View {
             let listMode = session.tool == .captions && editor == nil
             return AnyView(ClipCaptionOverlay(
                 captions: session.displayedCaptions,
-                editingID: editor?.captionID,
+                // While the opacity slider is dragged the selection box steps aside (no chrome, no drag target).
+                editingID: editor?.isAdjustingOpacity == true ? nil : editor?.captionID,
                 isPlaying: playing,
                 openCaption: listMode ? { id in
                     trimPreview?.pause()
