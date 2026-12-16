@@ -734,6 +734,91 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// Live-scrub follow (owner decision 2026-12-16, Option A): while the scrubber is still held, the strip centres
+    /// each new Clip at once, without animation — at both timeline ends, after rapid back-and-forth scrubbing (only
+    /// the latest target counts, nothing queued) — and the release does not scroll it again. Positions are asserted
+    /// on the cells' real frames during each hold. The DEBUG hook `-uiTestHoldScrub` drives the scrubber's own
+    /// begin → positions → release path, because XCUITest cannot query the app while its own finger is down.
+    @MainActor
+    func testTimelineCentresTheActiveClipWhileTheScrubberIsHeld() throws {
+        let rapid = [31.5, 1.0, 30.0, 2.0, 25.0, 5.0, 22.0, 9.0, 19.0].map { "\($0):20" }
+        let steps = ["13.0:6000", "20.0:6000", "32.4:6000", "0.0:6000"] + rapid + ["16.0:7000"]
+        let app = legacyRecentApp(Self.nineClipTrimArguments + ["-uiTestHoldScrub=" + steps.joined(separator: ",")])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let strip = app.descendants(matching: .any)["clipThumbnailStrip"].firstMatch
+        let scrubber = app.sliders["previewScrubber"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 3))
+        enum Placement: String { case leading, centred, trailing }
+        /// One consistent snapshot of the strip: its frame, every cell's frame and the selected position.
+        struct Strip {
+            var frame: CGRect
+            var cells: [Int: CGRect] = [:]
+            var selected: Int?
+            func offsets() -> [Int] { (1...9).map { Int((cells[$0]?.midX ?? .nan) - frame.midX) } }
+            func placement(_ position: Int) -> Placement? {
+                guard let cell = cells[position], let first = cells[1], let last = cells[9] else { return nil }
+                let offset = cell.midX - frame.midX
+                if abs(offset) <= 2 { return .centred }
+                if offset < 0, abs(first.minX - frame.minX) <= 1 { return .leading }
+                if offset > 0, abs(last.maxX + 8 - frame.maxX) <= 2 { return .trailing }
+                return nil
+            }
+        }
+        func snapshot() -> Strip? {
+            guard let root = try? strip.snapshot() else { return nil }
+            var result = Strip(frame: root.frame)
+            var pending = [root]
+            while let node = pending.popLast() {
+                pending += node.children
+                guard node.identifier.hasPrefix("editorClip-"), let position = Int(node.identifier.dropFirst(11)) else { continue }
+                result.cells[position] = node.frame
+                if (node.value as? String) == "Selected" { result.selected = position }
+            }
+            return result
+        }
+        /// While the scrubber is held at `seconds`: Clip `position` is selected and placed, within one second.
+        @discardableResult
+        func held(at seconds: String, _ position: Int, _ expected: Placement, _ step: String) -> Strip? {
+            let reached = NSPredicate(format: "value BEGINSWITH %@", seconds)
+            expectation(for: reached, evaluatedWith: scrubber)
+            waitForExpectations(timeout: 10)
+            // Polled (XCTNSPredicateExpectation re-evaluates only about once a second), well inside the 6 s hold.
+            var last: Strip?
+            let deadline = Date().addingTimeInterval(1)
+            repeat {
+                last = snapshot()
+                if last?.selected == position, last?.placement(position) == expected { break }
+                Thread.sleep(forTimeInterval: 0.1)
+            } while Date() < deadline
+            let summary = "selected \(last?.selected.map(String.init) ?? "none"), actual \(last?.placement(position)?.rawValue ?? "off")"
+            print("HOLD \(step): Clip \(position) \(expected) — \(summary); offsets \(last?.offsets() ?? [])")
+            XCTAssertTrue(last?.selected == position && last?.placement(position) == expected,
+                          "\(step): Clip \(position) should be \(expected) while held — \(summary)")
+            return last
+        }
+
+        held(at: "13.0", 4, .centred, "forward into Clip 4")
+        held(at: "20.0", 6, .centred, "forward into Clip 6")
+        held(at: "32.4", 9, .trailing, "timeline end")
+        held(at: "0.0", 1, .leading, "timeline start")
+        let settled = held(at: "16.0", 5, .centred, "after rapid back-and-forth")?.offsets()
+        // Nothing queued: still held, the strip stays exactly where the latest target put it.
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertEqual(snapshot()?.offsets(), settled, "no queued follow scroll after rapid scrubbing")
+        // Release (the hook lifts after its last 7 s hold): the already-centred Clip does not scroll again.
+        Thread.sleep(forTimeInterval: 7)
+        let released = snapshot()
+        print("RELEASED: selected \(released?.selected.map(String.init) ?? "none"); offsets \(released?.offsets() ?? [])")
+        XCTAssertEqual(released?.selected, 5)
+        XCTAssertEqual(released?.offsets(), settled, "the release does not scroll the strip again")
+        XCTAssertEqual(released?.placement(5), .centred)
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// Sync-trace run (DEBUG `-previewSyncTrace`): plays the nine-Clip project through once so the app records
     /// boundary, selection, render and follow-scroll timing in its own tmp trace. The trace is evaluated outside
     /// the test (latency report); the test itself only checks that playback crossed every Clip.

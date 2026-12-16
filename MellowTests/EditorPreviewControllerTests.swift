@@ -288,6 +288,31 @@ final class EditorPreviewControllerTests: XCTestCase {
         XCTAssertEqual(followed.last, clips[1].id, "the selection followed the scrub")
     }
 
+    /// Option A (2026-12-16): the Editor centres the timeline without animation exactly when a Clip change comes
+    /// from a live drag (finger down); a discrete VoiceOver step keeps the animated follow; the release is not live.
+    func testLiveScrubClipChangesAreReportedAsLiveAndDiscreteStepsAreNot() async throws {
+        let clips = [try clip(0, duration600: 600), try clip(1, duration600: 600), try clip(2, duration600: 600)]
+        await readyController(clips)
+        var reports: [(UUID, Bool)] = []
+        controller.onActiveClipChange = { [unowned self] id in reports.append((id, self.controller.isLiveScrubbing)) }
+        XCTAssertFalse(controller.isLiveScrubbing)
+        controller.beginScrub()
+        XCTAssertTrue(controller.isLiveScrubbing)
+        for seconds in [2.5, 0.2, 2.9, 1.4] { controller.scrub(toSeconds: seconds) }
+        XCTAssertEqual(reports.map(\.0), [clips[2].id, clips[0].id, clips[2].id, clips[1].id], "every Clip change, both directions")
+        XCTAssertTrue(reports.allSatisfy(\.1), "changes during the drag are live")
+        controller.endScrub()
+        XCTAssertFalse(controller.isLiveScrubbing, "the release is not a live change")
+        engine.completeSeek()
+
+        reports = []
+        controller.scrubOrStep(toSeconds: 2.2)
+        XCTAssertEqual(reports.map(\.0), [clips[2].id])
+        XCTAssertEqual(reports.map(\.1), [false], "a discrete step keeps the animated follow")
+        XCTAssertFalse(controller.isScrubbing)
+        XCTAssertFalse(controller.isLiveScrubbing)
+    }
+
     func testScrubClampsToTheTimelineAndResumesOnlyIfItWasPlaying() async throws {
         await readyController([try clip(0, duration600: 600)])
         controller.beginScrub()

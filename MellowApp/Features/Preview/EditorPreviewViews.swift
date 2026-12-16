@@ -120,9 +120,7 @@ extension EditorPreviewController {
         } else if abs(seconds - currentSeconds) > 0.0005 {
             // A value equal to the shown position (e.g. the slider echoing its last drag value after release)
             // is no new request.
-            beginScrub()
-            scrub(toSeconds: seconds)
-            endScrub()
+            step(toSeconds: seconds)
         }
     }
 }

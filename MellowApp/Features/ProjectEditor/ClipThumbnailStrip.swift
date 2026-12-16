@@ -12,8 +12,8 @@ struct EditorTimelineDock: View {
     var editSelected: () -> Void = {}
     /// Add Clips ("+"); the dock only presents it. Shown whenever the model has an acquisition boundary.
     var addClips: () -> Void = {}
-    /// True while the preview scrubber is dragged: the strip follows the selection once the scrub completes.
-    var suspendsTimelineFollow = false
+    /// True while the preview scrubber is dragged (finger down): the strip centres each new Clip at once, unanimated.
+    var followsTimelineImmediately = false
 
     /// Compact dock (≈100 pt from the fixed cell geometry): add slot + clip row vertically centred,
     /// The Clip position as quiet caption metadata in the top-trailing corner, in its own column so it never
@@ -24,7 +24,7 @@ struct EditorTimelineDock: View {
                 AddClipsButton(isEnabled: model.canAddClips, isBusy: model.isAddingClips, action: addClips)
                     .frame(height: ProjectEditorModel.thumbnailPointSize.height)
             }
-            ClipThumbnailStrip(model: model, suspendsFollow: suspendsTimelineFollow)
+            ClipThumbnailStrip(model: model, followsImmediately: followsTimelineImmediately)
             VStack(alignment: .trailing, spacing: 0) {
                 let position = model.selectedClipPosition
                 Text(L("%lld / %lld", position.index, position.count))
@@ -139,8 +139,9 @@ enum TimelineFollowPolicy {
 /// Switch Control reorder through the per-cell "앞으로 이동" / "뒤로 이동" actions instead.
 struct ClipThumbnailStrip: View {
     let model: ProjectEditorModel
-    /// Viewport follow of the selection (ADR-052 playback follow) is paused while true.
-    var suspendsFollow = false
+    /// While true (a live scrubber drag) the viewport follow of the selection jumps without animation, so the
+    /// highlight, counter and strip position change in the same UI update and rapid scrubbing never queues scrolls.
+    var followsImmediately = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Layout slot of every cell in timeline-content coordinates (the HStack's own space). Cells are
@@ -163,6 +164,9 @@ struct ClipThumbnailStrip: View {
     @State private var isUserScrolling = false
     /// When the last manual scroll came to rest; follow waits `manualScrollGrace` after it.
     @State private var lastManualScrollEnd: Date?
+    /// The offset of the latest follow scroll until the scroll view reports it, so a follow request in the
+    /// meantime (rapid scrubbing back and forth) is measured against where the strip is going, not a stale offset.
+    @State private var followTargetX = FollowTarget()
 
     private static let viewportSpace = "clipTimelineViewport"
     private static let contentSpace = "clipTimelineContent"
@@ -202,7 +206,10 @@ struct ClipThumbnailStrip: View {
         .onScrollGeometryChange(for: ScrollMetrics.self) { geometry in
             ScrollMetrics(offset: geometry.contentOffset.x, content: geometry.contentSize.width, viewport: geometry.containerSize.width)
         } action: { _, metrics in
+            // A content change (edit, reorder) leaves an unreached follow target meaningless.
+            if metrics.content != scrollContentWidth { followTargetX.offset = nil }
             scrollOffsetX = metrics.offset
+            if let target = followTargetX.offset, abs(metrics.offset - target) < 0.5 { followTargetX.offset = nil }
             scrollContentWidth = metrics.content
             scrollViewportWidth = metrics.viewport
             if restoredScrollOffset { model.timelineScrollOffsetX = metrics.offset }
@@ -223,6 +230,7 @@ struct ClipThumbnailStrip: View {
             switch phase {
             case .interacting, .decelerating:
                 isUserScrolling = true
+                followTargetX.offset = nil
             case .idle:
                 if isUserScrolling {
                     isUserScrolling = false
@@ -234,16 +242,18 @@ struct ClipThumbnailStrip: View {
                 break
             }
         }
-        // Follow: only a change of the selected Clip (playback crossing a boundary, a completed scrub, a tap)
-        // can scroll, centring it — never per playback tick.
-        .onChange(of: FollowKey(clipID: model.selectedClipID, suspended: suspendsFollow)) { old, key in
+        // Follow: only a change of the selected Clip (playback crossing a boundary, a scrub, a tap) can scroll,
+        // centring it — never per playback tick. During a live scrub each new Clip is centred at once, unanimated;
+        // the release only re-checks, so a Clip the drag already centred does not scroll again.
+        .onChange(of: FollowKey(clipID: model.selectedClipID, immediate: followsImmediately)) { old, key in
             let handled = followMemo.clipID
             followMemo.clipID = nil
-            if handled != nil, key.clipID == handled, old.suspended == key.suspended { return }
+            if handled != nil, key.clipID == handled, old.immediate == key.immediate { return }
+            // Touching the scrubber alone moves nothing; only a new Clip (or the release) does.
+            if key.immediate, !old.immediate, key.clipID == old.clipID { return }
             revealIfNeeded(key)
         }
         .onAppear { registerSameUpdateFollow() }
-        .onChange(of: suspendsFollow) { registerSameUpdateFollow() }
         .onChange(of: reduceMotion) { registerSameUpdateFollow() }
         .coordinateSpace(name: Self.viewportSpace)
         .frame(height: cellSize.height)
@@ -281,19 +291,24 @@ struct ClipThumbnailStrip: View {
 
     private struct FollowKey: Equatable {
         let clipID: UUID?
-        let suspended: Bool
+        let immediate: Bool
     }
 
     final class FollowMemo {
         var clipID: UUID?
     }
 
-    /// Lets a playback selection change centre its Clip inside the same UI update (the model calls it right
-    /// after `select`), instead of in the later update that runs `onChange`. Same rules as `onChange`.
+    final class FollowTarget {
+        var offset: CGFloat?
+    }
+
+    /// Lets a playback or scrub selection change centre its Clip inside the same UI update (the model calls it
+    /// right after `select`, passing whether a live scrub is in progress), instead of in the later update that
+    /// runs `onChange`. Same rules as `onChange`.
     private func registerSameUpdateFollow() {
         let memo = followMemo
-        model.followSelectionNow = { [self] in
-            let key = FollowKey(clipID: model.selectedClipID, suspended: suspendsFollow)
+        model.followSelectionNow = { [self] immediate in
+            let key = FollowKey(clipID: model.selectedClipID, immediate: immediate)
             if revealIfNeeded(key) { memo.clipID = key.clipID }
         }
     }
@@ -301,16 +316,23 @@ struct ClipThumbnailStrip: View {
     /// True when the follow rules allowed acting on `key` (whether or not the strip had to move).
     @discardableResult
     private func revealIfNeeded(_ key: FollowKey) -> Bool {
-        guard !key.suspended, model.draggingClipID == nil, !isUserScrolling, let clipID = key.clipID,
+        guard model.draggingClipID == nil, !isUserScrolling, let clipID = key.clipID,
               let active = slotFrames[clipID] else { return false }
         if let lastManualScrollEnd, Date.now.timeIntervalSince(lastManualScrollEnd) < TimelineFollowPolicy.manualScrollGrace { return false }
-        guard let target = TimelineFollowPolicy.targetOffset(active: active, offset: scrollOffsetX,
+        guard let target = TimelineFollowPolicy.targetOffset(active: active, offset: followTargetX.offset ?? scrollOffsetX,
                                                              viewport: scrollViewportWidth, content: scrollContentWidth) else { return true }
         if PreviewSyncTrace.isEnabled, let index = model.orderedClips.firstIndex(where: { $0.id == clipID }) {
-            traceFollowClip = index + 1
+            // An unanimated jump has no scroll phases to time.
+            traceFollowClip = reduceMotion || key.immediate ? nil : index + 1
             PreviewSyncTrace.record("scrollCommand", clip: index + 1)
         }
-        if reduceMotion {
+        followTargetX.offset = target
+        if key.immediate {
+            // Live scrub: unanimated, also replacing any follow animation still in flight — the latest target wins.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { scrollPosition.scrollTo(x: target) }
+        } else if reduceMotion {
             scrollPosition.scrollTo(x: target)
         } else {
             withAnimation(TimelineFollowPolicy.animation) { scrollPosition.scrollTo(x: target) }
@@ -399,6 +421,7 @@ struct ClipThumbnailStrip: View {
     }
 
     private func activate(_ clipID: UUID) {
+        followTargetX.offset = nil
         guard model.beginReorder(clipID: clipID), let slot = slotFrames[clipID] else { return }
         // Snapshot the settled slot positions: they are the insertion thresholds for the whole drag.
         let settled = model.orderedClips.compactMap { slotFrames[$0.id] }.sorted { $0.minX < $1.minX }

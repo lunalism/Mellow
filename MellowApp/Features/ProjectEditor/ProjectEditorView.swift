@@ -54,12 +54,17 @@ struct ProjectEditorDestination: View {
                     let controller = EditorPreviewController(builder: environment.previewCompositionBuilder, usage: environment.previewMediaUsage)
                     // Playback moving into another Clip moves the Editor selection with it (ADR-052).
                     weak let editor = model
+                    weak let scrubbed = controller
                     controller.onActiveClipChange = { clipID in
                         guard let editor else { return }
                         let before = editor.selectedClipID
                         editor.select(clipID)
-                        // The follow scroll starts in the same UI update as the highlight and counter.
-                        if PreviewSyncMode.current.followsInSameUpdate, editor.selectedClipID != before { editor.followSelectionNow?() }
+                        // The follow scroll starts in the same UI update as the highlight and counter; during a
+                        // live scrub it is an unanimated jump.
+                        let live = scrubbed?.isLiveScrubbing ?? false
+                        if PreviewSyncMode.current.followsInSameUpdate || live, editor.selectedClipID != before {
+                            editor.followSelectionNow?(live)
+                        }
                     }
                     preview = controller
                     #if DEBUG
@@ -99,6 +104,9 @@ struct ProjectEditorView: View {
     @Bindable var model: ProjectEditorModel
     /// Preview playback; nil only where no player is wanted.
     var preview: EditorPreviewController? = nil
+    #if DEBUG
+    @State private var debugHoldScrubStarted = false
+    #endif
     /// Trim preview of the edit mode (Phase 7); nil only where no player is wanted.
     var trimPreview: TrimPreviewController? = nil
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
@@ -134,7 +142,7 @@ struct ProjectEditorView: View {
                     PreviewTransportBar(controller: preview)
                 }
                 EditorTimelineDock(model: model, editSelected: beginEditing, addClips: addClips,
-                                   suspendsTimelineFollow: preview?.isScrubbing ?? false)
+                                   followsTimelineImmediately: preview?.isLiveScrubbing ?? false)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
             }
@@ -267,6 +275,12 @@ struct ProjectEditorView: View {
         .task(id: ThumbnailLoadKey(scale: displayScale, sources: model.thumbnailLoadIdentity)) {
             await model.loadThumbnails(displayScale: displayScale)
         }
+        #if DEBUG
+        // UI-test hook only (`-uiTestHoldScrub=<seconds>:<ms>,…`): drives the preview scrubber's own live-drag
+        // path (begin → positions → release) with the finger notionally held between steps, so the timeline can
+        // be measured mid-drag. Moves the preview position only; never compiled into Release.
+        .task(id: preview?.canScrub == true) { await holdScrubIfRequested() }
+        #endif
         .navigationTitle(L("Project"))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(EditorPhotosPickerHost(selector: photosSelector))
@@ -307,6 +321,29 @@ struct ProjectEditorView: View {
         .accessibilityIdentifier("projectEditor")
     }
 
+    #if DEBUG
+    private func holdScrubIfRequested() async {
+        let prefix = "-uiTestHoldScrub="
+        guard let preview, preview.canScrub, !debugHoldScrubStarted,
+              let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(prefix) }) else { return }
+        let steps: [(seconds: Double, milliseconds: Int)] = argument.dropFirst(prefix.count).split(separator: ",").compactMap {
+            let parts = $0.split(separator: ":")
+            guard parts.count == 2, let seconds = Double(parts[0]), let milliseconds = Int(parts[1]) else { return nil }
+            return (seconds, milliseconds)
+        }
+        guard !steps.isEmpty else { return }
+        debugHoldScrubStarted = true
+        // Let the strip measure its cells and settle first.
+        try? await Task.sleep(for: .milliseconds(1500))
+        preview.beginScrub()
+        for step in steps {
+            preview.scrub(toSeconds: step.seconds)
+            try? await Task.sleep(for: .milliseconds(step.milliseconds))
+        }
+        preview.endScrub()
+    }
+
+    #endif
     private var previewPlan: PreviewPlan {
         PreviewPlan.make(projectID: model.project.id, orientation: model.project.orientation, clips: model.committedClips,
                          availability: model.availabilityByClipID, selectedClipID: model.selectedClipID)

@@ -35,6 +35,10 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     /// The Clip at the current position.
     private(set) var activeClipID: UUID?
     private(set) var isScrubbing = false
+    /// True only inside `step(toSeconds:)`: a discrete change is not a live drag, so the timeline keeps its animated follow.
+    @ObservationIgnored private var isSteppingDiscretely = false
+    /// A live scrubber drag is in progress (finger down): the timeline centres each new Clip at once, unanimated.
+    var isLiveScrubbing: Bool { isScrubbing && !isSteppingDiscretely }
     /// True while an editing interaction (reorder lift, commit, Add / Replace) holds playback (ADR-052).
     private(set) var isHeldByEditing = false
 
@@ -200,6 +204,15 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         isScrubbing = false
         requestSeek(to: currentTime)
         syncEngine()
+    }
+
+    /// A discrete position change (VoiceOver increment / decrement): one exact seek, never a live drag.
+    func step(toSeconds seconds: Double) {
+        isSteppingDiscretely = true
+        defer { isSteppingDiscretely = false }
+        beginScrub()
+        scrub(toSeconds: seconds)
+        endScrub()
     }
 
     // MARK: Engine events

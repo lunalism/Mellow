@@ -282,7 +282,8 @@ final class ProjectEditorModel {
     private(set) var project: VlogProject
     /// Registered by the timeline strip: centres the selected Clip now, inside the caller's UI update (playback
     /// selection changes, so the follow scroll starts with the highlight; `PreviewSyncMode.presentation`).
-    @ObservationIgnored var followSelectionNow: (() -> Void)?
+    /// `immediate` is true during a live scrubber drag: the strip then jumps without animation.
+    @ObservationIgnored var followSelectionNow: ((_ immediate: Bool) -> Void)?
     @ObservationIgnored private let repository: any ProjectRepository
     @ObservationIgnored private let thumbnails: any ClipThumbnailProviding
     @ObservationIgnored private let acquisition: EditorClipAcquisition?
