@@ -2424,6 +2424,8 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - 저장 구조 감사 결과 Normalized Import의 `sourceDuration`(Working File 길이, Padding 포함)으로는 Re-trim 뒤 받아들여진 범위를 알 수 없어 선택적 `editableEnd`를 추가했다(SwiftData Lightweight Migration, 값이 없으면 첫 Trim이 미Trim 범위를 기록, 줄어든 범위에서 추론하지 않음, `sourceDuration` 의미 불변).
 - 아직 Pending(이 갱신이 결정하지 않음): Trim / Crop 화면 구성, Pinch to Zoom, Drag / Position Framing 세부 구조, Crop Reset, Portrait / Landscape Editing Control 배치, ADR-030 Clip Text 정책.
 - Phase 7은 Trim만 In Progress이며 Framing · Clip Text가 남아 있으므로 Phase 7 Exit은 아직 아니다; Phase 6과 Phase 8도 닫지 않는다.
+- 소유자 iPhone 12 확인(2026-12-16, Phase 7 Trim Debug Build, 덮어쓰기 설치, 기존 Project와 미디어 보존 확인): Trim Handle 조작과 선택 구간 재생은 정상이고 현재 편집 화면 구성은 만족스럽다(저장 없는 Part A 확인).
+  - 아직 결과가 없는 Part A 항목(Filmstrip 로딩 속도, 삭제 비활성, 최소 0.1초, 취소 후 복귀, 24 fps Clip의 Handle 단위, 백그라운드 · 오디오 중단)은 열려 있다; 수동 VoiceOver 확인은 계속 보류한다.
 
 ## Implementation Tasks
 
@@ -2606,6 +2608,7 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
 - 결정(소유자, 2026-12-16, Option A UX 개선): Scrubber를 끄는 동안에도 활성 Clip이 바뀔 때마다 Animation 없이 즉시 가운데로 옮기고(양 끝 Clamp), 선택 강조 · Dock Clip 위치 · Strip 위치를 같은 UI Update에서 바꾸며, 빠른 Scrub은 마지막 목표만 따르고, 손을 뗄 때 이미 가운데인 Clip은 다시 Scroll하지 않는다(DESIGN Timeline 따라가기).
   - 재생 동기화, 재생 · Tap의 0.22초 Animation, 직접 Scroll 뒤 2초 대기, Reorder 보호, Reduce Motion, 재생 의도 · Seek 처리, VoiceOver 증감의 Animation 따라가기와 Trim은 바뀌지 않는다.
   - 구현 상태: Simulator Test만(손가락을 댄 상태의 실제 Cell 위치, 빠른 양방향 Scrub, 놓기, Timeline 양 끝); 이전 동작으로 되돌린 대조 실행에서 새 UI Test가 실패함을 확인했다; Needs Device Test.
+  - 소유자 iPhone 12 확인(2026-12-16): Scrubber를 끄는 동안의 즉시 가운데 맞춤은 잘 동작하고 일반 재생 Animation도 만족스럽다(PASS).
 
 ADR-013의 Shared Preview / Export Composition 실행 계약과 Individual Clip Preview의 effective edited-result 의미는 확정되어 있으며 이 Gate에서 다시 Open으로 만들지 않는다.
 
