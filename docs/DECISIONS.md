@@ -5034,3 +5034,74 @@ Phase 7 Decision Gate는 Filmstrip 사용, Handle Visual, 시간 정밀도, Scru
 ## Consequences
 
 - 각 UI Phase의 VoiceOver 확인은 자동 Test와 Source 검토로 수행하고, 기기 수준의 VoiceOver 사용 경험은 검증되지 않은 위험으로 보고한다.
+
+---
+
+# ADR-055 — Phase 7 Framing: Option C-1 (Crop Rectangle on the Whole Source)
+
+**Date:** 2026-12-16
+**Status:** Accepted (소유자 승인)
+
+## Context
+
+ADR-053은 Phase 7 Trim만 결정하고 Framing UX(Trim / Crop 화면 구성, Pinch, Crop Reset, Framing 조작, Control 배치)를 Pending으로 남겼다.
+
+소유자는 2026-12-16에 Framing 설계로 Option C-1을 승인했다: 원본 전체 위에 9:16 Crop 사각형을 직접 움직이고 크기를 바꾸는 방식이며 Preset Zoom Control은 명시적으로 거절했다.
+
+Framing Metadata(`normalizedCenterX`, `normalizedCenterY`, `scale`)와 그 저장 · Composition 적용은 이미 존재한다(ARCHITECTURE 43절, ADR-022).
+
+## Decision
+
+- **화면 구성:** Trim과 Framing은 같은 Clip Edit Mode 한 화면이다; 새 화면 · Modal · Navigation 단계는 없다.
+- 도구 줄은 `길이 조절 | 구도 조절 | 삭제`이며 `구도 조절`은 `crop` 기호를 쓴다; 선택된 도구는 Mellow 주황이다.
+- 도구를 바꿔도 Trim 초안과 Framing 초안은 모두 유지된다; 새 Edit Mode는 `길이 조절`로 시작한다.
+- 어두운 Editor 외관, 승인된 Navigation Bar, `취소` / `완료`, Trim Control은 바뀌지 않는다.
+- **Framing 표시(재생 멈춤):** Canvas에 방향을 적용한 원본 전체 Frame을 Aspect-fit으로 보이고, 최종 9:16 출력인 흰 Crop 사각형을 그 위에 둔다; 사각형 밖은 어둡게, 안은 밝게, 네 모서리에 흰 L자 Handle이다.
+- 출력 비율은 9:16으로 고정이며 크기와 위치는 연속적으로 자유롭게 조절한다.
+- Preset(1× / 1.25× / 1.5× / 2×), Zoom Slider, 숫자 배율, 숫자 좌표, 비율 선택, 회전, 그 밖의 고급 설정은 두지 않는다.
+- Framing 전용 동작은 `초기화` 하나다; 선택 구간 재생 Control은 그대로 있다.
+- **직접 조작:**
+  - 사각형 안을 한 손가락으로 끌면 이동한다(시작할 때 튀지 않음).
+  - 네 모서리 어느 것이든 끌면 반대 모서리를 고정한 채 9:16을 유지하며 크기가 바뀐다; 손가락 이동은 사각형 대각선에 투영되어 가로 · 세로 · 대각선 Drag 모두 연속적으로 반응하고, 뒤집히지 않으며 원본 밖으로 나가지 않는다; 보이지 않는 44pt 터치 영역을 쓴다.
+  - 두 손가락 Pinch: 벌리면 확대(사각형이 작아짐), 오므리면 축소이며 손가락 사이 초점을 가능한 한 유지한다; 한 손가락 ↔ 두 손가락 전환은 기준점을 다시 잡아 튀지 않는다.
+- **범위:** 출력에 빈 영역이나 검은 영역이 생기지 않는다(사각형은 항상 원본 안).
+- 기본값은 기존 가운데 Fill + Crop이다(9:16 원본은 전체 Frame, 3:4 원본은 전체 높이의 가운데 9:16).
+- 확대에 Preset 기반 상한은 없다; 기술적 최소 Crop 폭은 Source Pixel 180이다(1080 출력 기준 6배 확대, 그 이상은 화질 손실이 크고 모서리 Handle이 겹쳐 조작이 어려워짐).
+- 원본의 Fill 폭이 180 Pixel보다 작으면 최소는 Fill 폭이다; 최대 배율은 `Fill 폭 / 최소 폭`이다(1080 폭은 6배, 720 폭은 4배).
+- **정렬 Guide(조작 중에만):** 은은한 3분할 Grid; 사각형이 원본의 가로 가운데이면 세로 민트 Guide, 세로 가운데이면 가로 민트 Guide(둘 다 동시에 가능).
+- 조작이 끝나면 Guide는 사라지고, 멈춘 동안 테두리와 Handle은 계속 보인다.
+- 이동에만 4pt 이내의 약한 가운데 맞춤이 있으며 크기 조절과 Pinch에는 맞춤이 없다(정밀한 자유 위치를 방해하지 않음).
+- **초기화:** 가운데 Fill + Crop으로 되돌리며 Trim 초안과 다른 Clip 속성은 유지한다; `완료` 전까지 초안이다; 이미 기본값이면 비활성이다.
+- **재생:** `구도 조절`에서 재생하면 실제 최종 9:16 Crop 결과를 보여 주며 어두운 영역 · 테두리 · Handle · Guide를 숨긴다; 현재 Trim 선택 구간만 재생하고 저장되지 않은 Framing 초안을 포함한다; 소리와 중단 처리는 그대로다.
+- 일시정지하거나 선택 끝에 도달하면 Framing 표시로 돌아간다; 조작을 시작하면 재생을 안전하게 멈춘다.
+- `길이 조절`로 돌아가도 Framing 초안은 유지되며 Trim Preview는 의도한 Crop 결과를 보여 준다.
+- Preview Composition은 손가락 움직임마다 다시 만들지 않고 조작이 끝날 때(또는 초기화 때) 한 번 다시 만들며, 같은 Clip이면 재생 위치를 유지한다.
+- **저장 · 취소 · Undo:** Trim과 Framing은 Clip Edit 초안 하나다.
+- `완료`는 바뀐 Trim과 Framing을 기존 검증 Save 경로로 한 번에 저장하고 Undo / Redo 한 단계가 된다(`클립 길이 조절`, `클립 구도 조절`, 둘 다 바뀌면 `클립 편집`); 바뀐 것이 없으면 쓰지 않는다.
+- 같은 Crop으로 되돌린 Framing(0.01 Pixel 이내)은 변경이 아니다.
+- `취소`는 초안 전체를 버린다; 저장 실패는 두 초안을 유지하고 기존 실패 · 미확인 저장 처리를 그대로 쓴다.
+- `삭제`는 어느 초안이든 변경이 있으면 비활성이다; Unavailable Clip은 `구도 조절`도 비활성이며 `삭제`만 쓴다.
+- Framing만 바꾸면 길이, `editableEnd`, Trim 경계, Project 길이가 바뀌지 않는다; Trim만 바꾸면 기존 Framing이 유지된다.
+- **Media · Rendering:** 기존 `ClipFraming` Metadata를 그대로 쓴다 — 저장 Schema 변경 없음, Migration 없음; 기본 Crop은 Metadata 없음(`nil`)으로 저장한다.
+- Source Media를 자르거나 재인코딩 · 복사하지 않는다; Orientation · Transform · Mirroring · Normalization · 색 처리는 그대로이며 Transform을 두 번 적용하지 않는다(Crop 사각형은 Composition Transform이 Canvas에 올리는 Presentation 영역과 정확히 같다).
+- Timeline Thumbnail과 대표 Thumbnail은 Framing이 있는 Clip만 같은 Crop을 적용하며 Framing이 바뀐 Clip의 Thumbnail만 다시 만든다; Framing이 없는 기존 Clip의 외관은 바뀌지 않는다.
+- Trim Filmstrip은 시간 축이므로 Crop하지 않은 원본 Frame을 보인다.
+
+## Explicitly Unchanged
+
+- ADR-022 비파괴 Metadata Framing, ADR-053 Trim, ADR-052 Preview · Timeline 동기화와 Scrubber 즉시 가운데 맞춤, ADR-038 History, ADR-040 Replace, ADR-050 저장 검증.
+- Phase 6 Import Normalization과 Encoding 정책.
+
+## Still Pending
+
+- ADR-030 Clip Text 정책과 UI.
+- Landscape Project의 Editing Control 배치(Landscape는 V1 범위 밖, ADR-032).
+
+## Phase Order
+
+- Phase 7은 Trim(기기 검증 완료)과 Framing(구현, Needs Device Test)으로 In Progress다; Clip Text가 남아 Phase 7 Exit은 아니다.
+- Framing Interaction은 iPhone 12 Device Gate 대상이다(AGENTS.md); 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+
+## Non-goals
+
+- Captions, BGM, Export, 회전, 비율 선택, Preset Zoom, Keyframe / 시간에 따른 Framing.

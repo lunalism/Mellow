@@ -519,6 +519,8 @@ Trim UI는 전문 Timeline Editor처럼 복잡하게 보이지 않아야 한다.
 - **Unavailable Clip:** Edit Mode의 Canvas는 `클립을 사용할 수 없어요` / `파일을 찾을 수 없어요.`만 보이고(`클립 교체` 없음) Filmstrip · Handle · 재생 · `길이 조절` · `완료`는 비활성이며 `취소`와 `삭제`만 쓸 수 있다.
 - 비활성 글자는 `EditorWorkspace.disabledText`(White 0.55)로 Dock 위에서 4.5:1 이상을 유지한다.
 - Re-trim은 첫 Trim이 기록한 원래 편집 끝(Normalization Padding 제외)까지만 늘릴 수 있다.
+- 2026-12-16 ADR-055: 도구 줄은 `길이 조절 | 구도 조절 | 삭제`이며 선택된 도구는 주황이다; 도구를 바꿔도 두 초안이 유지되고, `완료`는 둘을 한 번에 저장해 Undo 한 단계가 되며, 어느 초안이든 변경이 있으면 `삭제`는 비활성이다.
+- `구도 조절`에서는 Filmstrip 자리에 `초기화` 줄이 오고, Canvas는 원본 전체와 Crop 사각형을 보인다(17절).
 
 ---
 
@@ -532,7 +534,13 @@ MVP의 기본 동작은 **Fill + Crop**을 사용한다.
 
 사용자는 영상의 위치를 Drag하여 Framing을 조정할 수 있어야 한다.
 
-필요한 경우 Pinch to Zoom 지원을 검토할 수 있다.
+2026-12-16 ADR-055(Option C-1): Clip Edit Mode의 `구도 조절` 도구에서 원본 전체 위의 9:16 Crop 사각형을 끌어 옮기고, 네 모서리로 크기를 바꾸고, 두 손가락 Pinch로 확대 · 축소한다.
+
+- 사각형 밖은 어둡게, 안은 밝게, 흰 테두리와 흰 L자 모서리 Handle이며 Preset · Slider · 숫자 · 비율 선택 · 회전은 없다.
+- 조작 중에만 은은한 3분할 Grid와 민트 가운데 Guide(가로 · 세로 각각)가 보이며 이동에는 4pt 이내의 약한 가운데 맞춤만 있다.
+- `초기화`는 가운데 Fill + Crop으로 되돌리며(Trim 초안 유지, `완료` 전까지 초안) 기본값이면 비활성이다.
+- 재생하면 실제 9:16 Crop 결과만 보이고, 멈추거나 끝나면 Framing 표시로 돌아온다.
+- 최소 Crop 폭은 Source Pixel 180(1080 폭 원본에서 6배)이며 Preset 기반 확대 상한은 없다.
 
 `Fit` 또는 Background Blur와 같은 추가 Layout 방식은 MVP 필수 기능으로 두지 않는다.
 
@@ -1096,7 +1104,7 @@ Landscape 지원을 단순히 Portrait UI를 회전한 형태로 처리하지 �
 | Phase 4 — Recording | 확정된 Circular Progress Ring 안에서의 Layout-level 표현, 현재 녹화 시간 표시의 구체적인 배치와 저장 완료 Feedback의 비 Haptic Presentation 구조 | 승인된 Recording 구조의 Visual / Motion Refinement |
 | Phase 5 — Clip Management | Resolved by ADR-034 / ADR-035 / ADR-036: Projects 전용 Pushed 화면(ADR-035, Bottom Sheet 아님)에 항상 두 중앙 Action `Start New Project` / `Load Existing Project`(ADR-036, List / Card 없음)와 대체 확인, Ordered Thumbnail Strip(Thumbnail + Compact Duration, Color-only 아닌 Selected State), Long Press + Drag / Move Earlier·Later Reorder, 선택 Clip Delete + Bottom `Clip deleted` + `Undo` Snackbar(ADR-038로 Navigation Bar 상시 Undo / Redo History로 대체), 조용한 Project Duration과 명시적 `Add Clips`, Unavailable Clip Placeholder + 명시적 Replace / Delete, Large Preview Shell(실제 Playback은 Phase 8), Camera Content Slot의 저장 Project Representative Thumbnail 승격(ADR-041로 폐기 — Slot은 Direct-capture 피드백, Representative는 Projects 화면) | 승인된 Delete / Undo Surface와 Clip 표현의 Visual Tuning, Localization Copy, Undo Window |
 | Phase 6 — Normalization-required Import | Resolved by ADR-042 Revision 2–4: 1.0초 미만 개별 안내(Rev 2), 다중 선택 Duration Filtering / 통합 안내(Rev 3), 자동 진입 + Blocking Preparation Sheet `영상을 준비하고 있어요` / `잠시만 기다려주세요.` / `2/5` / `취소`, 취소 Cleanup, Runtime 실패 `영상을 준비하지 못했어요` / `프로젝트에 변경사항이 저장되지 않았어요. 다시 시도해주세요.` / `다시 시도` / `취소`, Storage 부족 `저장 공간이 부족해요` / `영상을 추가하려면 기기의 저장 공간을 확보한 후 다시 시도해주세요.` / `확인`, Preflight Invalid 제외 `일부 영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상은 제외되었어요.`, 복합 제외 `일부 영상이 제외되었어요` / `길이 조건에 맞지 않거나 사용할 수 없는 영상은 추가할 수 없어요.`, 안내 우선순위(Rev 4). Segment Selection Gate는 제거됨 | 승인된 Import Presentation의 비구조적 Visual Tuning(Progress 형태, Spacing, Motion Refinement) |
-| Phase 7 — Trim / Framing / Text | 명시적 T Tool의 세부 UX와 Text 정책, Trim / Crop 화면 구성, Primary Trim Interaction, Thumbnail Filmstrip / Scrubbing 구조와 Time Precision 표현, Drag / Position Framing 세부 구조, Pinch 포함 여부, Crop Reset 필요 여부, Portrait / Landscape Editing Control 배치 | 승인된 구조의 Trim Handle Visual과 Spacing Refinement |
+| Phase 7 — Trim / Framing / Text | 명시적 T Tool의 세부 UX와 Text 정책, Trim / Crop 화면 구성, Primary Trim Interaction, Thumbnail Filmstrip / Scrubbing 구조와 Time Precision 표현, Drag / Position Framing 세부 구조, Pinch 포함 여부, Crop Reset 필요 여부, Portrait / Landscape Editing Control 배치 (Trim은 ADR-053, Framing · Pinch · Crop Reset · Portrait Control 배치는 ADR-055로 해결; Text 정책과 Landscape 배치는 Pending) | 승인된 구조의 Trim Handle Visual과 Spacing Refinement |
 | Phase 8 — Full Vlog Preview | Playback Control Structure / Hierarchy, Preview 진입·종료와 Project 화면 복귀 Navigation, Scrubber와 Empty / Unavailable Project Preview Block의 상태 표현이 해당 UI 구현에 영향을 주는 부분 | 승인된 Control의 Visual Hierarchy 미세 조정 |
 | Phase 9 — Export | Export Action 배치, Exporting / local result ready / Saved to Photos / Photos save failed / Sharing / Share cancelled or returned Result State Presentation, Save Retry Placement, Share / Done 배치와 unsaved Discard Confirmation, Storage Preflight와 Render Failure 및 Empty / Unavailable Project Export Block의 상태 표현이 UI 구조에 영향을 주는 부분 | 승인된 Export UI의 Visual Balance와 Spacing Refinement |
 
@@ -1164,10 +1172,10 @@ Phase 12는 핵심 UX 구조를 처음 선택하거나 대규모 Structural Rede
 
 ### Imported Video
 
-- Trim과 Crop을 하나의 화면에서 처리할지
-- 두 단계로 분리할지
-- Crop 시 Pinch to Zoom을 MVP에 포함할지
-- Crop Reset 기능 필요 여부
+- Trim과 Crop을 하나의 화면에서 처리할지 — Resolved by ADR-055: 같은 Clip Edit Mode 한 화면, 도구 줄로 전환
+- 두 단계로 분리할지 — Resolved by ADR-055: 분리하지 않음
+- Crop 시 Pinch to Zoom을 MVP에 포함할지 — Resolved by ADR-055: 포함(연속, Preset 없음)
+- Crop Reset 기능 필요 여부 — Resolved by ADR-055: `초기화` 하나
 
 ### Project
 

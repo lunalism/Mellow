@@ -2440,6 +2440,14 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 증거 범위: 기기의 Re-trim 경계 확인은 여백 기록이 없는 기존 Clip(`editableEnd`가 첫 Trim에서 원래 범위로 기록됨)에서만 했고, 실제 Normalization 여백이 있는 Clip은 Simulator Test로만 확인했다.
   - Phase 7 전체는 닫지 않는다 — Framing, Pinch, Crop Reset, Control 배치, Clip Text가 Pending으로 남는다; Phase 6과 Phase 8도 닫지 않는다.
 
+**2026-12-16 갱신 — Framing 구현(소유자 승인 Option C-1, ADR-055):** Trim / Crop 화면 구성, Pinch to Zoom, Drag / Position Framing 세부 구조, Crop Reset, Portrait Editing Control 배치가 ADR-055로 해결되었다.
+
+- 구현: 같은 Clip Edit Mode의 `길이 조절 | 구도 조절 | 삭제`, 원본 전체 위 9:16 Crop 사각형(이동 · 네 모서리 크기 조절 · 연속 Pinch), 조작 중 3분할 Grid와 민트 가운데 Guide, `초기화`, 재생 시 실제 Crop 결과, Trim과 Framing을 한 번에 저장하는 `완료`(Undo 한 단계), Framing이 있는 Clip만 Crop한 Thumbnail.
+- 저장 Schema 변경 없음(기존 `ClipFraming` Metadata 사용); 기술적 최소 Crop 폭은 Source Pixel 180이다.
+- 상태: Simulator 자동 검증 완료, **Needs Device Test** — iPhone 12에서 제스처 감각, 모서리 조작, Pinch · 이동, 가운데 Guide, 3:4 · 9:16 원본, 초기화, Trim과 Framing 동시 편집, Preview · Thumbnail 일치, 저장 · Undo / Redo, 미디어 무결성과 복원을 확인해야 한다; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+- 아직 Pending: ADR-030 Clip Text 정책과 UI, Landscape Editing Control 배치(Landscape는 V1 범위 밖).
+- Phase 7은 Clip Text가 남아 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
+
 ## Implementation Tasks
 
 1. `trimStart`와 `trimDuration` Editing State를 구현한다.
@@ -3861,6 +3869,8 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 이 Phase의 Pinch to Zoom Pending은 Phase 7 Editing Framing Interaction에 관한 것으로 ADR-023의 승인된 Rear Capture Zoom과 별개다.
 
 2026-12-15: Primary Trim Interaction · Filmstrip / Scrubbing · Time Precision은 ADR-053으로 해결되었다; 나머지 항목(Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Control 배치, Clip Text)은 Pending이다.
+
+2026-12-16: Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Portrait Control 배치는 ADR-055(Option C-1)로 해결되었다; Clip Text와 Landscape Control 배치는 Pending이다.
 
 ## Before Phase 8
 

@@ -594,7 +594,7 @@ ADR-043 Revision 1에 따라 V1 Photos Import는 세로(Portrait Presentation, `
 
 Fit과 Background Blur는 MVP에서 제공하지 않는다.
 
-세부 Crop UI와 Pinch to Zoom 지원 여부는 아직 확정하지 않는다.
+세부 Crop UI와 Pinch to Zoom은 ADR-055(Option C-1)로 확정되었다: Clip Edit Mode의 `구도 조절`에서 원본 전체 위 9:16 Crop 사각형을 이동 · 모서리 크기 조절 · 연속 Pinch로 조절하고 `초기화`로 가운데 Fill + Crop에 되돌리며, 기존 `ClipFraming` Metadata로 저장한다.
 
 ---
 

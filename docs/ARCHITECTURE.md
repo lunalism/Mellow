@@ -1121,6 +1121,12 @@ Pixel 좌표보다 Normalized Coordinate를 우선한다.
 
 MVP에서 Pinch Zoom을 지원하지 않는 경우 Scale은 Aspect Fill 기준값으로 제한할 수 있다.
 
+ADR-055(2026-12-16): Pinch를 지원하며 `scale`은 Aspect Fill 대비 배율(1 이상, 최대 `Fill 폭 / 180 Source Pixel`)이고 `normalizedCenterX / Y`는 Presentation Frame에 대한 Crop 중심이다.
+
+`ClipFramingGeometry`(Domain Policy)가 Crop 사각형과 이동 · 모서리 크기 조절 · Pinch · 가운데 판정을 계산하며, 그 사각형은 `PreviewCanvasGeometry.transform`이 Canvas에 올리는 Presentation 영역과 정확히 같다(Transform을 두 번 적용하지 않음).
+
+기본 Crop은 `framing == nil`로 저장하며 저장 Schema는 바뀌지 않는다; Thumbnail은 Framing이 있는 Clip에만 같은 Crop을 적용한다.
+
 ---
 
 ## 44. Fill and Crop
