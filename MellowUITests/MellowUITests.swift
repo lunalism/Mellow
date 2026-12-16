@@ -1179,6 +1179,69 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// ADR-056 R1: the five styles across Korean, English and Japanese captions (bundled faces), the font tiles in each
+    /// script, and the adaptive row badges (가 / Aa / あ / 12). Screenshots for visual comparison; nothing is saved.
+    @MainActor
+    private func captureCaptionFonts(_ app: XCUIApplication, prefix: String, styles: [String]) throws {
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openCaptions(app, position: 1)
+        let samples = ["도쿄에서의 하루", "A day in Tokyo", "東京での一日", "261215 11:40"]
+        for sample in samples { addCaption(app, sample) }
+        for (index, style) in styles.enumerated() {
+            for row in 0..<3 {
+                app.buttons["captionRow_\(row)"].tap()
+                XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5))
+                app.buttons["captionCategory_font"].tap()
+                app.buttons["captionFont_\(style)"].tap()
+                XCTAssertTrue(app.buttons["captionFont_\(style)"].isSelected)
+                if index == 0 {
+                    if row == 0 { try auditAndCapture(app, name: "\(prefix)-tiles-ko") } else { capture(app, name: "\(prefix)-tiles-\(["ko", "en", "ja"][row])") }
+                }
+                app.buttons["captionApply"].tap()
+                XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+            }
+            capture(app, name: "\(prefix)-style-\(style)")
+        }
+        expectLabel(app.buttons["captionRow_0"], "자막 1, 도쿄에서의 하루", "the badge adds no extra label")
+        app.buttons["captionRow_1"].swipeUp()
+        capture(app, name: "\(prefix)-badges-end")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "nothing saved")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testCaptionFontsAcrossScriptsAndStyles() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        try captureCaptionFonts(app, prefix: "fonts", styles: ["gothic", "rounded", "serif", "handwriting", "boldGothic"])
+    }
+
+    /// The faces depend on the caption's characters, not the app language.
+    @MainActor
+    func testCaptionFontsAreTheSameInAnEnglishApp() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 1)
+        app.buttons["captionsTool"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        for sample in ["도쿄에서의 하루", "A day in Tokyo", "東京での一日"] { addCaption(app, sample) }
+        app.buttons["captionRow_2"].tap()
+        app.buttons["captionCategory_font"].tap()
+        app.buttons["captionFont_rounded"].tap()
+        capture(app, name: "fonts-en-ui-tiles-ja")
+        app.buttons["captionApply"].tap()
+        capture(app, name: "fonts-en-ui-list")
+        app.buttons["clipEditCancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// The `자막` tool in English (ADR-051): tool row, list, nested editor and style labels are localized.
     @MainActor
     func testCaptionsToolIsLocalizedInEnglish() throws {
