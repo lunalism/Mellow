@@ -1156,6 +1156,8 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 
 자막은 Trim된 Clip 전체 동안 보이고 Animation · 자막별 시간 범위 · 음성 인식은 없으며, Preview는 같은 Layout 계약으로 그린다(Export Burn-in은 Phase 9).
 
+2026-12-17 ADR-056 Revision 2: 자막마다 불투명도(10–100 %, 기본 100 %)를 `글자색` 탭 안의 Slider로 정하며, 자막 전체가 하나로 옅어지고 복사 · 취소 · 저장 · Undo / Redo · 재실행에 함께한다; 글꼴 선택지의 다섯 이름표는 같은 줄에 맞춘다.
+
 ---
 
 # 21. Post-MVP — Music

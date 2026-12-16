@@ -422,6 +422,10 @@ ADR-056 Revision 1: `ClipCaptionTypography`(Core Preview)가 스타일별 한글
 
 `ClipCaptionLayout`(Core Preview)이 글자 배치 · 줄바꿈 · 윤곽선 · 상자 · 화면 안 제한을 1080 폭 기준으로 한 번 계산해 결과 화면 크기로 비례시키므로 Preview와 이후 Export Burn-in이 같은 계약을 쓴다; Framing과 마찬가지로 미디어는 바꾸지 않는다.
 
+ADR-056 Revision 2: 불투명도(`ClipCaptionStyle.opacity`)는 칠하기 속성이라 Layout Cache Key와 측정에 들어가지 않으며, `ClipCaptionLayout.draw`가 100 % 미만일 때만 자막 하나를 Transparency Layer로 묶어 한 번의 Alpha로 합성한다; Export Burn-in도 이 의미를 따라야 한다.
+
+자막 Envelope은 모든 자막이 100 %이면 `version 1`(기존 바이트), 아니면 `version 2`로 쓰고 둘 다 읽으며, 이전 Build가 옅은 자막을 조용히 100 %로 바꿔 저장하지 못하게 한다; SwiftData Schema는 바뀌지 않는다.
+
 ---
 
 ## 17. Project Duration
