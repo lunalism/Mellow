@@ -2445,6 +2445,11 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - 구현: 같은 Clip Edit Mode의 `길이 조절 | 구도 조절 | 삭제`, 원본 전체 위 9:16 Crop 사각형(이동 · 네 모서리 크기 조절 · 연속 Pinch), 조작 중 3분할 Grid와 민트 가운데 Guide, `초기화`, 재생 시 실제 Crop 결과, Trim과 Framing을 한 번에 저장하는 `완료`(Undo 한 단계), Framing이 있는 Clip만 Crop한 Thumbnail.
 - 저장 Schema 변경 없음(기존 `ClipFraming` Metadata 사용); 기술적 최소 Crop 폭은 Source Pixel 180이다.
 - 상태: Simulator 자동 검증 완료, **Needs Device Test** — iPhone 12에서 제스처 감각, 모서리 조작, Pinch · 이동, 가운데 Guide, 3:4 · 9:16 원본, 초기화, Trim과 Framing 동시 편집, Preview · Thumbnail 일치, 저장 · Undo / Redo, 미디어 무결성과 복원을 확인해야 한다; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+- 2026-12-16 iPhone 12 Part A(저장 없음, 소유자 확인 PASS): 9:16 원본에서 이동, 네 모서리 크기 조절(최대 배율 포함), Pinch와 한 손가락 ↔ 두 손가락 전환, 4pt 가운데 맞춤과 Guide, 조작 후 미리보기 반영, 실제 Crop 재생, Trim ↔ Framing 전환, `초기화`의 Trim 초안 유지, `취소`의 저장값 보존이 모두 자연스럽게 동작했다.
+  - 현재 Pinch 방향(벌리면 결과 확대 · 사각형 축소)을 소유자가 승인했다.
+  - Part A 전후 기기 Snapshot은 모든 Project · Clip 열과 미디어 35개가 같아 저장된 편집 변경이 없다.
+  - 3:4 원본 기기 확인은 열려 있다: V1 화면이 노출하는 가장 최근 Project의 Clip은 모두 9:16이며 3:4 Clip은 다른 Project에만 있다.
+  - 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
 - 아직 Pending: ADR-030 Clip Text 정책과 UI, Landscape Editing Control 배치(Landscape는 V1 범위 밖).
 - Phase 7은 Clip Text가 남아 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
