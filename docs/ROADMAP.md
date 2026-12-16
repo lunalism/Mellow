@@ -2456,8 +2456,11 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - Trim과 Framing을 도구를 오가며 함께 바꾼 뒤 `완료` 한 번으로 한 번에 저장되고, Undo 한 번과 Redo 한 번이 둘을 함께 되돌리고 다시 적용했으며, 재실행 뒤에도 유지되었다.
   - 일반 조작(Trim Handle을 끝까지, `초기화`, `완료`)으로 복원하자 모든 Project · Clip 내용 열이 Part B 이전과 같아졌다(Trim 값과 `editableEnd` 동일, Framing은 기본값을 따로 저장하지 않고 비어 있는 상태로 돌아감).
   - 남은 차이는 SwiftData 내부 버전 기록과 Project 수정 시각뿐이며, 미디어 35개와 다른 Project는 모든 단계에서 바이트 단위로 같았다.
-  - 3:4 원본의 기기 확인은 여전히 열려 있다; V1 화면에서 3:4 Clip이 있는 Project를 여는 기존 경로가 없으며, 별도 DEBUG 경로가 필요하다(미구현).
-- Framing은 9:16 기기 검증을 마쳤지만 3:4 기기 확인이 남아 있고, Phase 7은 Clip Text가 남아 열려 있다.
+  - 3:4 원본은 소유자가 촬영한 실제 3:4 세로 영상(HEVC, 회전 Metadata 포함)을 일반 Photos 가져오기로 추가해 확인했다(새 DEBUG 경로 없음).
+- 2026-12-16 iPhone 12 3:4 Part A(저장 없음, 소유자 확인 PASS):
+  - 가져오기는 기존 규칙대로 1080×1440 바로 선 H.264 SDR 30fps Working Media로 정규화되었고, 새 Clip은 구도 없음(기본 가운데 9:16)으로 저장되었으며 기존 Clip과 미디어는 바뀌지 않았다.
+  - 3:4 원본 위 9:16 사각형의 좌우 이동, 크기 조절, 범위 제한, 가운데 Guide, Crop 재생, `취소`를 확인했고, 확인 전후 기기 Snapshot은 모든 열과 파일이 같았다.
+- 3:4 원본에서의 Framing 저장 · Undo / Redo · 재실행 확인은 아직 하지 않았다(9:16에서 Part B PASS); Phase 7은 Clip Text가 남아 열려 있다.
 - 아직 Pending: ADR-030 Clip Text 정책과 UI, Landscape Editing Control 배치(Landscape는 V1 범위 밖).
 - Phase 7은 Clip Text가 남아 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
