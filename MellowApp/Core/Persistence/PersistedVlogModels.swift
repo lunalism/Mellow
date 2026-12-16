@@ -50,6 +50,10 @@ final class PersistedVlogClip {
     // stores written before Phase 7 open unchanged: nil = never trimmed. Both are set together by `apply`.
     var editableEndValue: Int64?
     var editableEndTimescale: Int32?
+    // Phase 7 Simple Clip Text (ADR-056): the Clip's ordered captions as one versioned JSON envelope
+    // (`ClipCaptionsEnvelope`), an additive optional attribute so stores written before it open unchanged: nil = no
+    // captions. Unreadable or unknown-version content is invalid metadata, never an empty list.
+    var captionsData: Data?
     var project: PersistedVlogProject?
 
     init(
@@ -152,6 +156,7 @@ extension PersistedVlogClip {
         )
         editableEndValue = clip.editableEnd?.value
         editableEndTimescale = clip.editableEnd?.timescale
+        captionsData = try? ClipCaptionsEnvelope.encode(clip.captions)
     }
 
     func apply(_ clip: VlogClip) {
@@ -174,6 +179,7 @@ extension PersistedVlogClip {
         deletionNextClipID = clip.deletion?.nextClipID
         editableEndValue = clip.editableEnd?.value
         editableEndTimescale = clip.editableEnd?.timescale
+        captionsData = try? ClipCaptionsEnvelope.encode(clip.captions)
     }
 
     func domainValue(projectID: UUID) throws -> VlogClip {
@@ -223,6 +229,9 @@ extension PersistedVlogClip {
             throw ProjectRepositoryError.invalidPersistedMetadata
         }
 
+        let captions: [ClipCaption]
+        do { captions = try ClipCaptionsEnvelope.decode(captionsData) } catch { throw ProjectRepositoryError.invalidPersistedMetadata }
+
         return try VlogClip(
             id: id,
             projectID: projectID,
@@ -234,6 +243,7 @@ extension PersistedVlogClip {
             trimDuration: try MediaTime(value: trimDurationValue, timescale: trimDurationTimescale),
             framing: framing,
             editableEnd: editableEnd,
+            captions: captions,
             sortOrder: sortOrder,
             deletion: deletion
         )

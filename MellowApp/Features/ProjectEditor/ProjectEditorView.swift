@@ -111,6 +111,8 @@ struct ProjectEditorView: View {
     var trimPreview: TrimPreviewController? = nil
     /// A finger is moving / resizing / pinching the Framing crop: the draft preview is rebuilt once it ends.
     @State private var framingInteracting = false
+    /// The nested caption editor's text field has focus (keyboard up).
+    @FocusState private var captionTextFocused: Bool
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
@@ -137,10 +139,13 @@ struct ProjectEditorView: View {
                 framingEditor: isFramingToolActive ? AnyView(
                     ClipFramingEditor(model: model, image: model.framingFrame, isPlaying: trimPreview?.isPlaying == true,
                                       pausePlayback: { trimPreview?.pause() }, isInteracting: $framingInteracting)
-                ) : nil
+                ) : nil,
+                captionOverlay: captionOverlay
             )
+            // While typing a caption, a tap on the preview closes the keyboard (otherwise this gesture is off).
+            .simultaneousGesture(TapGesture().onEnded { captionTextFocused = false }, including: captionTextFocused ? .all : .subviews)
             if editing {
-                ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip)
+                ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip, captionTextFocused: $captionTextFocused)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
             } else {
@@ -157,7 +162,53 @@ struct ProjectEditorView: View {
         // Session Undo / Redo (ADR-038): always present top-trailing, enabled by history
         // availability. The history lives in the model for this Editor session only.
         .toolbar {
-            if model.editSession != nil {
+            if let editor = model.editSession?.captionEditor {
+                // Nested caption editor (B-1): `취소` / `자막 추가` or `자막 편집` (`클립 n / N`) / `적용`.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: cancelCaptionEditor) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .accessibilityIdentifier("captionCancel")
+                    .accessibilityLabel(L("자막 편집 취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(editor.isNew ? L("자막 추가") : L("자막 편집"))
+                            .font(.headline)
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                        Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
+                            .font(.caption2).monospacedDigit()
+                            .foregroundStyle(EditorWorkspace.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("captionEditorTitle")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: applyCaptionEditor) {
+                        Text(L("적용"))
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(MellowDesignSystem.signatureForeground)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(MellowDesignSystem.signatureOrange500, in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .accessibilityIdentifier("captionApply")
+                    .accessibilityLabel(L("적용"))
+                }
+            } else if model.editSession != nil {
                 // Edit mode (B layout): `취소` / `클립 n / N` / `완료`; Back and Undo / Redo are not offered.
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: cancelEditing) {
@@ -315,6 +366,14 @@ struct ProjectEditorView: View {
             guard !interacting else { return }
             loadTrimPreview()
         }
+        // A new caption starts with its text field focused; an existing one opens with the style options visible.
+        .onChange(of: model.editSession?.captionEditor?.captionID) { _, captionID in
+            guard captionID != nil else {
+                captionTextFocused = false
+                return
+            }
+            captionTextFocused = model.editSession?.captionEditor?.isNew == true
+        }
         .onChange(of: model.editSession?.id) { _, sessionID in
             if sessionID == nil {
                 trimPreview?.suspend()
@@ -389,6 +448,37 @@ struct ProjectEditorView: View {
     /// The Framing editing presentation (whole source, crop, handles) is on screen: the tool is active and paused.
     private var isFramingPresented: Bool { isFramingToolActive && trimPreview?.isPlaying != true }
 
+    /// ADR-056: the captions over the cropped 9:16 video. Full preview: the committed captions of the Clip actually on
+    /// screen (the presentation-timed active Clip, so they change with the video). Edit mode: the caption draft (with
+    /// the nested edit), never over the uncropped Framing surface.
+    private var captionOverlay: AnyView? {
+        if let session = model.editSession {
+            // Over the media area even before the first frame is ready; never over the uncropped Framing surface.
+            guard !session.isClipUnavailable, trimPreview != nil, !isFramingPresented else { return nil }
+            let playing = trimPreview?.isPlaying == true
+            let editor = session.captionEditor
+            let listMode = session.tool == .captions && editor == nil
+            return AnyView(ClipCaptionOverlay(
+                captions: session.displayedCaptions,
+                editingID: editor?.captionID,
+                isPlaying: playing,
+                openCaption: listMode ? { id in
+                    trimPreview?.pause()
+                    model.beginEditingCaption(id: id)
+                } : nil,
+                beginInteraction: {
+                    trimPreview?.pause()
+                    captionTextFocused = false
+                },
+                move: editor == nil ? nil : { model.updateCaptionPlacement($0) }
+            ))
+        }
+        guard let preview, !model.isSelectedClipUnavailable else { return nil }
+        let captions = model.presentedCaptions(activeClipID: preview.activeClipID ?? model.selectedClipID)
+        guard !captions.isEmpty else { return nil }
+        return AnyView(ClipCaptionOverlay(captions: captions, isPlaying: true))
+    }
+
     private var showsTrimVideo: Bool {
         guard let trimPreview, let session = model.editSession, !session.isClipUnavailable else { return false }
         return trimPreview.phase != .idle && trimPreview.phase != .failed
@@ -439,13 +529,29 @@ struct ProjectEditorView: View {
         model.cancelEditing()
     }
 
+    private func cancelCaptionEditor() {
+        captionTextFocused = false
+        model.cancelCaptionEditor()
+    }
+
+    private func applyCaptionEditor() {
+        guard model.applyCaptionEditor() else {
+            AccessibilityNotification.Announcement(L("자막을 입력해 주세요.")).post()
+            return
+        }
+        captionTextFocused = false
+    }
+
     private func commitEditing() {
         trimPreview?.pause()
-        let trims = model.editSession?.hasTrimChanges == true, reframes = model.editSession?.hasFramingChanges == true
+        let kinds = model.editSession?.changedKinds ?? []
         Task {
-            guard await model.commitEditing(), trims || reframes else { return }
-            let message = trims && reframes ? L("클립을 편집했어요. 실행 취소할 수 있어요.")
-                : (trims ? L("클립 길이를 조절했어요. 실행 취소할 수 있어요.") : L("클립 구도를 조절했어요. 실행 취소할 수 있어요."))
+            guard await model.commitEditing(), let first = kinds.first else { return }
+            let message: String
+            if kinds.count > 1 { message = L("클립을 편집했어요. 실행 취소할 수 있어요.") }
+            else if first == .trim { message = L("클립 길이를 조절했어요. 실행 취소할 수 있어요.") }
+            else if first == .framing { message = L("클립 구도를 조절했어요. 실행 취소할 수 있어요.") }
+            else { message = L("클립 자막을 편집했어요. 실행 취소할 수 있어요.") }
             AccessibilityNotification.Announcement(message).post()
         }
     }
@@ -567,6 +673,8 @@ struct ProjectPreviewCanvas: View {
     var showsVideo = false
     /// Phase 7 Framing: the crop editor over the whole canvas area (the source may be wider than 9:16).
     var framingEditor: AnyView? = nil
+    /// Phase 7 Simple Clip Text (ADR-056): captions drawn over the final 9:16 media area, above the video.
+    var captionOverlay: AnyView? = nil
 
     private var mediaAspect: CGFloat {
         switch orientation {
@@ -595,14 +703,18 @@ struct ProjectPreviewCanvas: View {
                             PreviewPlayerLayerView(player: player)
                         }
                     }
-                // Overlay layer (top-leading / trailing tool placement) is reserved here; nothing is
-                // rendered until the owning Phase ships real controls — no dead buttons.
             }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("projectEditorPreview")
             .accessibilityLabel(accessibilityText)
             if let framingEditor {
                 framingEditor
+            }
+            if let captionOverlay {
+                // The same 9:16 media area as the video (the composition fills it exactly), above it.
+                Color.clear
+                    .aspectRatio(mediaAspect, contentMode: .fit)
+                    .overlay { captionOverlay }
             }
             if isSelectedClipUnavailable {
                 UnavailableClipShell(canReplace: canReplace, isReplacing: isReplacing, showsReplace: showsReplace, replace: replace)

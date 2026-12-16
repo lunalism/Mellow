@@ -16,6 +16,8 @@ struct VlogClip: Identifiable, Equatable, Sendable {
     /// editable. Nil only for a Clip that was never trimmed: its untrimmed range is then the accepted range
     /// (`acceptedEditableEnd`). `sourceDuration` keeps its meaning.
     let editableEnd: MediaTime?
+    /// Phase 7 Simple Clip Text (B-1): the Clip's ordered, independent captions (empty for every Clip before it).
+    let captions: [ClipCaption]
     let sortOrder: Int
     /// Non-nil while the Clip is logically deleted (pending deletion). Active Clips carry nil.
     /// Never set by editing; only `VlogProject.deleteClip` / `restoreDeletedClip` move a Clip
@@ -33,6 +35,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         trimDuration: MediaTime,
         framing: ClipFraming? = nil,
         editableEnd: MediaTime? = nil,
+        captions: [ClipCaption] = [],
         sortOrder: Int,
         deletion: ClipDeletionRecord? = nil
     ) throws {
@@ -69,6 +72,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         self.trimDuration = trimDuration
         self.framing = framing
         self.editableEnd = editableEnd
+        self.captions = captions
         self.sortOrder = sortOrder
         self.deletion = deletion
     }
@@ -96,7 +100,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         return try VlogClip(
             id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
             sourceDuration: sourceDuration, trimStart: start, trimDuration: duration, framing: framing, editableEnd: end,
-            sortOrder: sortOrder, deletion: deletion
+            captions: captions, sortOrder: sortOrder, deletion: deletion
         )
     }
 
@@ -106,7 +110,18 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         try VlogClip(
             id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
             sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
-            editableEnd: editableEnd, sortOrder: sortOrder, deletion: deletion
+            editableEnd: editableEnd, captions: captions, sortOrder: sortOrder, deletion: deletion
+        )
+    }
+
+    /// The same Clip with a new caption list; identity, media, ordering, trim range, `editableEnd` and framing unchanged —
+    /// a caption-only edit never changes the Clip's duration or crop (Phase 7 Simple Clip Text).
+    func recaptioned(_ captions: [ClipCaption]) throws -> VlogClip {
+        guard ClipCaptionPolicy.isValid(captions) else { throw DomainValidationError.invalidCaptions }
+        return try VlogClip(
+            id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
+            sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
+            editableEnd: editableEnd, captions: captions, sortOrder: sortOrder, deletion: deletion
         )
     }
 
@@ -127,6 +142,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
             trimDuration: trimDuration,
             framing: framing,
             editableEnd: editableEnd,
+            captions: captions,
             sortOrder: sortOrder,
             deletion: deletion
         )

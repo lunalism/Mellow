@@ -188,7 +188,9 @@ struct EditorHistoryEntry: Equatable, Sendable {
         case trim
         /// Phase 7 Framing: one confirmed framing change (`완료`) of one Clip.
         case framing
-        /// Phase 7: one `완료` that changed both the Trim and the framing of one Clip (still one entry).
+        /// Phase 7 Simple Clip Text (ADR-056): one confirmed caption change (`완료`) of one Clip.
+        case captions
+        /// Phase 7: one `완료` that changed more than one of Trim, framing and captions of one Clip (still one entry).
         case clipEdit
 
         /// Short Korean description used in accessibility hints ("클립 삭제 실행 취소").
@@ -200,6 +202,7 @@ struct EditorHistoryEntry: Equatable, Sendable {
             case .replace: return L("클립 교체")
             case .trim: return L("클립 길이 조절")
             case .framing: return L("클립 구도 조절")
+            case .captions: return L("클립 자막")
             case .clipEdit: return L("클립 편집")
             }
         }
@@ -210,8 +213,33 @@ struct EditorHistoryEntry: Equatable, Sendable {
     let after: EditorEditState
 }
 
-/// The tool shown in the edit mode's tool row (Phase 7): `길이 조절` or `구도 조절` (Option C-1, 2026-12-16).
-enum ClipEditTool: Equatable, Sendable { case trim, framing }
+/// The tool shown in the edit mode's tool row (Phase 7): `길이 조절`, `구도 조절` (Option C-1) or `자막` (B-1, ADR-056).
+enum ClipEditTool: Equatable, Sendable { case trim, framing, captions }
+
+/// The style groups of the nested caption editor (`글꼴 / 글자색 / 윤곽선 / 크기 / 위치`), one shown at a time.
+enum CaptionStyleCategory: CaseIterable, Equatable, Sendable { case font, color, stroke, size, position }
+
+/// The nested caption editor (`자막 추가` / `자막 편집`) of one caption, inside the Clip Edit draft. Its text is kept
+/// raw while typing (marked text, line breaks) and validated only by `적용`; `취소` drops only this caption's change.
+struct CaptionEditorDraft: Equatable {
+    let captionID: UUID
+    /// The caption before this nested edit; nil for `자막 추가`.
+    let original: ClipCaption?
+    var text: String
+    var style: ClipCaptionStyle
+    var placement: ClipCaptionPlacement
+    var category: CaptionStyleCategory = .font
+    /// `적용` found no text: the inline notice is shown until the text changes.
+    var showsEmptyNotice = false
+
+    var isNew: Bool { original == nil }
+
+    /// The caption as it is drawn while editing (nil while the text is still empty).
+    var previewCaption: ClipCaption? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return ClipCaption(id: captionID, text: text, style: style, placement: placement)
+    }
+}
 
 /// The B-layout edit mode of one selected Clip (Phase 7, owner decisions 2026-12-15 / 2026-12-16): opened by `편집`,
 /// holding ONE draft of the Clip's Trim and framing until `완료` (one commit, one history entry) or `취소` (the whole
@@ -242,6 +270,12 @@ struct ClipEditSession: Equatable {
     var framingGeometry: ClipFramingGeometry?
     /// The presentation size could not be read: the crop cannot be adjusted (Cancel / Delete still work).
     var framingFailed = false
+    /// The committed captions when the session opened (ADR-056).
+    var originalCaptions: [ClipCaption] = []
+    /// The caption list draft (ordered).
+    var captions: [ClipCaption] = []
+    /// The open nested caption editor, if any.
+    var captionEditor: CaptionEditorDraft?
 
     var hasTrimChanges: Bool {
         guard let original, let selection else { return false }
@@ -254,7 +288,30 @@ struct ClipEditSession: Equatable {
         return framing != originalFraming
     }
 
-    var hasChanges: Bool { hasTrimChanges || hasFramingChanges }
+    var hasCaptionChanges: Bool { captions != originalCaptions }
+
+    var hasChanges: Bool { hasTrimChanges || hasFramingChanges || hasCaptionChanges }
+
+    /// How many kinds of change the draft holds (one `완료` is still one history entry).
+    var changedKinds: [EditorHistoryEntry.Kind] {
+        [hasTrimChanges ? .trim : nil, hasFramingChanges ? .framing : nil, hasCaptionChanges ? .captions : nil].compactMap { $0 }
+    }
+
+    /// The captions drawn on the preview: the draft list with the nested edit applied (a new caption appears once it
+    /// has text).
+    var displayedCaptions: [ClipCaption] {
+        guard let editor = captionEditor else { return captions }
+        guard let edited = editor.previewCaption else { return captions.filter { $0.id != editor.captionID } }
+        if let index = captions.firstIndex(where: { $0.id == editor.captionID }) {
+            var list = captions
+            list[index] = edited
+            return list
+        }
+        return captions + [edited]
+    }
+
+    /// `자막` can be used: not for an unavailable Clip.
+    var canEditCaptions: Bool { !isClipUnavailable }
 
     /// True when the handles and the filmstrip can be used.
     var canAdjust: Bool { !isClipUnavailable && selection != nil && grid?.canTrim == true }
@@ -994,16 +1051,17 @@ final class ProjectEditorModel {
 
     /// `편집` is offered for the selected Clip — healthy or unavailable — whenever a mutation could start.
     var canBeginEditing: Bool { selectedClip != nil && !isMutationBlocked }
-    /// `완료`: not for an unavailable Clip, not while the commit runs or the grid is unknown.
+    /// `완료`: not for an unavailable Clip, not while the commit runs or the grid is unknown, not while a nested caption
+    /// edit is open (its own `적용` / `취소` come first).
     var canCommitEditing: Bool {
-        guard let editSession, !isCoreMutationBlocked, !editSession.isClipUnavailable else { return false }
+        guard let editSession, !isCoreMutationBlocked, !editSession.isClipUnavailable, editSession.captionEditor == nil else { return false }
         return editSession.canAdjust || !editSession.hasTrimChanges
     }
     var canCancelEditing: Bool { editSession != nil && !isCommittingMutation }
     /// `삭제` in the edit mode: only without a Trim or framing draft (owner decisions 2026-12-15 / 2026-12-16).
     var canDeleteEditingClip: Bool {
         guard let editSession else { return false }
-        return !editSession.hasChanges && !isCoreMutationBlocked
+        return !editSession.hasChanges && editSession.captionEditor == nil && !isCoreMutationBlocked
     }
     var canAdjustTrim: Bool { editSession?.canAdjust == true && !isCommittingMutation }
     var canAdjustFraming: Bool { editSession?.canAdjustFraming == true && !isCommittingMutation }
@@ -1019,6 +1077,8 @@ final class ProjectEditorModel {
         var session = ClipEditSession(clipID: clip.id, isClipUnavailable: unavailable, original: original, selection: original)
         session.originalFraming = clip.framing
         session.framing = clip.framing
+        session.originalCaptions = clip.captions
+        session.captions = clip.captions
         trimFilmstrip = []
         clearFramingFrame()
         trimMediaTask?.cancel()
@@ -1063,9 +1123,10 @@ final class ProjectEditorModel {
 
     // MARK: Framing (Phase 7, Option C-1)
 
-    /// Switches the tool; both parts of the draft are kept.
+    /// Switches the tool; every part of the draft is kept.
     func selectEditTool(_ tool: ClipEditTool) {
-        guard editSession != nil, !isCommittingMutation else { return }
+        guard let session = editSession, !isCommittingMutation, session.captionEditor == nil else { return }
+        if tool == .captions, !session.canEditCaptions { return }
         editSession?.tool = tool
     }
 
@@ -1143,6 +1204,105 @@ final class ProjectEditorModel {
         moveTrimEnd(toSeconds: selection.end.seconds + Double(steps) * ClipTrimPolicy.adjustmentStep(for: grid))
     }
 
+    // MARK: Captions (Phase 7 Simple Clip Text, ADR-056)
+
+    /// The committed captions shown over the full preview: those of the Clip on screen (the preview's presentation-
+    /// timed active Clip), so they change with the video frame, including to none. Empty for an unknown Clip.
+    func presentedCaptions(activeClipID: UUID?) -> [ClipCaption] {
+        guard let activeClipID else { return [] }
+        return project.clips.first { $0.id == activeClipID }?.captions ?? []
+    }
+
+    var canAdjustCaptions: Bool { editSession?.canEditCaptions == true && !isCommittingMutation }
+
+    /// The committed captions of the Clip immediately before the edited one in the active order (empty for the first).
+    var previousClipCaptions: [ClipCaption] {
+        guard let session = editSession, let index = project.clips.firstIndex(where: { $0.id == session.clipID }), index > 0 else { return [] }
+        return project.clips[index - 1].captions
+    }
+
+    /// `이전 클립 자막 복사`: only while the edited Clip has no caption draft and the previous Clip has captions.
+    var canCopyPreviousCaptions: Bool {
+        guard canAdjustCaptions, let session = editSession, session.captionEditor == nil, session.captions.isEmpty else { return false }
+        return !previousClipCaptions.isEmpty
+    }
+
+    /// A deep copy of the previous Clip's captions under fresh identities, into the draft only (never linked, never
+    /// overwriting: offered only while the draft is empty). Returns how many were copied.
+    @discardableResult
+    func copyPreviousCaptions() -> Int {
+        guard canCopyPreviousCaptions else { return 0 }
+        let copies = previousClipCaptions.map { $0.copiedWithNewIdentity() }
+        editSession?.captions = copies
+        return copies.count
+    }
+
+    /// `+ 자막 추가`: a nested editor for a new caption, at the first free B-1 level, horizontally centred.
+    func beginNewCaption() {
+        guard canAdjustCaptions, let session = editSession, session.captionEditor == nil else { return }
+        let level = ClipCaptionPolicy.newCaptionLevel(avoiding: session.captions)
+        let placement = ClipCaptionPlacement(centerX: 0.5, centerY: level, alignX: .centre, alignY: level == 0.5 ? .centre : nil)
+        editSession?.captionEditor = CaptionEditorDraft(captionID: UUID(), original: nil, text: "", style: .standard, placement: placement)
+    }
+
+    /// Opens the nested editor for an existing caption of the draft.
+    func beginEditingCaption(id: UUID) {
+        guard canAdjustCaptions, let session = editSession, session.captionEditor == nil,
+              let caption = session.captions.first(where: { $0.id == id }) else { return }
+        editSession?.captionEditor = CaptionEditorDraft(captionID: id, original: caption, text: caption.text,
+                                                        style: caption.style, placement: caption.placement)
+    }
+
+    func updateCaptionText(_ text: String) {
+        guard editSession?.captionEditor != nil else { return }
+        editSession?.captionEditor?.text = text
+        editSession?.captionEditor?.showsEmptyNotice = false
+    }
+
+    func updateCaptionStyle(_ style: ClipCaptionStyle) {
+        guard editSession?.captionEditor != nil else { return }
+        editSession?.captionEditor?.style = style
+    }
+
+    func updateCaptionPlacement(_ placement: ClipCaptionPlacement) {
+        guard editSession?.captionEditor != nil, placement.isValid else { return }
+        editSession?.captionEditor?.placement = placement
+    }
+
+    func selectCaptionCategory(_ category: CaptionStyleCategory) {
+        editSession?.captionEditor?.category = category
+    }
+
+    /// Nested `적용`: the text is trimmed and must not be empty; the caption enters (or replaces its row in) the draft
+    /// list and the editor closes. Nothing is saved. Returns false (with the inline notice) for empty text.
+    @discardableResult
+    func applyCaptionEditor() -> Bool {
+        guard let editor = editSession?.captionEditor else { return false }
+        guard let text = ClipCaptionPolicy.normalizedText(editor.text) else {
+            editSession?.captionEditor?.showsEmptyNotice = true
+            return false
+        }
+        let caption = ClipCaption(id: editor.captionID, text: text, style: editor.style, placement: editor.placement)
+        if let index = editSession?.captions.firstIndex(where: { $0.id == caption.id }) {
+            editSession?.captions[index] = caption
+        } else {
+            editSession?.captions.append(caption)
+        }
+        editSession?.captionEditor = nil
+        return true
+    }
+
+    /// Nested `취소`: only this caption's change is dropped.
+    func cancelCaptionEditor() {
+        editSession?.captionEditor = nil
+    }
+
+    /// One caption removed from the draft (the view confirms first). Nothing is saved.
+    func deleteCaption(id: UUID) {
+        guard canAdjustCaptions, editSession?.captionEditor == nil else { return }
+        editSession?.captions.removeAll { $0.id == id }
+    }
+
     /// `취소`: the whole draft is discarded; nothing was written.
     func cancelEditing() {
         guard canCancelEditing else { return }
@@ -1159,7 +1319,7 @@ final class ProjectEditorModel {
             endEditSession()
             return true
         }
-        let trims = session.hasTrimChanges, reframes = session.hasFramingChanges
+        let trims = session.hasTrimChanges, reframes = session.hasFramingChanges, recaptions = session.hasCaptionChanges
         var updated = project
         do {
             if trims, let selection = session.selection {
@@ -1169,15 +1329,20 @@ final class ProjectEditorModel {
                 let framing = session.framingGeometry.map { $0.framing(for: $0.rect(for: session.framing)) } ?? session.framing
                 try updated.reframeClip(id: session.clipID, framing: framing)
             }
+            if recaptions {
+                try updated.recaptionClip(id: session.clipID, captions: session.captions)
+            }
         } catch {
             editorMessage = .changesNotSaved
             return false
         }
-        let kind: EditorHistoryEntry.Kind = trims && reframes ? .clipEdit : (trims ? .trim : .framing)
+        let kinds = session.changedKinds
+        let kind: EditorHistoryEntry.Kind = kinds.count == 1 ? kinds[0] : .clipEdit
         let completed: Bool
         switch kind {
         case .clipEdit: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "clip edit")
         case .framing: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "framing")
+        case .captions: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "captions")
         default: completed = await runEdit(updated, selecting: session.clipID, transition: .push(kind), label: "trim")
         }
         if completed || reconciliation != nil, editSession?.id == session.id { endEditSession() }
@@ -1503,4 +1668,6 @@ enum ClipDurationText {
         let seconds = time.timescale > 0 ? Double(time.value) / Double(time.timescale) : 0
         return L("%.1fs", seconds)
     }
+
+    static func string(seconds: Double) -> String { L("%.1fs", seconds.isFinite ? seconds : 0) }
 }

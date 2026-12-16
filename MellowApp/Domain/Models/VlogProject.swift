@@ -110,6 +110,16 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         updatedAt = reframedAt
     }
 
+    /// Phase 7 Simple Clip Text: one Clip's caption list replaced (ordered; empty = no captions); its trim range,
+    /// `editableEnd`, framing, order and every other Clip unchanged.
+    mutating func recaptionClip(id clipID: UUID, captions: [ClipCaption], recaptionedAt: Date = .now) throws {
+        guard let index = clips.firstIndex(where: { $0.id == clipID }) else {
+            throw DomainValidationError.clipNotFound
+        }
+        clips[index] = try clips[index].recaptioned(captions)
+        updatedAt = recaptionedAt
+    }
+
     // MARK: - Append (ADR-037)
 
     /// Appends already-materialised Clips after the last active Clip, in the given order, with
