@@ -100,6 +100,16 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         )
     }
 
+    /// The same Clip with a new framing (nil = the default centred Fill + Crop); identity, media, ordering, the trim
+    /// range and `editableEnd` unchanged — a framing-only edit never changes the Clip's duration (Phase 7 Framing).
+    func reframed(_ framing: ClipFraming?) throws -> VlogClip {
+        try VlogClip(
+            id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
+            sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
+            editableEnd: editableEnd, sortOrder: sortOrder, deletion: deletion
+        )
+    }
+
     func assigningSortOrder(_ sortOrder: Int) throws -> VlogClip {
         try assigning(sortOrder: sortOrder, deletion: deletion)
     }

@@ -28,6 +28,7 @@
 		000000000000000000000211 /* VlogProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000113 /* VlogProject.swift */; };
 		000000000000000000000212 /* ClipPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000114 /* ClipPolicy.swift */; };
 		0000000000000000000002A2 /* ClipTrimPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A2 /* ClipTrimPolicy.swift */; };
+		000000000000000000002901 /* ClipFramingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001901 /* ClipFramingPolicy.swift */; };
 		000000000000000000000213 /* ProjectDisplayNameFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000115 /* ProjectDisplayNameFormatter.swift */; };
 		000000000000000000000214 /* DomainValidationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000116 /* DomainValidationError.swift */; };
 		000000000000000000000215 /* PersistedVlogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000117 /* PersistedVlogModels.swift */; };
@@ -207,6 +208,7 @@
 		000000000000000000000113 /* VlogProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlogProject.swift; sourceTree = "<group>"; };
 		000000000000000000000114 /* ClipPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPolicy.swift; sourceTree = "<group>"; };
 		0000000000000000000001A2 /* ClipTrimPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimPolicy.swift; sourceTree = "<group>"; };
+		000000000000000000001901 /* ClipFramingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFramingPolicy.swift; sourceTree = "<group>"; };
 		000000000000000000000115 /* ProjectDisplayNameFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDisplayNameFormatter.swift; sourceTree = "<group>"; };
 		000000000000000000000116 /* DomainValidationError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainValidationError.swift; sourceTree = "<group>"; };
 		000000000000000000000117 /* PersistedVlogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistedVlogModels.swift; sourceTree = "<group>"; };
@@ -517,6 +519,7 @@
 				000000000000000000000125 /* RecentProjectOrdering.swift */,
 				000000000000000000000114 /* ClipPolicy.swift */,
 				0000000000000000000001A2 /* ClipTrimPolicy.swift */,
+				000000000000000000001901 /* ClipFramingPolicy.swift */,
 				000000000000000000000115 /* ProjectDisplayNameFormatter.swift */,
 			);
 			path = Policies;
@@ -1006,6 +1009,7 @@
 				00000000000000000000025C /* ClipDeletionRecord.swift in Sources */,
 				000000000000000000000212 /* ClipPolicy.swift in Sources */,
 				0000000000000000000002A2 /* ClipTrimPolicy.swift in Sources */,
+				000000000000000000002901 /* ClipFramingPolicy.swift in Sources */,
 				000000000000000000000213 /* ProjectDisplayNameFormatter.swift in Sources */,
 				000000000000000000000214 /* DomainValidationError.swift in Sources */,
 				000000000000000000000215 /* PersistedVlogModels.swift in Sources */,

@@ -100,6 +100,16 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         updatedAt = trimmedAt
     }
 
+    /// Phase 7 Framing: one Clip's framing replaced (nil = default centred Fill + Crop); its trim range,
+    /// `editableEnd`, order and every other Clip unchanged.
+    mutating func reframeClip(id clipID: UUID, framing: ClipFraming?, reframedAt: Date = .now) throws {
+        guard let index = clips.firstIndex(where: { $0.id == clipID }) else {
+            throw DomainValidationError.clipNotFound
+        }
+        clips[index] = try clips[index].reframed(framing)
+        updatedAt = reframedAt
+    }
+
     // MARK: - Append (ADR-037)
 
     /// Appends already-materialised Clips after the last active Clip, in the given order, with
