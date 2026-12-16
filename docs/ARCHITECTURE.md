@@ -418,6 +418,8 @@ Clip Text의 Metadata / Persistence와 Composition 연결 계약은 Phase 7 구�
 
 읽을 수 없거나 버전이 맞지 않거나 내용이 잘못된 자막 Data는 빈 목록으로 바꾸지 않고 기존 Persisted Metadata 오류로 처리하며, 사용자 글자는 Log에 남기지 않는다.
 
+ADR-056 Revision 1: `ClipCaptionTypography`(Core Preview)가 스타일별 한글 · 일본어 글꼴 쌍을 글자 묶음 단위로 고르는 유일한 경로이며, Layout · 스타일 견본 · 목록 견본이 모두 이것을 쓴다; 글꼴은 `Resources/CaptionFonts`(원본 TTF와 OFL 고지)를 앱 `Info.plist`의 `UIAppFonts`로 등록한다.
+
 `ClipCaptionLayout`(Core Preview)이 글자 배치 · 줄바꿈 · 윤곽선 · 상자 · 화면 안 제한을 1080 폭 기준으로 한 번 계산해 결과 화면 크기로 비례시키므로 Preview와 이후 Export Burn-in이 같은 계약을 쓴다; Framing과 마찬가지로 미디어는 바꾸지 않는다.
 
 ---

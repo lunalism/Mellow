@@ -1530,7 +1530,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 
 ## Future Editing
 
-- 가벼운 MVP Clip Text의 세부 정책 — Before Phase 7 (2026-12-16 ADR-056으로 해결; 한글 전용 글꼴은 Pending)
+- 가벼운 MVP Clip Text의 세부 정책 — Before Phase 7 (2026-12-16 ADR-056으로 해결; 다국어 번들 글꼴은 ADR-056 Revision 1)
 - Music 기능의 구체적인 범위
 - Transition 기능의 구체적인 범위
 - Video Look 기능 도입 여부

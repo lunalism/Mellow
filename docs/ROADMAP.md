@@ -2475,7 +2475,13 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - 저장: Clip에 선택 속성 하나(버전이 있는 자막 Data)를 추가했다; 기존 Project는 Lightweight Migration으로 자막 없음이 되며, 손상된 자막 Data는 빈 목록으로 바뀌지 않는다.
 - 미디어 · Thumbnail · Filmstrip은 바뀌지 않으며, Export Burn-in은 Phase 9에 남는다.
 - 상태: Simulator 자동 검증, **Needs Device Test** — iPhone 12에서 입력 · 키보드, 스타일, 끌어 옮기기와 Guide, 복사, 전체 재생 자막 전환, 저장 · Undo / Redo · 재실행 · 복원을 확인해야 한다; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
-- 아직 Pending: 한글 전용 글꼴(현재 시스템 글꼴 대체), Landscape Editing Control 배치(V1 범위 밖).
+- 아직 Pending: Landscape Editing Control 배치(V1 범위 밖).
+- 2026-12-16 iPhone 12 설치(`e7af0bd`, 저장 없음): 앱 삭제 없이 업데이트했고, 첫 실행의 Lightweight Migration 뒤 모든 기존 Project · Clip 열과 미디어가 같았으며 기존 Clip은 모두 자막 없음이었다.
+  - 소유자 확인: 글꼴을 바꾸면 영어만 바뀌고 한글 · 일본어는 그대로였다(시스템 글꼴 대체가 원인); 이 세션은 Part A 전체 통과가 아니다.
+- 2026-12-16 다국어 번들 글꼴(ADR-056 Revision 1, 소유자 승인): 다섯 스타일마다 한글 · 라틴 · 숫자용과 일본어용 원본 글꼴 한 쌍(OFL 1.1, 10개 TTF와 OFL 고지 8개)을 넣고, 한 자막 안에서 글자 묶음마다 글꼴을 고르며, 목록 견본은 `가` / `Aa` / `あ` / `12`로 바뀐다.
+  - 자동 검증: 19개 합성 예시 × 다섯 스타일에서 Core Text가 실제로 고른 글꼴 이름 확인, 의도적으로 틀린 연결을 잡아내는 음성 대조, 글자별 실제 픽셀 차이, 윤곽선 · Guide · 재사용 확인.
+  - Release Bundle 증가: +33,728,972 bytes (12,305,302 → 46,034,274; 글꼴·고지 33,570,156 bytes, 실행 파일 +158,256 bytes); zip -9 압축 기준 약 3.5 MB → 약 18.1 MB(App Store 실제 다운로드 크기는 미측정).
+  - 상태: **Needs Device Test** — iPhone 12에서 실제 글꼴 모양, 광학 크기 · 기준선, 윤곽선, 입력기 조합, 재생 성능을 다시 확인해야 한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
 ## Implementation Tasks
@@ -3902,7 +3908,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 
 2026-12-16: Trim과 Crop의 화면 구성, Pinch, Framing 세부, Crop Reset, Portrait Control 배치는 ADR-055(Option C-1)로 해결되었다; Clip Text와 Landscape Control 배치는 Pending이다.
 
-2026-12-16: Clip Text 입력 / 수정 정책과 Metadata / Persistence · Shared Layout 계약은 ADR-056(B-1)으로 해결되었다; 한글 전용 글꼴과 Landscape Control 배치는 Pending이다.
+2026-12-16: Clip Text 입력 / 수정 정책과 Metadata / Persistence · Shared Layout 계약은 ADR-056(B-1)으로 해결되었다; 다국어 글꼴은 ADR-056 Revision 1로 해결되었고 Landscape Control 배치는 Pending이다.
 
 ## Before Phase 8
 

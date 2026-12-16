@@ -5186,7 +5186,7 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 - Preview는 같은 Layout을 Crop된 9:16 영상 영역 위에 그린다; Framing 조작 화면(원본 전체)에는 그리지 않고 그 재생에는 그린다.
 - Timeline Thumbnail과 Trim Filmstrip에는 자막을 넣지 않는다.
 - 전체 재생에서는 화면에 실제로 보이는 Clip(ADR-052의 Presentation 기준 활성 Clip)의 자막만 보이며, 다음 Clip에 자막이 없을 때도 같은 시점에 바뀐다.
-- **글꼴 대체(표시 · 기록 필요):** Prototype의 데모 글꼴(Jua, Noto Serif CJK, Nanum Pen, Do Hyeon)은 앱에 넣지 않는다.
+- **글꼴 대체(표시 · 기록 필요, Revision 1로 대체됨):** Prototype의 데모 글꼴(Jua, Noto Serif CJK, Nanum Pen, Do Hyeon)은 앱에 넣지 않는다.
   - 기본 고딕 = 시스템 Semibold(한글 Apple SD Gothic Neo).
   - 둥근 고딕 = 시스템 Rounded Bold.
   - 명조 = 시스템 Serif(New York) Bold.
@@ -5200,7 +5200,7 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 
 ## Still Pending
 
-- 한글 전용 글꼴(둥근 · 명조 · 손글씨) 도입 여부와 라이선스.
+- ~~한글 전용 글꼴(둥근 · 명조 · 손글씨) 도입 여부와 라이선스.~~ Revision 1로 해결.
 - Export에서의 자막 Burn-in(Phase 9, 이 Layout 계약을 사용).
 
 ## Phase Order
@@ -5211,3 +5211,37 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 ## Non-goals
 
 - 자막 Animation, 음성 인식, 자막별 시간 범위, Sticker, BGM, Export, 회전, 자유 글꼴 크기 Slider.
+
+## Revision 1 (2026-12-16) — 번들 다국어 자막 글꼴
+
+**배경:** iPhone 12에서 `e7af0bd`로 확인한 결과, 글꼴을 바꾸면 영어만 바뀌고 한글(도쿄)과 일본어(とうきょう)는 그대로였다.
+원인은 다섯 스타일이 모두 시스템 글꼴을 써서 한글과 일본어가 스타일과 관계없이 같은 시스템 대체 글꼴로 그려졌기 때문이다.
+
+**결정(소유자 승인):** 기존 다섯 스타일 ID · 이름 · 순서 · 저장 JSON은 그대로 두고, 스타일마다 한글 · 라틴 · 숫자용 글꼴과 일본어용 글꼴 한 쌍을 앱에 넣는다.
+
+| 스타일 | 한글 · 라틴 · 숫자 | 일본어(가나 · 일본어 기호 · 한자) |
+|---|---|---|
+| 기본 고딕 | Gothic A1 Medium | Zen Kaku Gothic New Medium |
+| 둥근 고딕 | Dongle Bold | Zen Maru Gothic Bold |
+| 명조 | Nanum Myeongjo Bold | Zen Old Mincho SemiBold |
+| 손글씨 | Nanum Pen Script | Zen Kurenaido Regular |
+| 굵은 고딕 | Gothic A1 Black | Zen Kaku Gothic New Black |
+
+- 한 자막 안에서 글자 묶음(Grapheme Cluster) 단위로 글꼴을 고른다: 한글 · 라틴 · 일반 숫자는 한글 쪽, 가나 · 일본어 반복 · 장음 기호 · 한자(`東京`만 있어도)는 일본어 쪽, 중립 문장부호는 주변 글자를 따른다.
+- 첫 글꼴에 가나가 있어도(Gothic A1) 일본어 구간은 일본어 글꼴을 명시적으로 쓴다; 글꼴에 없는 글자(`ゕ`, `ゖ`, 이모지)는 그 구간만 시스템 대체 글꼴로 그린다.
+- 이모지 연속 · 결합 문자 · 이체자 선택자는 나누지 않으며, 저장 글자와 입력 중(조합 중) 글자는 바꾸지 않는다.
+- 스타일별 문자별 광학 크기 비율(소유자 승인 `previewScale`)을 시작점으로 쓰고, 같은 Attributed Layout으로 측정하고 그린다; 기존 1080 폭 기준 공간, 줄바꿈 · 윤곽선 · 상자 · Guide 계산을 그대로 다시 계산한다.
+- 목록 행의 견본은 자막의 첫 지원 문자로 고른다(앞의 문장부호 · 이모지 · 숫자는 건너뜀): 한글 `가`, 라틴 `Aa`, 가나 · 한자 `あ`, 글자 없이 숫자만 있으면 `12`, 그 밖에는 `Aa`이며 그 자막의 실제 글꼴로 그린다.
+- 기존 자막은 다시 저장하지 않고 그릴 때 새 글꼴을 쓴다; Thumbnail · Filmstrip · Export는 바뀌지 않는다(Export는 Phase 9).
+
+**Dependency 검토(RULES 13):**
+- Native API: iOS에는 한글 둥근 · 명조 · 손글씨 글꼴과 스타일별 일본어 글꼴이 없어 시스템 글꼴로는 스타일 차이를 낼 수 없다.
+- 출처 · 유지보수: 10개 원본 TTF는 Google Fonts 저장소(ofl/…)의 공개 배포본이며 수정 · Subset 없이 넣는다.
+- License: 모두 SIL Open Font License 1.1이며, 글꼴 가족별 원본 `OFL.txt` 8개를 저작권 문구 그대로 앱 Bundle(`CaptionFonts/<family>/OFL.txt`)에 함께 배포한다.
+- Privacy · Security: 코드가 없는 글꼴 파일이며 Network 다운로드가 없다(완전 Offline).
+- App Size: 글꼴 원본 합계 33,534,780 bytes; Release Bundle 증가는 +33,728,972 bytes (12,305,302 → 46,034,274; 글꼴·고지 33,570,156 bytes, 실행 파일 +158,256 bytes); zip -9 압축 기준 약 3.5 MB → 약 18.1 MB(App Store 실제 다운로드 크기는 미측정).
+- Lock-in · 교체: 스타일 ID와 저장 Data가 글꼴과 분리되어 있어 표 한 곳(`ClipCaptionTypefaces.approved`)과 Bundle 파일만 바꾸면 교체할 수 있다.
+
+**등록:** 앱 Target의 `Info.plist`(`UIAppFonts`)에 한 번 등록하며, 나머지 Info.plist 항목은 기존처럼 Build 설정으로 생성된다; 서명 설정은 바꾸지 않았다.
+
+**남은 확인:** iPhone 12에서 다섯 스타일의 한글 · 영어 · 일본어 실제 모양, 광학 크기와 기준선, 윤곽선, 입력기 조합 중 표시, 재생 성능을 소유자가 다시 확인해야 한다(Needs Device Test); 이전 기기 세션은 Part A 전체 통과로 보지 않는다.
