@@ -1004,6 +1004,208 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    // MARK: - Phase 7 Simple Clip Text (B-1, ADR-056)
+
+    /// Opens `편집` on clip `position` and switches to `자막`.
+    @MainActor
+    private func openCaptions(_ app: XCUIApplication, position: Int, file: StaticString = #filePath, line: UInt = #line) {
+        openClipEdit(app, position: position, file: file, line: line)
+        app.buttons["captionsTool"].tap()
+        XCTAssertTrue(app.buttons["captionsTool"].isSelected, file: file, line: line)
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+
+    /// `+ 자막 추가` → type (the new caption starts focused) → optional font / size → `적용`.
+    @MainActor
+    private func addCaption(_ app: XCUIApplication, _ text: String, font: String? = nil, size: String? = nil, capture name: String? = nil,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["addCaption"].tap()
+        let field = app.descendants(matching: .any)["captionTextField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "a new caption starts with its field focused", file: file, line: line)
+        app.typeText(text)
+        if let font {
+            app.buttons["captionCategory_font"].tap()
+            app.buttons["captionFont_\(font)"].tap()
+            XCTAssertTrue(app.buttons["captionFont_\(font)"].isSelected, file: file, line: line)
+        }
+        if let size {
+            app.buttons["captionCategory_size"].tap()
+            app.buttons["captionSize_\(size)"].tap()
+        }
+        if let name { capture(app, name: name) }
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5), "back to the list", file: file, line: line)
+    }
+
+    /// Replaces the text of caption row `index` and applies it.
+    @MainActor
+    private func retypeCaption(_ app: XCUIApplication, row index: Int, _ text: String) {
+        app.buttons["captionRow_\(index)"].tap()
+        let field = app.descendants(matching: .any)["captionTextField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.buttons["captionClearText"].tap()
+        field.tap()
+        app.typeText(text)
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+    }
+
+    /// The owner's B-1 example on three clips: TOKYO + 261215 11:40 on clip 1, copied to clips 2 and 3 with only the
+    /// time changed; one 완료 per clip is one `클립 자막` Undo step; earlier clips stay as saved.
+    @MainActor
+    func testCaptionsOwnerFlowAcrossThreeClips() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openCaptions(app, position: 1)
+        XCTAssertTrue(app.staticTexts["captionEmptyHint"].exists, "first clip: no copy offer")
+        XCTAssertFalse(app.buttons["copyPreviousCaptions"].exists)
+        XCTAssertTrue(app.buttons["deleteSelectedClip"].isEnabled, "클립 삭제 is available without a draft")
+        try auditAndCapture(app, name: "captions-empty-first")
+
+        addCaption(app, "TOKYO", font: "boldGothic", size: "large", capture: "captions-add-font")
+        addCaption(app, "261215 11:40", size: "small")
+        expectLabel(app.staticTexts["captionCount"], "자막 2개")
+        XCTAssertFalse(app.buttons["deleteSelectedClip"].isEnabled, "클립 삭제 disabled with a caption draft")
+
+        // Outline on the time caption (the style panel), then the guide contact by a real drag to the centre.
+        app.buttons["captionRow_1"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5))
+        expectLabel(app.descendants(matching: .any)["captionEditorTitle"], "자막 편집, 클립 1 / 3")
+        app.buttons["captionCategory_stroke"].tap()
+        app.buttons["captionStroke_black"].tap()
+        app.buttons["captionStrokeWidth_thin"].tap()
+        try auditAndCapture(app, name: "captions-edit-outline")
+        app.buttons["captionCategory_color"].tap()
+        try auditAndCapture(app, name: "captions-edit-color")
+        let overlay = app.descendants(matching: .any)["captionOverlay"].frame
+        let editing = app.descendants(matching: .any)["editingCaption"]
+        XCTAssertTrue(editing.exists)
+        let start = editing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: overlay.midX - editing.frame.midX + 2,
+                                                                             dy: overlay.midY - editing.frame.midY - 2)),
+                    withVelocity: .slow, thenHoldForDuration: 0.15)
+        expectValue(editing, "정중앙", "a drag near the centre snaps to both centrelines")
+        app.buttons["captionCategory_position"].tap()
+        app.buttons["captionPosition_bottom"].tap()
+        expectValue(app.descendants(matching: .any)["editingCaption"], "좌우 가운데", "quick position: bottom, horizontally centred")
+        app.buttons["captionApply"].tap()
+        try auditAndCapture(app, name: "captions-list")
+
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled, "one 완료 = one Undo step")
+
+        for (position, stamp) in [(2, "261215 13:10"), (3, "261215 18:45")] {
+            openCaptions(app, position: position)
+            XCTAssertTrue(app.buttons["copyPreviousCaptions"].exists, "clip \(position): empty, previous has captions")
+            if position == 3 { try auditAndCapture(app, name: "captions-empty-copy") }
+            app.buttons["copyPreviousCaptions"].tap()
+            XCTAssertTrue(app.buttons["captionRow_1"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["copyPreviousCaptions"].exists, "offered only while empty")
+            retypeCaption(app, row: 1, stamp)
+            expectLabel(app.buttons["captionRow_1"], "자막 2, \(stamp)")
+            if position == 3 { capture(app, name: "captions-finished-list") }
+            app.buttons["clipEditDone"].tap()
+            XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        }
+        capture(app, name: "captions-finished-preview")
+
+        // Clip 1 still has its own time; Undo removes only clip 3's captions.
+        openCaptions(app, position: 1)
+        expectLabel(app.buttons["captionRow_1"], "자막 2, 261215 11:40")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        app.buttons["editorUndo"].tap()
+        openCaptions(app, position: 3)
+        XCTAssertTrue(app.buttons["copyPreviousCaptions"].waitForExistence(timeout: 5), "clip 3 is empty again after one Undo")
+        app.buttons["clipEditCancel"].tap()
+        openCaptions(app, position: 2)
+        expectLabel(app.buttons["captionRow_1"], "자막 2, 261215 13:10")
+        app.buttons["clipEditCancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// Empty 적용 is refused with the inline notice; nested 취소 drops only that caption; a row delete asks first;
+    /// the outer 취소 discards everything without history.
+    @MainActor
+    func testCaptionCancelLevelsAndRowDeleteConfirmation() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openCaptions(app, position: 2)
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("   ")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.staticTexts["captionEmptyNotice"].waitForExistence(timeout: 3), "자막을 입력해 주세요.")
+        app.buttons["captionCancel"].tap()
+        XCTAssertTrue(app.staticTexts["captionEmptyHint"].waitForExistence(timeout: 5), "nested 취소: still no caption")
+
+        addCaption(app, "첫 자막")
+        addCaption(app, "둘째 자막")
+        addCaption(app, "셋째 자막 🍁")
+        expectLabel(app.staticTexts["captionCount"], "자막 3개")
+        app.buttons["deleteCaption_1"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        XCTAssertTrue(alert.staticTexts["이 클립에서 “둘째 자막” 자막을 삭제할까요?"].exists)
+        try auditAndCapture(app, name: "captions-delete-confirm") { [self] issue in
+            isSystemAlertBodyContrast(issue, in: app, body: "이 클립에서 “둘째 자막” 자막을 삭제할까요?")
+        }
+        alert.buttons["취소"].tap()
+        expectLabel(app.staticTexts["captionCount"], "자막 3개")
+        app.buttons["deleteCaption_1"].tap()
+        app.alerts.firstMatch.buttons["삭제"].tap()
+        expectLabel(app.staticTexts["captionCount"], "자막 2개")
+        expectLabel(app.buttons["captionRow_1"], "자막 2, 셋째 자막 🍁")
+
+        // Switching tools keeps the caption draft.
+        app.buttons["trimTool"].tap()
+        app.buttons["captionsTool"].tap()
+        expectLabel(app.staticTexts["captionCount"], "자막 2개")
+
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "취소 creates no history")
+        openCaptions(app, position: 2)
+        XCTAssertTrue(app.staticTexts["captionEmptyHint"].exists || app.buttons["copyPreviousCaptions"].exists, "nothing was saved")
+        app.buttons["clipEditCancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// The `자막` tool in English (ADR-051): tool row, list, nested editor and style labels are localized.
+    @MainActor
+    func testCaptionsToolIsLocalizedInEnglish() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 1)
+        expectLabel(app.buttons["captionsTool"], "Captions")
+        expectLabel(app.buttons["deleteSelectedClip"], "Delete Clip")
+        app.buttons["captionsTool"].tap()
+        expectLabel(app.buttons["addCaption"], "Add Caption")
+        XCTAssertTrue(app.staticTexts["Captions show while this clip plays."].exists)
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("Long weekend in Tokyo with friends, autumn leaves everywhere")
+        app.buttons["captionCategory_font"].tap()
+        expectLabel(app.buttons["captionFont_serif"], "Serif")
+        expectLabel(app.buttons["captionCategory_stroke"], "Outline")
+        try auditAndCapture(app, name: "captions-en-font")
+        app.buttons["captionApply"].tap()
+        expectLabel(app.staticTexts["captionCount"], "Captions: 1")
+        app.buttons["clipEditCancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     // MARK: - Phase 7 Framing (Option C-1)
 
     private var framingArguments: [String] { Self.editorArguments + ["-uiTestFramingSource=3x4"] }
