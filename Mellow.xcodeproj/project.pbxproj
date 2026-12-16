@@ -163,6 +163,7 @@
 		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
 		0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A8 /* TrimPreviewControllerTests.swift */; };
 		0000000000000000000002A7 /* ClipTrimEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A7 /* ClipTrimEditorTests.swift */; };
+		000000000000000000002903 /* ClipFramingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001903 /* ClipFramingTests.swift */; };
 		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
 		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
@@ -344,6 +345,7 @@
 		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A8 /* TrimPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrimPreviewControllerTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A7 /* ClipTrimEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimEditorTests.swift; sourceTree = "<group>"; };
+		000000000000000000001903 /* ClipFramingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFramingTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
@@ -416,6 +418,7 @@
 				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
 				0000000000000000000001A8 /* TrimPreviewControllerTests.swift */,
 				0000000000000000000001A7 /* ClipTrimEditorTests.swift */,
+				000000000000000000001903 /* ClipFramingTests.swift */,
 				0000000000000000000001A3 /* ClipTrimDomainTests.swift */,
 				0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */,
 				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
@@ -1032,6 +1035,7 @@
 				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
 				0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */,
 				0000000000000000000002A7 /* ClipTrimEditorTests.swift in Sources */,
+				000000000000000000002903 /* ClipFramingTests.swift in Sources */,
 				0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */,
 				0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */,
 				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,

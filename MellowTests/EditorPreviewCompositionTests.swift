@@ -14,6 +14,9 @@ enum PreviewMediaFixture {
         /// BGRA solid colour.
         var bgr: (UInt8, UInt8, UInt8) = (0, 0, 255)
         var audio = false
+        /// Phase 7 Framing: BGR per quadrant in natural pixel space (top-leading, top-trailing, bottom-leading,
+        /// bottom-trailing) instead of the solid colour.
+        var quadrants: [(UInt8, UInt8, UInt8)]? = nil
     }
 
     static func write(_ spec: Spec, to url: URL) async throws {
@@ -60,7 +63,11 @@ enum PreviewMediaFixture {
             for y in 0..<spec.height {
                 let row = base + y * rowBytes
                 for x in 0..<spec.width {
-                    row[x * 4] = spec.bgr.0; row[x * 4 + 1] = spec.bgr.1; row[x * 4 + 2] = spec.bgr.2; row[x * 4 + 3] = 255
+                    var colour = spec.bgr
+                    if let quadrants = spec.quadrants {
+                        colour = quadrants[(y < spec.height / 2 ? 0 : 2) + (x < spec.width / 2 ? 0 : 1)]
+                    }
+                    row[x * 4] = colour.0; row[x * 4 + 1] = colour.1; row[x * 4 + 2] = colour.2; row[x * 4 + 3] = 255
                 }
             }
             CVPixelBufferUnlockBaseAddress(pixels, [])

@@ -1004,6 +1004,172 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    // MARK: - Phase 7 Framing (Option C-1)
+
+    private var framingArguments: [String] { Self.editorArguments + ["-uiTestFramingSource=3x4"] }
+
+    /// The on-screen crop rectangle, from the centres of its (invisible, VoiceOver-hidden) corner touch targets.
+    private func cropFrame(_ app: XCUIApplication) -> CGRect {
+        let topLeading = app.descendants(matching: .any)["framingCorner-topLeading"].frame
+        let bottomTrailing = app.descendants(matching: .any)["framingCorner-bottomTrailing"].frame
+        return CGRect(x: topLeading.midX, y: topLeading.midY,
+                      width: bottomTrailing.midX - topLeading.midX, height: bottomTrailing.midY - topLeading.midY)
+    }
+
+    /// Drags from `from` (normalized in the crop) by `by` points.
+    private func dragCrop(_ app: XCUIApplication, from: CGVector, by: CGVector) {
+        let crop = cropFrame(app)
+        let point = CGVector(dx: crop.minX + crop.width * from.dx, dy: crop.minY + crop.height * from.dy)
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(point)
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(by), withVelocity: .slow, thenHoldForDuration: 0.15)
+    }
+
+    /// `길이 조절 | 구도 조절 | 삭제`: the crop moves, resizes from a corner and pinches on a 3:4 source; switching
+    /// tools keeps both drafts; 초기화 keeps the Trim; one 완료 saves both as one Undo step; the cropped output plays.
+    @MainActor
+    func testFramingAdjustsTheCropWithTrimAndCommitsBothAsOneEdit() throws {
+        let app = legacyRecentApp(framingArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 2)
+        XCTAssertTrue(app.buttons["trimTool"].isSelected, "길이 조절 is the starting tool")
+        XCTAssertTrue(app.buttons["framingTool"].isEnabled)
+        XCTAssertFalse(app.descendants(matching: .any)["framingEditor"].exists, "no crop overlay on the Trim tool")
+
+        app.buttons["framingTool"].tap()
+        let crop = app.descendants(matching: .any)["framingCrop"]
+        XCTAssertTrue(crop.waitForExistence(timeout: 5), "the crop rectangle over the whole source")
+        XCTAssertTrue(app.buttons["framingTool"].isSelected)
+        XCTAssertFalse(app.descendants(matching: .any)["trimFilmstrip"].exists, "the Framing row replaces the filmstrip")
+        expectValue(crop, "기본 구도")
+        XCTAssertFalse(app.buttons["framingReset"].isEnabled, "초기화 disabled at the default")
+        XCTAssertTrue(app.buttons["deleteSelectedClip"].isEnabled)
+        let initial = cropFrame(app)
+        XCTAssertEqual(initial.width / initial.height, 9.0 / 16.0, accuracy: 0.01, "9:16 output")
+        let editor = app.descendants(matching: .any)["framingEditor"].frame
+        XCTAssertGreaterThan(editor.width - initial.width, 20, "a 3:4 source shows outside the crop")
+        try auditAndCapture(app, name: "editor-framing-default")
+
+        // Move: drag inside the crop toward the leading side.
+        dragCrop(app, from: CGVector(dx: 0.5, dy: 0.5), by: CGVector(dx: -30, dy: 0))
+        let moved = cropFrame(app)
+        XCTAssertLessThan(moved.minX, initial.minX - 10, "follows the finger")
+        XCTAssertEqual(moved.width, initial.width, accuracy: 1, "a move keeps the size")
+        expectValue(crop, "조절한 구도")
+        XCTAssertTrue(app.buttons["framingReset"].isEnabled)
+        XCTAssertFalse(app.buttons["deleteSelectedClip"].isEnabled, "a framing draft disables Delete")
+
+        // Resize from the bottom-trailing corner: smaller, top-leading corner anchored, 9:16 kept.
+        dragCrop(app, from: CGVector(dx: 1, dy: 1), by: CGVector(dx: -36, dy: -64))
+        let resized = cropFrame(app)
+        XCTAssertLessThan(resized.width, moved.width - 15)
+        XCTAssertEqual(resized.minX, moved.minX, accuracy: 1.5)
+        XCTAssertEqual(resized.minY, moved.minY, accuracy: 1.5)
+        XCTAssertEqual(resized.width / resized.height, 9.0 / 16.0, accuracy: 0.01)
+
+        // Pinch out (spread): magnify, so the crop gets smaller.
+        app.descendants(matching: .any)["framingEditor"].pinch(withScale: 1.6, velocity: 1)
+        let pinched = cropFrame(app)
+        XCTAssertLessThan(pinched.width, resized.width - 5, "spreading zooms in")
+        XCTAssertGreaterThanOrEqual(pinched.minX, editor.minX - 0.5); XCTAssertLessThanOrEqual(pinched.maxX, editor.maxX + 0.5)
+        try auditAndCapture(app, name: "editor-framing-adjusted")
+
+        // Switching tools keeps both drafts.
+        app.buttons["trimTool"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["trimFilmstrip"].waitForExistence(timeout: 3))
+        setHandle(app, "trimStartHandle", to: 1, editableEnd: 3)
+        app.buttons["framingTool"].tap()
+        XCTAssertTrue(crop.waitForExistence(timeout: 3))
+        XCTAssertEqual(cropFrame(app).width, pinched.width, accuracy: 1, "the Framing draft survives the Trim tool")
+        expectValue(crop, "조절한 구도")
+
+        // 초기화: back to the centred fill; the Trim draft stays.
+        app.buttons["framingReset"].tap()
+        expectValue(crop, "기본 구도")
+        XCTAssertEqual(cropFrame(app).minX, initial.minX, accuracy: 1)
+        XCTAssertEqual(cropFrame(app).width, initial.width, accuracy: 1)
+        XCTAssertFalse(app.buttons["framingReset"].isEnabled)
+        app.buttons["trimTool"].tap()
+        expectValue(app.descendants(matching: .any)["trimStartHandle"], "1.0s", "초기화 keeps the Trim draft")
+
+        // Adjust again, then play the cropped output: the overlay steps aside and returns at the end.
+        app.buttons["framingTool"].tap()
+        XCTAssertTrue(crop.waitForExistence(timeout: 3))
+        dragCrop(app, from: CGVector(dx: 0.5, dy: 0.5), by: CGVector(dx: 30, dy: 0))
+        expectValue(crop, "조절한 구도")
+        let committedFrame = cropFrame(app)
+        app.buttons["trimPlayPause"].tap()
+        expectLabel(app.buttons["trimPlayPause"], "일시정지")
+        XCTAssertFalse(app.descendants(matching: .any)["framingCorner-topLeading"].exists, "playback shows the cropped output without the overlay")
+        capture(app, name: "editor-framing-playing")
+        expectLabelEventually(app.buttons["trimPlayPause"], "선택 구간 재생", timeout: 8, "stops at the end of the selection")
+        XCTAssertTrue(app.descendants(matching: .any)["framingCorner-topLeading"].waitForExistence(timeout: 3), "the Framing presentation returns")
+        XCTAssertEqual(cropFrame(app).midX, committedFrame.midX, accuracy: 1, "the draft crop is unchanged by playback")
+
+        // One 완료 saves both, one Undo step restores both.
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        expectLabel(app.buttons["editorClip-2"], "Clip 2 of 3, 2.0s")
+        app.buttons["editorUndo"].tap()
+        expectLabel(app.buttons["editorClip-2"], "Clip 2 of 3, 3.0s")
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "a single history entry")
+        openClipEdit(app, position: 2)
+        app.buttons["framingTool"].tap()
+        expectValue(app.descendants(matching: .any)["framingCrop"], "기본 구도", "Undo restored the framing too")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        app.buttons["editorRedo"].tap()
+        expectLabel(app.buttons["editorClip-2"], "Clip 2 of 3, 2.0s")
+        openClipEdit(app, position: 2)
+        app.buttons["framingTool"].tap()
+        expectValue(app.descendants(matching: .any)["framingCrop"], "조절한 구도", "Redo re-applied the framing")
+        XCTAssertEqual(cropFrame(app).midX, committedFrame.midX, accuracy: 1.5)
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        // Relaunch: the framing persisted.
+        let relaunched = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline", "-uiTestFramingSource=3x4"])
+        relaunched.launch()
+        XCTAssertTrue(relaunched.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(relaunched, position: 2)
+        relaunched.buttons["framingTool"].tap()
+        expectValue(relaunched.descendants(matching: .any)["framingCrop"], "조절한 구도", "persisted across relaunch")
+        XCTAssertEqual(cropFrame(relaunched).midX, committedFrame.midX, accuracy: 1.5)
+        relaunched.buttons["clipEditCancel"].tap()
+        relaunched.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(relaunched.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: relaunched)
+    }
+
+    /// 취소 discards a framing-only draft without history; a native 9:16 source fills the canvas by default.
+    @MainActor
+    func testFramingCancelDiscardsTheDraftOnANativePortraitSource() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openClipEdit(app, position: 1)
+        app.buttons["framingTool"].tap()
+        let crop = app.descendants(matching: .any)["framingCrop"]
+        XCTAssertTrue(crop.waitForExistence(timeout: 5))
+        let editor = app.descendants(matching: .any)["framingEditor"].frame
+        let initial = cropFrame(app)
+        XCTAssertEqual(initial.height, editor.height, accuracy: 2, "9:16 source: the default crop is the whole frame")
+        app.descendants(matching: .any)["framingEditor"].pinch(withScale: 1.8, velocity: 1)
+        expectValue(crop, "조절한 구도")
+        try auditAndCapture(app, name: "editor-framing-native")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "취소 creates no history")
+        openClipEdit(app, position: 1)
+        app.buttons["framingTool"].tap()
+        expectValue(app.descendants(matching: .any)["framingCrop"], "기본 구도", "reopens on the committed (default) framing")
+        app.buttons["clipEditCancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// An unavailable Clip's edit mode offers only 삭제: the neutral shell (no 클립 교체), no handles, 완료 disabled.
     @MainActor
     func testUnavailableClipEditModeOffersOnlyDelete() throws {
