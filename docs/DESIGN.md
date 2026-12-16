@@ -725,7 +725,10 @@ Clip Add, Delete, Replace, Reorder, Trim, Framing, Transform 또는 Media Availa
 Thumbnail Strip은 활성 Clip을 Strip의 실제 Viewport 가운데에 오도록 자동 Scroll하고(Centered Tracking) Content 양 끝에서 멈추며 인위적인 빈 공간을 만들지 않는다.
 약 다섯 Clip이 보이는 iPhone 12 Layout에서 Clip 1–3은 Strip을 앞쪽 끝에 두고 Clip 4부터 가운데에 오며 Clip 9개면 Clip 7이 마지막으로 가운데에 오고 Clip 8–9는 뒤쪽 끝에 보인다; 위치는 고정 Clip 번호가 아니라 실제 Viewport 폭과 Thumbnail 크기로 계산한다.
 자동 Scroll은 활성 Clip이 바뀔 때(재생, 완료된 Scrubber 이동, Clip Tap)만 0.22초로 부드럽게 움직이고 Reduce Motion에서는 즉시 이동하며 재생 Tick마다 움직이지 않는다.
-사용자가 Strip을 직접 Scroll하는 동안과 끝난 뒤 2초, Reorder Drag 중, Scrubber를 끄는 동안에는 자동 Scroll하지 않는다; 재생을 따른 선택 변경은 Seek나 재생 중단을 일으키지 않는다.
+**2026-12-16 갱신(소유자 승인, Option A):** Scrubber를 손가락으로 끄는 동안에도 활성 Clip이 바뀔 때마다 그 Clip을 Animation 없이 즉시 가운데로(양 끝에서는 Clamp) 옮기며, 선택 강조 · Dock Clip 위치 · Strip 위치는 같은 UI Update에서 바뀐다.
+빠르게 앞뒤로 끌 때는 중간 Scroll Animation을 쌓지 않고 마지막 목표만 따르며, 손을 뗄 때 이미 가운데인 Clip은 다시 Scroll하지 않는다; Scrubber를 잡기만 하고 Clip이 바뀌지 않으면 Strip은 움직이지 않는다.
+VoiceOver 증감처럼 한 번에 끝나는 위치 변경은 손으로 끄는 중이 아니므로 기존처럼 0.22초 Animation으로 따라간다.
+사용자가 Strip을 직접 Scroll하는 동안과 끝난 뒤 2초, Reorder Drag 중에는 자동 Scroll하지 않는다; 재생을 따른 선택 변경은 Seek나 재생 중단을 일으키지 않는다.
 재생 / 일시정지 Button은 사용자의 재생 의도를 표시하며 Scrub이나 Seek 중에도 바뀌지 않는다; 재생 중이던 Preview는 마지막 Seek가 끝난 위치에서 한 번만 다시 재생되고 일시정지 상태였다면 일시정지로 남으며 0으로 Scrub하면 첫 Frame을 정확히 표시한다.
 Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는 Transport 줄의 `경과 / 전체` 시간과 중복되므로 제거하고 같은 자리(Delete Control 위, Caption2 Monospaced Secondary, 우측 정렬, 최소 44pt 폭)에 선택 Clip 위치를 1부터 센 `현재 / 전체 Clip 수`(예: `6 / 9`)로 표시한다.
 이 위치는 재생, Clip 선택, Scrub과 편집(Add · Delete · Replace · Reorder · Undo / Redo)에 따라 바로 갱신되며 빈 Project는 `0 / 0`이고 Accessibility Label은 `9개 중 6번째`(빈 Project는 `클립 없음`)이다.

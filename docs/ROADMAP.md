@@ -2601,6 +2601,11 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
 - 새 DerivedData 통합 후보 Debug Build를 덮어쓰기로 설치했고 설치 전후 Project 4개 · Media File 35개가 기준 상태와 같다.
 - Splash 해결(2026-12-15, 소유자 확인): 기기 재시동 뒤 iPhone 12의 Launch Splash가 새 Artwork를 표시하는 것을 소유자가 직접 확인했으며 Production Code 변경 없이 해결되었다.
 - main 통합(2026-12-15): Phase 6 Import · 정규화 작업과 Editor Preview · Timeline 동기화 · App Icon · Splash 변경이 단일 Squash Commit으로 main에 통합되었으며, 원본 기기 증거 기록은 공개 Repository 밖에 비공개로 보관한다; Phase 6과 Phase 8은 계속 In Progress / Needs Device Test이고 이 통합은 어떤 Gate도 닫지 않는다.
+- 소유자 iPhone 12 확인(2026-12-16, Phase 7 Trim Debug Build, 9-Clip 기기 Project): 손대지 않은 연속 재생에서 Timeline Centered Tracking은 PASS이다; 화면 녹화와 DEBUG Sync Trace로 Clip 4–7이 경계마다 0.22초 Animation 뒤 Viewport 가운데(+0.5–0.6 pt, 측정 오차 약 ±0.5 pt)에 멈추고 다음 경계까지 그대로 있으며 Clip 1–3은 앞쪽 끝, Clip 8–9는 뒤쪽 끝에 있음을 확인했다(비공개 기기 증거 기록).
+- 같은 확인에서 소유자가 본 지연은 Scrubber를 끄는 동안에만 생겼다; 당시 설계는 손가락을 대고 있는 동안 자동 Scroll을 멈추고 손을 뗄 때 따라갔다.
+- 결정(소유자, 2026-12-16, Option A UX 개선): Scrubber를 끄는 동안에도 활성 Clip이 바뀔 때마다 Animation 없이 즉시 가운데로 옮기고(양 끝 Clamp), 선택 강조 · Dock Clip 위치 · Strip 위치를 같은 UI Update에서 바꾸며, 빠른 Scrub은 마지막 목표만 따르고, 손을 뗄 때 이미 가운데인 Clip은 다시 Scroll하지 않는다(DESIGN Timeline 따라가기).
+  - 재생 동기화, 재생 · Tap의 0.22초 Animation, 직접 Scroll 뒤 2초 대기, Reorder 보호, Reduce Motion, 재생 의도 · Seek 처리, VoiceOver 증감의 Animation 따라가기와 Trim은 바뀌지 않는다.
+  - 구현 상태: Simulator Test만(손가락을 댄 상태의 실제 Cell 위치, 빠른 양방향 Scrub, 놓기, Timeline 양 끝); 이전 동작으로 되돌린 대조 실행에서 새 UI Test가 실패함을 확인했다; Needs Device Test.
 
 ADR-013의 Shared Preview / Export Composition 실행 계약과 Individual Clip Preview의 effective edited-result 의미는 확정되어 있으며 이 Gate에서 다시 Open으로 만들지 않는다.
 
