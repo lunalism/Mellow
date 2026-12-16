@@ -2457,10 +2457,15 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 일반 조작(Trim Handle을 끝까지, `초기화`, `완료`)으로 복원하자 모든 Project · Clip 내용 열이 Part B 이전과 같아졌다(Trim 값과 `editableEnd` 동일, Framing은 기본값을 따로 저장하지 않고 비어 있는 상태로 돌아감).
   - 남은 차이는 SwiftData 내부 버전 기록과 Project 수정 시각뿐이며, 미디어 35개와 다른 Project는 모든 단계에서 바이트 단위로 같았다.
   - 3:4 원본은 소유자가 촬영한 실제 3:4 세로 영상(HEVC, 회전 Metadata 포함)을 일반 Photos 가져오기로 추가해 확인했다(새 DEBUG 경로 없음).
-- 2026-12-16 iPhone 12 3:4 Part A(저장 없음, 소유자 확인 PASS):
+- 2026-12-16 iPhone 12 3:4 Part A(저장 없음):
   - 가져오기는 기존 규칙대로 1080×1440 바로 선 H.264 SDR 30fps Working Media로 정규화되었고, 새 Clip은 구도 없음(기본 가운데 9:16)으로 저장되었으며 기존 Clip과 미디어는 바뀌지 않았다.
-  - 3:4 원본 위 9:16 사각형의 좌우 이동, 크기 조절, 범위 제한, 가운데 Guide, Crop 재생, `취소`를 확인했고, 확인 전후 기기 Snapshot은 모든 열과 파일이 같았다.
-- 3:4 원본에서의 Framing 저장 · Undo / Redo · 재실행 확인은 아직 하지 않았다(9:16에서 Part B PASS); Phase 7은 Clip Text가 남아 열려 있다.
+  - 소유자는 3:4 원본 위 9:16 사각형의 좌우 이동, 크기 조절, 범위 제한, 가운데 Guide, Crop 재생, `취소` 확인 순서를 마쳤다고 보고했으나 항목별 결과는 따로 보고하지 않았다; 확인 전후 기기 Snapshot은 모든 열과 파일이 같았다.
+- 2026-12-16 iPhone 12 3:4 Part B(저장, 가져온 3:4 Clip, 소유자 항목별 확인 PASS):
+  - 기본 크기(전체 높이, 확대 없음)의 9:16 사각형을 원본 왼쪽 끝으로 옮겨 저장했다; 화면과 저장 값이 같은 쪽이었고(좌우 반전 없음), Thumbnail과 Preview · 재생이 같은 구도이며 검은 테두리 · 늘어남이 없고 소리와 길이가 정상이었다.
+  - Undo는 가운데 기본 구도로, Redo는 왼쪽 끝 구도로 저장되었고, 실제 Process 재실행 뒤에도 유지되었다.
+  - `초기화` 후 `완료`로 가운데 기본 구도로 돌아왔고, 모든 Project · Clip 내용 열이 시작 전과 같았다(구도는 비어 있는 상태로 저장, Trim · 길이 · `editableEnd` 동일); 남은 차이는 SwiftData 내부 버전 기록과 Project 수정 시각뿐이며 미디어는 모든 단계에서 바이트 단위로 같았다.
+  - 확인한 3:4 Clip은 Project에 남겨 두었다.
+- Framing은 9:16과 3:4 모두 iPhone 12 소유자 검증을 마쳤다; Phase 7은 Clip Text가 남아 열려 있다.
 - 아직 Pending: ADR-030 Clip Text 정책과 UI, Landscape Editing Control 배치(Landscape는 V1 범위 밖).
 - Phase 7은 Clip Text가 남아 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
