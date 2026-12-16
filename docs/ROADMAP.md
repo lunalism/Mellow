@@ -155,6 +155,8 @@ Accessibility는 Phase 12에서 처음 도입하지 않으며 `DESIGN.md` 33절�
 
 UI 자동 검증과 수동 확인을 해당 화면에 맞게 사용하며 기존 Physical Device Gate가 필요한 영역은 실제 iPhone 12 결과 없이 완료로 처리하지 않는다.
 
+2026-12-16 소유자 결정(ADR-054): 소유자가 조작하는 기기 검증에서 수동 VoiceOver 테스트는 Mellow 전체에서 Excluded이며(Passed · Deferred 아님) VoiceOver 확인은 자동 Accessibility Test와 Source 검토로 수행한다; VoiceOver 지원과 자동 Test는 유지한다.
+
 이 규칙은 새로운 수치 Threshold나 접근성 기능을 추가하지 않으며 Phase 12는 이미 적용된 접근성의 종합 Regression / Hardening과 화면 간 일관성 검증을 담당한다.
 
 ### 3.12 Traceability Rule
@@ -1925,7 +1927,7 @@ ADR-050 필수 Integration Gate의 "Rollback-to-Workspace: 부분 Materialize, S
 | 강제 종료 뒤 Relaunch: 한 항목 완료 후 | G3: 원본 복사본 둘 + 완성된 출력 하나의 Workspace가 다음 실행에서 제거되고 Store · Media 무변경, 화면 안내 없음 | 없음 — **검사 가능한 기기 증거로 충족**(역사적 보고 수용 여부는 더 이상 판정할 필요 없음) |
 | 준비 중 취소(추가 관찰) | G3 실행 중 소유자가 단일 항목 시도를 Sheet에서 취소; 흔적 없음 | 없음 |
 | Import 중 Project Delete / Replacement와 늦은 Completion | G4a: Editor 전송 단계에서 지원되는 UI로 `프로젝트 삭제` · `새 프로젝트 시작`이 활성임을 확인; 늦게 끝난 전송 결과는 버려지고 늦은 완료 없음. Attempt 단계(Preflight–Commit)는 지원되는 UI 경로 없음(코드 대조) | 실제 삭제 · 대체 실행은 Project 보존 지시로 하지 않았다; VoiceOver Escape 확인(G4b)은 Deferred; 이 행의 충족 여부는 소유자 판정 |
-| 접근성: VoiceOver Label / Announcement(기기) | 소유자 결정으로 수동 VoiceOver 기기 확인 전체가 Deferred(G4b 포함) — 통과로 표시하지 않는다 | 자동 Accessibility Test와 Source 검토로 대체할 범위; Dynamic Type · Reduce Motion은 별도 |
+| 접근성: VoiceOver Label / Announcement(기기) | 소유자 결정으로 수동 VoiceOver 기기 확인 전체가 Deferred(G4b 포함) — 통과로 표시하지 않는다; 2026-12-16 ADR-054로 Excluded(소유자 결정)로 바뀌었다 | 자동 Accessibility Test와 Source 검토로 대체할 범위; Dynamic Type · Reduce Motion은 별도 |
 
 **Rollback-to-Workspace 공백 1–7 — 2026-12-14 갱신:** 위 대조의 일곱 공백은 병합되지 않은 Test 전용 브랜치(비공개 개발 이력)의 Coordinator · Retry Controller · Select Clips / Editor 흐름 Test로 모두 덮였다(Simulator, 영향받는 6개 Class 177개 통과; Production 코드 변경 없음; 병합되지 않음). 기기 공백과 D4 5항 · D7a 문서 불일치는 그대로다.
 
@@ -2426,11 +2428,17 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - Phase 7은 Trim만 In Progress이며 Framing · Clip Text가 남아 있으므로 Phase 7 Exit은 아직 아니다; Phase 6과 Phase 8도 닫지 않는다.
 - 소유자 iPhone 12 확인(2026-12-16, Phase 7 Trim Debug Build, 덮어쓰기 설치, 기존 Project와 미디어 보존 확인): Trim Handle 조작과 선택 구간 재생은 정상이고 현재 편집 화면 구성은 만족스럽다(저장 없는 Part A 확인).
   - 아직 결과가 없는 Part A 항목(Filmstrip 로딩 속도, 삭제 비활성, 최소 0.1초, 취소 후 복귀, 24 fps Clip의 Handle 단위, 백그라운드 · 오디오 중단)은 열려 있다; 수동 VoiceOver 확인은 계속 보류한다.
+  - 2026-12-16 갱신: 위 남은 Part A 항목도 소유자 iPhone 12 확인으로 PASS이다 — Filmstrip Thumbnail이 매우 빨리 뜨고, Trim 초안이 바뀌면 `삭제`가 비활성이며, 최소 선택은 표시 0.1초에서 멈추고, `취소`는 원래 Clip 길이를 유지하며, 24 fps Clip에서 Handle 조작이 자연스럽고, 재생 중단 처리가 정상이다.
+  - 수동 VoiceOver 확인은 ADR-054에 따라 Excluded(소유자 결정)이다 — 통과나 보류가 아니다.
 - 소유자 iPhone 12 Part B 확인(2026-12-16, 승인된 9-Clip 기기 Project의 Clip 5, 소유자가 직접 조작): PASS.
   - Trim 저장: 시작 · 끝 · 길이가 모두 30 fps Frame 경계에 저장되었고(약 0.5–3.2초, 표시 2.7초), `editableEnd`는 줄어든 범위가 아니라 원래 받아들여진 전체 범위로 기록되었으며 Project 길이와 Thumbnail이 함께 바뀌었다.
   - Undo / Redo가 각각 저장되었고, 전체 재생에서 줄어든 Clip 5가 앞 · 뒤 경계 모두 검은 Frame이나 소리 끊김 없이 재생되었으며, 앱을 완전히 종료하고 다시 열어도 값이 유지되었다.
   - 다시 Trim해 원래 범위로 되돌리자 시작과 길이가 원래 값과 유리수로 정확히 같아졌고(저장 표현의 분모만 다름) Project 길이도 원래와 같아졌다; 끝 Handle은 `editableEnd`를 넘지 못했다.
   - 모든 단계에서 미디어 파일은 바이트 단위로 같았고 다른 Project의 기록은 바뀌지 않았다(비공개 기기 증거 기록); 실제 Normalization 여백이 있는 Clip의 Re-trim 경계는 Simulator Test로만 확인했다.
+- **Trim 기기 검증 완료(2026-12-16, 소유자 확인):** Trim Interaction의 iPhone 12 Part A · Part B 항목이 모두 PASS이고 마지막 기기 데이터는 복원 직후 상태와 바이트 단위로 같다.
+  - 증거 범위: 24 fps Clip은 소유자의 조작 감각 확인이며, 정확한 1/24초 Frame 단위 이동과 24 fps Clip에 저장된 Trim 값은 기기에서 측정하지 않았다(Unit Test로 확인).
+  - 증거 범위: 기기의 Re-trim 경계 확인은 여백 기록이 없는 기존 Clip(`editableEnd`가 첫 Trim에서 원래 범위로 기록됨)에서만 했고, 실제 Normalization 여백이 있는 Clip은 Simulator Test로만 확인했다.
+  - Phase 7 전체는 닫지 않는다 — Framing, Pinch, Crop Reset, Control 배치, Clip Text가 Pending으로 남는다; Phase 6과 Phase 8도 닫지 않는다.
 
 ## Implementation Tasks
 

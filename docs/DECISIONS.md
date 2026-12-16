@@ -5007,3 +5007,30 @@ Phase 7 Decision Gate는 Filmstrip 사용, Handle Visual, 시간 정밀도, Scru
 ## Non-goals
 
 - Framing, Clip Text, BGM, Export, Split, 속도 변경, Slow Motion, 여러 Clip 동시 Trim.
+
+---
+
+# ADR-054 — Manual VoiceOver Testing Excluded from Owner-Operated Device Validation
+
+**Date:** 2026-12-16
+**Status:** Accepted (소유자 결정, Mellow 전체 적용)
+
+## Context
+
+여러 Phase의 Physical Device Test와 Accessibility 규칙은 실기기에서 VoiceOver Label · Announcement를 확인하도록 적었고, 소유자는 그동안 수동 VoiceOver 기기 확인을 Deferred로 두었다(Phase 6 G4b 포함).
+
+## Decision
+
+- 소유자가 직접 조작하는 기기 검증에서 수동 VoiceOver 테스트를 앞으로 제외한다; 다시 요청하지 않는다.
+- 이 항목의 상태는 **Excluded(소유자 결정)**이다 — Passed도 Deferred도 아니며, 어떤 Gate에서도 수동 VoiceOver 기기 확인을 통과로 표시하지 않는다.
+- 이미 기록된 수동 VoiceOver 결과(예: Phase 6 준비 Sheet 확인)는 기록으로 남고, Deferred로 남아 있던 수동 VoiceOver 기기 항목은 Excluded로 바뀐다.
+
+## Explicitly Unchanged
+
+- 기존 VoiceOver 지원(Accessibility Label · Value · Hint, Adjustable 요소, Announcement)과 `DESIGN.md` 33절의 요구사항은 그대로 구현하고 유지한다.
+- 자동 Accessibility Regression Test(XCUITest Accessibility Audit, Label · Value · Adjustable 동작 Test)는 그대로 유지하고 실행한다.
+- Dynamic Type, Contrast, Touch Target, Reduce Motion 확인과 그 밖의 iPhone 12 Device Gate는 바뀌지 않는다.
+
+## Consequences
+
+- 각 UI Phase의 VoiceOver 확인은 자동 Test와 Source 검토로 수행하고, 기기 수준의 VoiceOver 사용 경험은 검증되지 않은 위험으로 보고한다.
