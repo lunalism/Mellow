@@ -5356,6 +5356,7 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 
 **Date:** 2026-12-17
 **Status:** Accepted for the product direction (소유자 승인); 기술 Parameter와 UI 배치는 Proposed이며 구현 전에 소유자 승인이 필요하다.
+**Revision 1 (2026-12-17):** 통합 `소리` 화면(Mellow Audio V2 Prototype)과 아래 기술 Parameter가 소유자 승인으로 Accepted 되었고 구현되었다 — 상태 Needs Device Test(이 ADR 끝의 Revision 1 참고).
 
 ## Context
 
@@ -5413,3 +5414,52 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - 이 결정에 포함되지 않으며 별도 제품 결정 없이 추가하지 않는 것: 사용자 음악 파일 Import, 곡 안의 시작 구간 선택, 자동 Ducking(말소리에 맞춰 음악 낮추기), Voice-over 녹음, Transition, Filter.
 
 **상태:** 제품 방향 Accepted; 구현 전 — 기술 Parameter · UI 배치 승인 대기. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+
+## Revision 1 — 2026-12-17: 통합 `소리` 화면과 구현된 Audio 규칙
+
+**Status:** Accepted(소유자 승인 Prototype과 Parameter) · Implemented · Needs Device Test.
+
+**대체(Supersedes):** 위 원래 결정 시점의 제안 배치 — Clip 음량은 Clip Edit Mode의 `소리` 도구로, BGM은 Dock의 별도 `음악` 화면으로 나누는 안(DESIGN 23a 이전 판) — 은 채택하지 않는다. Pending이던 "Clip 음량과 BGM 화면 배치"는 아래로 결정되었다.
+
+### 승인된 제품 결정 (소유자, Mellow Audio V2 Prototype)
+
+- Editor Dock의 `편집` 옆에 단 하나의 `소리`(Sound) 진입점을 둔다; 별도 `음악` 버튼이나 Clip Edit 도구 줄의 음량 도구는 두지 않는다.
+- `소리` 화면: `취소` / 제목 `소리`(`클립 n / N`) / `적용`, 기존 Preview, 이전 · 다음 Clip 화살표, 재생 · Scrubber · 시간, `현재 클립 반복` Toggle, `원본 소리`(현재 Clip) Slider와 `배경음악`(전체 영상) Slider를 동시에 표시, 선택한 음악 줄(누르면 음악 목록).
+- `원본 소리`: 0–100 %, 기본 100 %, 1 % 단위, Clip마다 독립, 스피커 버튼은 0 %와 마지막 0 아닌 값 사이를 오간다; Slider 조작은 시작한 Clip에 고정되어 재생이 다음 Clip으로 넘어가도 다른 Clip을 바꾸지 않는다; 오디오 Track이 없는 Clip은 `소리 없음`으로 표시하고 조절을 막는다.
+- `배경음악`: 0–100 %, 1 % 단위, 기본은 `음악 없음`(새 Project와 기존 Project 모두), 음악을 처음 고르면 40 %, 곡을 바꾸면 음량 유지, 독립 음소거 · 복원, 음악이 없으면 음량 Control 비활성.
+- 음악 목록: `음악 없음` + 10곡(제목, 길이), 곡별 미리 듣기, 선택 표시, 닫기; 미리 듣기는 선택하거나 저장하지 않고, 목록을 열면 Preview 재생을 멈춰 소리가 겹치지 않으며, 고르지 않고 닫으면 초안을 그대로 둔다.
+- 두 Slider는 재생 중 즉시 들리게 바뀐다; `현재 클립 반복`은 화면에 들어올 때 켜져 있고 저장되지 않는 편집 보조다(반복 중에는 그 Clip 구간의 Project 음악이 함께 반복된다; 끄면 Project를 이어서 재생한다).
+- 한 번의 `적용` = 한 번의 저장과 Undo 한 단계(모든 Clip 음량과 음악 설정을 함께); `취소`는 화면의 모든 변경을 버린다; 바꿨다가 원래대로 되돌린 `적용`은 저장도 Undo 항목도 만들지 않는다.
+- 번들 형식 AAC-LC 192 kbps 48 kHz Stereo `.m4a`; 자동 Fade 1초 in / 2초 out, Project가 6초 미만이면 in = 길이 ÷ 6, out = 길이 ÷ 3; Project가 곡보다 길 때만 반복하며 반복 사이 2초 Crossfade; 사용자 설정 없음.
+
+### 구현 결정 (Agent, 위 승인 범위 안의 일상적 기술 결정)
+
+- **음량 ↔ Gain:** Gain = (음량 ÷ 100)²(Audio Taper). 100 %는 정확히 1.0(무변화), 0 %는 정확히 0(무음), 40 %는 0.16(−15.9 dB), 50 %는 0.25(−12.0 dB).
+- **Clipping 방지(Headroom):** 음악이 들릴 때만, 최악의 합(가장 큰 Clip 표본 Peak × 그 Clip Gain + 음악 Peak × 음악 Gain)이 0 dBFS를 넘으면 Mix 전체(모든 Clip과 음악)에 하나의 상수 배율을 곱해 0 dBFS 이하로 맞춘다 — 사용자가 고른 균형은 유지되고 Clip 경계에서 음량이 튀지 않는다. 음악이 없거나 0 %이면 감쇠하지 않는다. Limiter는 쓰지 않는다. Clip Peak는 Committed 파일을 Main Actor 밖에서 한 번 읽어 Session 동안 Cache하고(읽기 실패는 1.0으로 보수적으로 취급), 음악 Peak는 Catalog에 측정값 + 0.3 dB 여유로 기록한다.
+- **Mix 구성:** Clip 원본 소리 한 Track + 음악 두 Layer(반복이 겹치는 Crossfade 구간 때문에 번갈아 배치). Clip 음량은 각 Clip 구간 전체에 걸친 상수 Ramp로 적용한다 — 측정 결과 AVFoundation은 연속한 `setVolume(_:at:)` 지점 사이를 선형 보간하여(100 % 다음 40 % Clip에서 첫 Clip 중간이 0.58) 단계 값이 이웃 Clip으로 번졌다. 음악의 변하는 구간(Fade · Crossfade)은 50 ms 이하 조각으로 나눈다 — 측정 결과 긴 Ramp 중간으로 Seek하면 AVFoundation이 Ramp를 잘못된 값에서 다시 시작했다(0→1 Fade에서 최대 0.14 차이); 조각으로 나누면 Seek 위치에서도 끝까지 재생할 때와 같은 음량이 들린다.
+- **Crossfade:** 선형 Equal-gain — 두 반복의 가중치 합이 항상 Fade 수준과 같아 음악 수준이 한 곡을 넘지 않는다. 마지막 반복은 Project 끝에서 잘리며 Fade-out 아래에 있다.
+- **실시간 변경:** Slider 변경은 Composition을 다시 만들지 않고 `AVPlayerItem.audioMix`만 교체한다(40 ms마다 최대 한 번, 마지막 값 우선); Seek · Pause · 재생 재시작 없음.
+- **저장:** Clip `audioVolume`(Optional; 없음 = 100 %, 100 %는 저장하지 않음), Project `musicTrackID` + `musicVolume`(Optional 쌍; 둘 다 없음 = 음악 없음; 반쪽 쌍 · 범위 밖 값은 Invalid Metadata로 거부하며 추측하지 않음). SwiftData Lightweight Migration; Project를 여는 것만으로는 아무것도 다시 쓰지 않는다. Fade 위치 · 반복 Segment 등 유도 값은 저장하지 않는다. Catalog에 없는 식별자는 그대로 보존하고 Preview는 음악 없이 재생하며 음악 줄에 `음악을 재생할 수 없어요`를 표시한다.
+- **Asset 준비:** `Tools/prepare-bundled-music.sh <원본 폴더>`가 원본 WAV를 읽기만 하여 `LocalAssets/BundledMusic/<id>.m4a`(Git 제외)를 만들고, 생성 정보 · C2PA 표시가 남아 있으면 실패한다; Build Phase `Embed Local Bundled Music`이 있으면 App의 `BundledMusic/`에 복사하고 없으면 경고 후 음악 없이 Build한다(목록에 `사용할 수 없음`). 변환 Binary는 공개 배포 승인 전까지 Git에 넣지 않는다. 원본 WAV와 출처 기록은 Git 밖 보관소에 SHA-256 목록과 함께 보존한다. 안정 식별자: `a-little-moment`, `morning-light`, `little-steps`, `home-again`, `sunday-walk`, `where-the-sky-ends`, `first-train`, `slow-morning`, `window-seat`, `table-for-two`.
+
+### 측정 (Simulator 자동 측정; 기기 청취는 미검증)
+
+- 변환 10곡: AAC-LC 48 kHz 2 ch 약 192 kbps, 합계 22,785,750 bytes; AVFoundation 재생 길이가 원본 WAV 표본 수와 정확히 일치(Priming · 끝 여백 반영); 표준 Tag 외 Metadata 없음.
+- 렌더링 Mix: 100 % Clip은 원래 수준과 같고(비 1.00), 40 %는 0.16, 0 %는 무음; Fade-in · Crossfade · Fade-out 수준이 계획과 2 % 이내, Crossfade 중간에 음량 꺼짐 · 튐 없음; Fade · Crossfade 안으로 Seek해도 같은 수준.
+- 음악 원곡 Decoded Peak −3.0 ~ −5.5 dBFS(모두 Catalog 값 이하); 통합 음량 약 −15 ~ −16 LUFS.
+- 대표 기기 Clip 36개(대부분 주변음, Clip Peak 최대 −17.9 dBFS)로 만든 128.4초 Project에 10곡을 40 % · 100 %로 Mix: Headroom 배율 항상 1.000(감쇠 불필요), Mix Peak 최대 −3.0 dBFS(100 %) · −14.7 dBFS(40 %). 40 %에서 음악 RMS는 약 −33 dB로 이 Clip들의 평균 RMS(−47.5 dB)보다 크다 — 말소리 Clip 표본이 없어 40 % 기본값의 대화 가독성은 iPhone 12 청취로 확인해야 한다.
+- 거의 Full Scale(약 0 dBFS) 합성 Clip + 음악 100 %: Headroom 배율로 Mix Peak가 1.0 이하로 유지됨(감쇠 없이는 1.3 이상).
+
+### Export 계약 (Phase 9 — 이번에 구현하지 않음)
+
+- Export는 Preview와 같은 순수 정의 `MusicTimeline` · `ProjectAudioMixPlan`(Gain 매핑, Headroom, Fade · Crossfade, Clip 상수 구간, 50 ms 이하 변화 조각)을 그대로 사용해야 하며 별도 계산을 두지 않는다.
+- Phase 9 Decision Gate에 남는 것: Export Audio 형식 · Bitrate와 Stereo 출력, 모든 Clip이 무음이고 음악도 없는 Project의 Audio Track 처리.
+
+### 아직 Pending
+
+- 40 % 기본값과 Gain 곡선의 실제 청취 적합성(iPhone 12 Part B 청취 확인).
+- 미리 듣기 · Preview 실시간 변경의 기기에서의 매끄러움(소리 끊김 · Click 없음)과 반복 이음매(반복 시 Seek로 생기는 짧은 틈)의 체감.
+- 변환한 번들 음악 Binary의 공개 Repository 배포 여부(소유자 승인 전까지 Git 밖).
+- 이후 Catalog에서 곡을 빼는 경우의 정책(현재는 식별자를 보존하고 재생 불가로 표시).
+
+**상태:** Revision 1 Implemented · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.

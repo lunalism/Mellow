@@ -2729,15 +2729,20 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 
 ## 84. Open Architecture Decisions
 
-### Audio Volume and Background Music (ADR-057 — 제품 방향 Accepted, 아래 기술 설계는 Proposed)
+### Audio Volume and Background Music (ADR-057 Revision 1 — Implemented, Needs Device Test)
 
-- Data: `PersistedVlogClip`에 Optional 음량(정수 0–100, `nil` = 100)과 `PersistedVlogProject`에 Optional BGM 식별자(파일 이름이 아닌 고정 Key)와 Optional BGM 음량을 추가한다; 기존 Row는 다시 쓰지 않고 `nil`로 해석한다(기존 `editableEnd` · `captionsData` 추가와 같은 Lightweight 방식).
-- 하위 호환: 새 Build가 기존 저장소를 그대로 연다; 새 값이 저장된 저장소를 이전 Build로 여는 Downgrade는 지원 대상이 아니며 지금까지의 Schema 추가와 같다.
-- Composition: 공유 `VideoCompositionBuilder`가 Video Composition과 함께 하나의 Audio Mix 정의(Clip 구간별 음량 + BGM Track의 반복 · Fade · 음량)를 만들고, Preview(`AVPlayerItem.audioMix`)와 Export가 같은 정의를 사용한다.
-- 음악 Timeline은 저장하지 않고 현재 Project 길이에서 매번 유도하므로 Trim · 삭제 · 추가 · Reorder · Undo / Redo 뒤 자동으로 다시 계산된다.
-- BGM Asset은 앱 Bundle에서 읽기 전용으로 직접 읽으며 Project Media로 복사하지 않는다; 원본 WAV는 Repository 밖에 보존한다.
-- History: Clip 음량은 Clip Edit Mode의 기존 단일 저장 · 단일 Undo에 합류하고, BGM 선택과 음량은 Project 단위 편집 하나로 기록한다; 변경 없는 `완료` · `적용`은 저장하지 않는다.
-- 검증: Audio Mix를 Offline으로 Render해 구간별 음량, 무음 Clip, 반복 이음매, Fade, Peak(0 dBFS 이하)를 수치로 확인하고 Preview와 Export 경로가 같은 PCM 결과를 내는지 비교한다.
+2026-12-17 Revision 1로 아래가 구현되었다; 이전 판의 "Clip 음량은 Clip Edit Mode에 합류, BGM은 별도 Project 편집" 안은 통합 `소리` Session으로 대체되었다.
+
+- Domain: `AudioVolume`(0–100 정수, `gain` = (v ÷ 100)²), `ProjectMusic`(Catalog 식별자 + 음량); `VlogClip.audioVolume`(기본 100), `VlogProject.music`(Optional), `VlogProject.setAudio(clipVolumes:music:changedAt:)`.
+- Persistence: `PersistedVlogClip.audioVolume`(Optional; 100은 `nil`로 저장), `PersistedVlogProject.musicTrackID` + `musicVolume`(Optional 쌍; 반쪽 쌍 · 범위 밖은 Invalid Metadata). Lightweight Migration이며 값이 바뀔 때만 대입하므로 열기만으로 Row를 다시 쓰지 않는다. 새 값이 저장된 저장소를 이전 Build로 여는 Downgrade는 지원하지 않는다(기존 Schema 추가와 같음).
+- 순수 계획: `MusicTimeline`(Fade · 반복 배치 · Crossfade · 두 Layer의 Gain Ramp, 변하는 구간은 50 ms 이하 조각)과 `ProjectAudioMixPlan`(Clip 상수 구간 Gain, Headroom 배율)은 Project 길이 · Clip 구간 · 음량 · Peak만으로 계산하고 아무것도 저장하지 않는다 — Preview와 Phase 9 Export가 같은 정의를 쓴다.
+- Composition: `VideoCompositionBuilder`가 Clip 원본 소리 Track과 음악 두 Layer Track을 만들고(`BundledMusicResolving`으로 App Bundle의 `BundledMusic/<id>.m4a`를 읽기 전용으로 사용, Project Media로 복사하지 않음), `ProjectAudioComposition`이 음량에서 `AVAudioMix`를 만든다. 음악이 없거나 읽을 수 없으면 음악 Track 없이 만든다.
+- Clip Peak: `ClipAudioPeakCache`(actor)가 Committed Clip 파일의 표본 Peak를 Main Actor 밖에서 한 번 읽어 경로별로 Cache한다; 음악 Peak는 Catalog 값.
+- Preview: `EditorPreviewController.setAudioLevels`가 Composition을 다시 만들지 않고 `AVPlayerItem.audioMix`만 교체한다(40 ms 병합); `setLoopClip`이 한 Clip 구간 반복을 맡는다. Trim Preview는 그 Clip의 음량을 적용한다.
+- Editor: `ProjectEditorModel`의 `SoundEditSession`이 모든 Clip 음량과 음악을 한 초안으로 들고, `applySound`가 변경이 있을 때만 한 번 저장 · History 항목 `.sound` 하나를 기록한다(Undo / Redo는 모든 Clip 음량과 음악을 함께 되돌림); 저장 실패 시 Session과 초안을 유지한다.
+- 미리 듣기: `MusicAuditionPlayer`(AVAudioPlayer, Main Actor)는 Preview Player와 별개이며 목록이 열린 동안 Preview를 멈춘다.
+- Asset: 원본 WAV는 Repository 밖; `Tools/prepare-bundled-music.sh`가 Git 제외 `LocalAssets/BundledMusic/`에 변환하고 Build Phase `Embed Local Bundled Music`이 App에 복사한다(없으면 경고와 함께 음악 없이 Build).
+- 검증: Offline Render(`AVAssetReaderAudioMixOutput`)로 Clip 구간 음량, 무음, Fade · Crossfade · Seek 수준, Peak ≤ 0 dBFS를 수치 확인한다(`ProjectAudioTests`). Preview와 Export의 PCM 비교는 Phase 9에서 한다.
 
 ### Capture
 

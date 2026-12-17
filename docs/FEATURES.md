@@ -1166,11 +1166,15 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 
 2026-12-17 ADR-057: 소유자가 아래 두 기능을 V1에 포함하는 제품 방향을 승인했다(Level 3 변경); 기술 Parameter와 화면 배치는 Proposed이며 구현 전에 승인한다.
 
+2026-12-17 ADR-057 Revision 1: 두 기능은 Editor Dock의 `소리` 하나로 들어가는 통합 화면(Mellow Audio V2 Prototype)으로 승인 · 구현되었다(Needs Device Test); 화면은 DESIGN 23a, 수치 규칙은 ADR-057 Revision 1을 따른다.
+
 ## F-MVP-044 — Clip Original Audio Volume
 
 - Clip마다 원본 소리 음량을 0–100 %로 따로 정하며 기본은 100 %, 0 %는 그 Clip을 무음으로 만든다.
 - BGM 선택 여부와 무관하게 쓸 수 있고, 음량은 Clip에 속하므로 Reorder해도 함께 움직인다.
 - 기존 Slider 디자인 언어를 재사용한다.
+- `소리` 화면에서 현재 Clip의 `원본 소리`를 1 % 단위로 조절하고, 스피커 버튼으로 음소거와 마지막 값 복원을 한다; 이전 · 다음 Clip 화살표와 Timeline 선택으로 Clip을 바꾼다.
+- 조작 중 재생이 다음 Clip으로 넘어가도 조작을 시작한 Clip만 바뀐다; 오디오 Track이 없는 Clip은 `소리 없음`으로 표시하고 조절할 수 없다.
 
 ## F-MVP-045 — Background Music
 
@@ -1179,6 +1183,10 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 - 음악은 Clip 경계에서 끊기지 않고, 실제 Project 길이에 맞춰 필요하면 반복되며, 시작과 끝에 Fade가 자동으로 적용된다.
 - Project 길이가 바뀌면 음악 재생을 다시 계산하며, 원곡 전체 길이 Asset을 보존하고 Project 길이 무제한 정책을 바꾸지 않는다.
 - Preview와 Export는 같은 음량 Mixing 결과를 낸다.
+- 기본은 `음악 없음`; 처음 고르면 음량 40 %, 곡을 바꾸면 음량 유지; 음악 목록에서 곡별 미리 듣기(선택 · 저장하지 않음)를 한다.
+- 자동 Fade 1초 in / 2초 out(6초 미만 Project는 길이 ÷ 6 / ÷ 3), 곡보다 긴 Project는 2초 Crossfade로 반복한다; 사용자 설정은 없다.
+- 원본 소리와 배경음악 음량은 한 화면에 동시에 보이며 재생 중 즉시 들리게 바뀐다; `현재 클립 반복`(기본 켜짐, 저장 안 됨)으로 한 Clip을 반복해 균형을 맞춘다.
+- 한 번의 `적용`은 저장 한 번 · Undo 한 단계이고, `취소`는 모든 변경을 버리며, 변경 없는 `적용`은 저장하지 않는다.
 
 ## F-POST-006 — Background Music (이전 분류)
 

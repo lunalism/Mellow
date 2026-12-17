@@ -2525,6 +2525,13 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 제안 개발 순서(소유자 승인 전 시작하지 않음): (1) 화면 배치 Mockup과 기술 Parameter 승인 → (2) 번들 Asset 변환 · Catalog 고정 Key · 원본 보존 확인 → (3) Clip 음량: Data · `소리` 도구 · 초안 · 단일 저장 / Undo(Phase 7 Clip Edit Mode) → (4) Preview Audio Mix의 Clip 구간 음량(Phase 8 공유 Builder) → (5) BGM: Data · `음악` 화면 · Project 단위 단일 저장 / Undo → (6) Preview BGM 반복 · Fade · Mixing(Phase 8) → (7) iPhone 12 기기 검증 → (8) Phase 9 Export가 같은 Audio Mix 정의를 사용하고 Preview와의 일치를 검증.
   - 필요한 자동 검증: 음량 범위와 기본값, Lightweight Migration과 기존 Row 무변경, Reorder · 복사되지 않는 Project 설정, Undo / Redo · 변경 없는 `완료` / `적용`의 무저장, 짧은(1 Frame) · 60초 근처 · 곡보다 긴 Project의 반복 · Fade 계산, Offline Render로 구간 음량 · 무음 Clip · 반복 이음매 · Peak ≤ 0 dBFS, Preview와 Export PCM 비교, Bundle에 10곡 존재와 Release 크기 측정, UI · 자동 접근성 · 한국어 / 영어.
   - 기기 검증(iPhone 12): Clip 음량과 BGM 음량 청취, 반복 이음매 · Fade, 무음 스위치 · 중단 · Background, 재생 · Timeline · 자막 동기화 유지, Trim / 삭제 / Reorder 뒤 재계산, 재실행 지속, 성능; 수동 VoiceOver는 ADR-054에 따라 Excluded.
+- 2026-12-17 통합 `소리` 화면 구현(ADR-057 Revision 1, Mellow Audio V2 Prototype 승인): 상태 Needs Device Test.
+  - 구현: Dock `편집` 옆 `소리` 하나; `원본 소리`(현재 Clip) · `배경음악`(전체 영상) Slider 동시 표시, 음소거 · 복원, Clip 화살표, `현재 클립 반복`(기본 켜짐, 저장 안 됨), 음악 목록(`음악 없음` + 10곡, 미리 듣기, 선택 표시), 재생 중 즉시 반영, 한 번의 `적용` = 저장 한 번 · Undo 한 단계, `취소` 전부 버림, 변경 없는 `적용`은 무저장.
+  - 수치: Gain = (음량 ÷ 100)², 음악 처음 40 %, Fade 1초 / 2초(6초 미만 비례), 곡보다 긴 Project만 2초 Crossfade 반복, 음악이 들릴 때만 Mix 전체 상수 Headroom; 번들 AAC-LC 192 kbps 48 kHz Stereo 10곡(약 22.8 MB, Git 밖에서 준비 후 Build 때 포함).
+  - Simulator 자동 검증: Unit 전체 1355개(1개 Skip) 실패 0; 402pt UI 전체 118개 중 Dock 변경에 따른 3개 실패를 수정(배치 Test를 새 `소리` 위치에 맞춤, DEBUG 진단 Overlay를 하단 안전 영역으로 이동)한 뒤 영향받은 14개 재실행 모두 통과; 390pt Editor · 소리 · Clip · Trim · Framing · 자막 UI 56개 모두 통과(첫 시도는 자막 Test에서 알려진 Simulator idle 정지로 중단되어 Simulator 재부팅 뒤 Test별 시간 제한으로 재실행); 기기용 Debug · Release Build 성공(새 경고 없음).
+  - Release 크기: 이전 Clip Text Build 대비 약 +24.0 MB(번들 음악 10곡 AAC 약 22.8 MB, 나머지 Code); 원본 WAV는 Bundle에 포함되지 않는다.
+  - 기기 청취 · 성능 · 실제 데이터 Migration은 미검증.
+  - iPhone 12 계획(설치 전 소유자 승인 필요): T75 Snapshot을 T74와 비교 → 앱 데이터 전체 백업 B75 확인(음악 Asset 포함 Build) → 삭제 · 초기화 없는 설치 → 첫 실행 전 T76, 일반 실행 뒤 T77에서 모든 Project · Clip 내용, Trim, editableEnd, 구도, 자막, 미디어 36개가 같고 새 Column은 비어 있으며 기존 Row를 다시 쓰지 않았는지 확인 → Part A(저장 없음: Dock `소리`, 두 Slider 실시간 청취, 음소거 · 복원, Clip 화살표, 경계를 넘는 Slider 조작, 반복 켬 / 끔, 음악 목록 · 미리 듣기 · 겹침 없음, 무음 스위치, Background · 중단, 40 % 기본값 청취, Fade · 반복 이음매 청취, 소리 없는 Clip, 취소) → T78 무변경 확인 → Part B(저장: 한 번의 `적용`, Undo / Redo, 실제 재실행, Trim · Reorder 뒤 음악 재계산 청취, 변경 없는 `적용`, 원래 상태로 복원) → 각 단계 Snapshot으로 저장 횟수 · 값 확인 → 최종 Snapshot을 T74와 비교. 수동 VoiceOver는 ADR-054에 따라 Excluded.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -2643,7 +2650,7 @@ ADR-030과 Phase 7에서 승인한 가벼운 Clip Text를 Individual / Full Prev
 ## Explicitly Excluded
 
 - Transition
-- Music — 2026-12-17 ADR-057: 번들 BGM의 Preview Mixing(반복 · Fade · 음량)과 Clip 구간 음량은 V1 범위로 옮겨져 이 Phase의 공유 Builder가 소유한다(구현은 화면 배치 · Parameter 승인 후)
+- Music — 2026-12-17 ADR-057: 번들 BGM의 Preview Mixing(반복 · Fade · 음량)과 Clip 구간 음량은 V1 범위로 옮겨져 이 Phase의 공유 Builder가 소유한다(2026-12-17 Revision 1로 구현, Needs Device Test)
 - ADR-030의 가벼운 Clip Text를 넘어서는 Advanced Text Effects
 - Filter
 - Rendered Preview Cache unless performance issue proves need
@@ -3957,6 +3964,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 2026-12-17: 자막별 불투명도와 글꼴 선택지 이름표 정렬은 ADR-056 Revision 2로 결정되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); 화면 안전 여백 Guide와 Trim Frame 경계 오차 검토는 Pending이다.
 2026-12-17: Landscape 자막 크기 규칙은 ADR-056 Revision 3으로 향후 구현용으로 결정되었다(구현은 Deferred, ADR-032 유지); Landscape Control 배치와 나머지 Landscape 자막 Layout 세부는 Pending이다.
 2026-12-17: Clip 원본 소리 음량과 번들 Background Music의 V1 포함은 ADR-057로 제품 방향이 승인되었다; 화면 배치(Structural UX)와 기술 Parameter는 구현 전 승인 대기(Pending)다.
+2026-12-17: 위 화면 배치와 기술 Parameter는 ADR-057 Revision 1(통합 `소리` 화면)로 승인 · 구현되었다(Needs Device Test); 40 % 기본값의 청취 적합성, 번들 음악 Binary의 공개 배포 여부, Export Audio 형식은 Pending이다.
 2026-12-17: 연속 글자 크기 Slider와 `최대` 맞춤은 ADR-056 Revision 4로 결정 · 구현되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); Landscape 구현, 화면 안전 여백 Guide, Trim Frame 경계 오차 검토는 Pending이다.
 
 ## Before Phase 8

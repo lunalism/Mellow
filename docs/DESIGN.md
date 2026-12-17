@@ -773,21 +773,35 @@ Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는
 
 ---
 
-## 23a. Clip Audio Volume and Background Music — ADR-057 (2026-12-17 제품 방향 승인, 화면 배치 Pending)
+## 23a. Sound — Clip Original Sound and Background Music — ADR-057 Revision 1 (2026-12-17 통합 화면 승인 · 구현, Needs Device Test)
 
-**승인된 동작**
+2026-12-17 이전 판의 제안 배치(Clip Edit Mode의 `소리` 도구 + Dock의 별도 `음악` 화면)는 ADR-057 Revision 1의 통합 `소리` 화면으로 대체되었다.
 
-- Clip 음량: Clip마다 0–100 %(기본 100 %, 0 %는 무음), 기존 Slider 언어(주황 활성 Track, 흰 Thumb, 주황 값)를 재사용한다.
-- BGM: Project당 번들 곡 하나 또는 없음, Project 단위 음량 0–100 %, Clip 경계에서 끊기지 않고 Project 길이에 맞춰 자동 반복 · Fade.
-- 두 음량은 서로 독립적이며 Preview와 Export에서 같은 결과로 들린다.
+**진입:** Editor Dock 오른쪽 열의 `편집` 옆에 `소리`(세 Slider 기호 + `소리`, 44pt 이상, 주황) 하나만 둔다. Clip이 있고 다른 편집 · 저장이 진행 중이 아닐 때 사용할 수 있다.
 
-**제안 배치(Proposed — Mockup 승인 전 구현하지 않음)**
+**`소리` 화면 (Editor 안의 Mode, 별도 Navigation 없음)**
 
-- Clip 음량: Clip Edit Mode 도구 줄에 `소리`를 추가한다(`길이 조절 | 구도 조절 | 자막 | 소리 | 클립 삭제`); 다른 도구처럼 초안으로 다루고 `완료`에서 다른 초안과 함께 한 번 저장 · Undo 한 단계가 된다.
-- `소리` 화면: 선택 구간 Preview 재생, `원본 소리` Slider와 `n%`, 0 %일 때 음소거 기호; BGM이 선택되어 있으면 함께 들리도록 재생한다.
-- BGM: Clip이 아닌 Project 설정이므로 Clip Edit Mode 밖, Editor Dock의 `편집` 옆에 `음악` Action을 둔다(대안: Transport 줄 끝 또는 Navigation Bar).
-- `음악` 화면: `없음`과 10곡 목록(곡 이름, 길이, 미리 듣기), `배경 음악` 음량 Slider, `취소` / `적용`; `적용`은 한 번 저장 · Undo 한 단계다.
-- 터치 영역 44pt 이상, Dynamic Type, 한국어 · 영어 Localization, 자동 접근성 검사는 기존 기준을 따른다(수동 VoiceOver 확인은 ADR-054에 따라 Excluded).
+- Navigation Bar: 왼쪽 `취소`, 가운데 `소리`와 `클립 n / N`, 오른쪽 주황 `적용`; 뒤로 가기와 Undo / Redo는 이 화면에서 제공하지 않는다.
+- Preview Canvas는 그대로이며 좌우에 46pt 원형 `이전 클립` / `다음 클립` 화살표(처음 · 끝 Clip에서는 비활성)를 둔다.
+- Dock 자리에 `소리` Panel: 재생 / 일시정지, Scrubber와 `현재 / 길이`(반복 중에는 그 Clip 구간 기준), `현재 클립 반복` Toggle(켜짐 = 주황 `repeat.1`, 기본 켜짐, 저장 안 됨).
+- 음량 두 줄을 한 Panel(#131314, 둥근 16)에 동시에 표시한다:
+  - `원본 소리` · `클립 n` · 주황 `n%`; 스피커 버튼(44pt, 음소거 시 주황 `speaker.slash`) + Slider(주황 Track, 흰 Thumb, 0–100, 1 %). 오디오 Track이 없는 Clip은 `클립 n · 소리 없음`, 값 `—`, Control 비활성.
+  - `배경음악` · `전체 영상` · 주황 `n%`; 같은 구성. 음악이 없으면 값 `—`(짧은 막대)와 Control 비활성; 글자는 보조 색으로 낮추되 대비 기준을 지킨다.
+- 음악 줄(50pt): 곡 Tile, 곡 이름 또는 `음악 없음`, `곡 선택` / `곡 변경`, `›`; 번들 Asset이 없거나 읽을 수 없으면 `음악을 재생할 수 없어요`.
+
+**음악 목록 (Sheet, 어두운 배경)**
+
+- 제목 `배경음악`, 닫기 X(`목록 닫기`), 안내 `재생 버튼을 눌러 미리 듣고, 제목을 눌러 선택하세요.`
+- `음악 없음` 줄과 10곡 줄: 왼쪽 46pt Tile은 미리 듣기 버튼(재생 ↔ 정지, `미리 듣는 중`), 가운데 제목과 길이(`m:ss`, 내림), 오른쪽 선택 Radio(주황 Check). 선택된 줄은 중립 어두운 바탕 + 얇은 주황 테두리(흰 글자 대비 유지).
+- 목록을 열면 Preview 재생을 멈추고, 닫으면 재생 중이었던 경우에만 다시 재생한다; 미리 듣기는 선택 · 저장하지 않고 목록을 닫거나 앱이 Background로 가면 멈춘다; 곡 제목을 누르면 선택하고 목록을 닫는다.
+
+**동작**
+
+- 모든 변경은 초안이며 Preview가 즉시 들려준다(Composition 재생성 · Seek · 일시정지 없음). `적용` = 저장 한 번 · Undo 한 단계(모든 Clip 음량과 음악 설정 함께); `취소` = 전부 버림; 변경 없는 `적용`은 저장 · 기록 없이 닫는다. 저장 실패 시 화면과 초안을 유지한다.
+- Slider 조작은 시작한 Clip에 묶인다(재생이 다음 Clip으로 넘어가 선택이 바뀌어도).
+- 음악 처음 선택 40 %, 곡 변경 시 음량 유지, 스피커 버튼은 마지막 0 아닌 값으로 복원.
+- 접근성: Slider가 이름(`클립 n 원본 소리`, `전체 영상 배경음악`)과 값(`n%` / `음악 없음`)을 읽고, 보조 기술 조절은 10 % 단위; 반복 Toggle은 `켬` / `끔`; 적용 · 취소 · 반복 전환은 음성 안내(Announcement). 터치 영역 44pt 이상, 한국어 · 영어, 자동 접근성 검사(대비 · 터치 영역 · 설명) 통과; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded.
+- Prototype 전용 데모(외부 참고 Gallery, 합성음, Sample 장면, 초기화 데모, 로컬 파일 Import)와 Toast는 넣지 않았다; Toast 문구는 접근성 Announcement로만 전달한다.
 
 ## 24. Export
 
