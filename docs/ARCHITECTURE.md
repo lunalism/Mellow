@@ -426,6 +426,10 @@ ADR-056 Revision 2: 불투명도(`ClipCaptionStyle.opacity`)는 칠하기 속성
 
 자막 Envelope은 모든 자막이 100 %이면 `version 1`(기존 바이트), 아니면 `version 2`로 쓰고 둘 다 읽으며, 이전 Build가 옅은 자막을 조용히 100 %로 바꿔 저장하지 못하게 한다; SwiftData Schema는 바뀌지 않는다.
 
+ADR-056 Revision 4: `ClipCaptionSize`는 Slider 위치(0–1000)이고 `ClipCaptionLayout`이 기준 눈금 세 개의 기존 결과, 그 사이의 직선 보간, `크게` 줄 구성을 유지한 `최대` 맞춤(잉크 + 윤곽선이 1080 × 1920 너비 또는 높이에 닿는 크기)을 한 곳에서 계산하며, 기준 결과와 `최대` 크기를 따로 Cache해 재생 중 다시 측정하지 않는다; Slider 표시 값(`ClipCaptionLayout.occupancy`)도 같은 결과에서 나온다.
+
+자막 Envelope은 `sizeLevel`이 필요한 자막이 있을 때만 `version 3`으로 쓰고(기준 눈금은 기존 `size` Key 유지) `version 1`–`3`을 읽으며, 이전 Build는 `version 3`을 거부해 연속 크기를 조용히 잃지 않는다; SwiftData Schema는 바뀌지 않는다.
+
 ---
 
 ## 17. Project Duration

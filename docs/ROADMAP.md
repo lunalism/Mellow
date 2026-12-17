@@ -2509,6 +2509,11 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 기기에서 검증하지 않은 항목: 10 %에서의 탭 · 끌기 · 맞춤 Guide, 이모지가 함께 옅어지는지, Trim · 구도 재생 화면과 Thumbnail · Filmstrip에 자막이 없는지, 영어 화면(`Opacity`), 이전 Build가 `version 2`를 거부하는지(Unit Test로만 확인), Release Build 기기 실행, Instruments 성능 측정(재생 부드러움은 소유자 관찰), Export(Phase 9 미구현).
   - 남은 후속: 화면 안전 여백 Guide(디자인 검토 대기), Trim Frame 경계 오차 검토(ADR-053).
 - 2026-12-17 Landscape 자막 크기(ADR-056 Revision 3, 소유자 승인 · 향후 구현용): 1920 × 1080 Canvas, 짧은 변 기준 크기, 글자 비율을 유지하고 윤곽선 포함 가로 또는 세로 경계에서 멈추는 최대 크기를 기록만 했다; Landscape Rendering · 크기 계산 · UI · Project 생성 · 촬영 · 자동 Test는 구현하지 않으며, 현재 개발은 9:16 Portrait Workflow로 한정하고 ADR-032는 바뀌지 않는다; Landscape 구현은 이후 Phase에서 소유자가 명시적으로 승인할 때까지 Deferred다.
+- 2026-12-17 연속 글자 크기 Slider(ADR-056 Revision 4, 소유자 승인 Prototype): `크기` 탭의 세 칸을 0–1000 연속 Slider와 누를 수 있는 기준 눈금 `작게 / 보통 / 크게 / 최대`로 바꾸고, 결과 화면에서 실제로 차지하는 `화면 너비` / `화면 높이` 비율을 표시한다; 9:16 Portrait Workflow만 해당하며 Landscape는 Revision 3대로 Deferred다.
+  - 기준 세 크기는 이전 코드로 기록한 다섯 글꼴 × 일곱 문구 × 세 윤곽선 × 세 위치 × 두 화면 크기(1,890개 배치)와 차이 0으로 같다(일회성 비교, Test에는 그중 90개 값을 고정).
+  - `최대`는 `크게`의 줄 구성을 유지한 채 잉크 + 윤곽선이 1080 × 1920 너비 또는 높이에 먼저 닿는 크기이며(선택 상자 · 여백 제외), 렌더링 Pixel Test로 화면 밖에 칠해진 점이 없고 제한 축의 양쪽 가장자리에 닿는 것을 확인한다; 컬러 이모지로 시작하는 자막은 글자 상자로 재므로 그쪽에 4 % 이내 여백이 남을 수 있다.
+  - 저장: 기준 눈금은 기존 `size` Key(`version 1` / `2` 바이트 그대로), 사이 값과 `최대`만 `sizeLevel`과 `version 3`; 이전 Build는 `version 3`을 거부한다; 열기 · 취소로 다시 쓰지 않는다.
+  - 상태: Simulator 자동 검증 완료, **Needs Device Test**(iPhone 12 계획은 Git 밖 기기 증거 폴더, 설치 전 새 Snapshot을 T63과 비교); 수동 VoiceOver는 ADR-054에 따라 Excluded.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -3940,6 +3945,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 
 2026-12-17: 자막별 불투명도와 글꼴 선택지 이름표 정렬은 ADR-056 Revision 2로 결정되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); 화면 안전 여백 Guide와 Trim Frame 경계 오차 검토는 Pending이다.
 2026-12-17: Landscape 자막 크기 규칙은 ADR-056 Revision 3으로 향후 구현용으로 결정되었다(구현은 Deferred, ADR-032 유지); Landscape Control 배치와 나머지 Landscape 자막 Layout 세부는 Pending이다.
+2026-12-17: 연속 글자 크기 Slider와 `최대` 맞춤은 ADR-056 Revision 4로 결정 · 구현되었다(Needs Device Test); Landscape 구현, 화면 안전 여백 Guide, Trim Frame 경계 오차 검토는 Pending이다.
 
 ## Before Phase 8
 
