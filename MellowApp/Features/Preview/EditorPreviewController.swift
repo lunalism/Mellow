@@ -41,6 +41,14 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     var isLiveScrubbing: Bool { isScrubbing && !isSteppingDiscretely }
     /// True while an editing interaction (reorder lift, commit, Add / Replace) holds playback (ADR-052).
     private(set) var isHeldByEditing = false
+    /// ADR-057 Sound: the Clip whose span repeats (`현재 클립 반복`), or nil for continuous playback.
+    private(set) var loopClipID: UUID?
+    /// ADR-057: the live audio levels applied to the loaded composition.
+    private(set) var audioLevels = PreviewAudioLevels.unity
+    /// Clips of the loaded composition without an audio track.
+    private(set) var clipsWithoutAudio: Set<UUID> = []
+    /// The requested music could not be loaded; the preview plays without it.
+    private(set) var isMusicUnavailable = false
 
     /// Called when playback (or scrubbing) moves into another Clip: the Editor selection follows.
     @ObservationIgnored var onActiveClipChange: ((UUID) -> Void)?
@@ -63,6 +71,16 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     @ObservationIgnored private(set) var isEngineRunning = false
     /// Composition frame grid: the frame on screen at item time t is the one at floor(t / frameDuration).
     @ObservationIgnored private var frameDuration = VideoCompositionBuilder.frameDuration
+    /// The composition loaded into the engine (its audio layout makes the live audio mix).
+    @ObservationIgnored private var loaded: BuiltPreviewComposition?
+    /// Live level changes are coalesced: at most one new audio mix per interval while a slider moves.
+    @ObservationIgnored private var lastMixApplied: ContinuousClock.Instant?
+    @ObservationIgnored private var pendingMixTask: Task<Void, Never>?
+    static let mixInterval: Duration = .milliseconds(40)
+    #if DEBUG
+    /// Test observation: how many audio mixes were handed to the engine.
+    @ObservationIgnored private(set) var appliedMixCount = 0
+    #endif
 
     init(builder: any PreviewCompositionBuilding, usage: PreviewMediaUsageRegistry, engine: (any PreviewPlaybackEngine)? = nil) {
         self.builder = builder
@@ -84,6 +102,11 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     var canScrub: Bool { phase == .ready && !isHeldByEditing }
 
     var currentSeconds: Double { currentTime.isNumeric ? max(0, currentTime.seconds) : 0 }
+
+    /// The timeline span of `clipID` (start, duration), when the plan contains it.
+    func span(of clipID: UUID) -> (start: CMTime, duration: CMTime)? {
+        timeline?.segments.first { $0.clipID == clipID }.map { ($0.start, $0.duration) }
+    }
     var durationSeconds: Double { duration.isNumeric ? max(0, duration.seconds) : 0 }
 
     // MARK: State input
@@ -106,6 +129,60 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         currentTime = start
         // While preparing, the finished build seeks to `currentTime`.
         if phase == .ready { requestSeek(to: start) }
+    }
+
+    // MARK: Audio (ADR-057)
+
+    /// New live levels: applied to the playing composition as a new audio mix (coalesced while a slider moves); no
+    /// rebuild, no seek, no playback change.
+    func setAudioLevels(_ levels: PreviewAudioLevels) {
+        guard levels != audioLevels else { return }
+        audioLevels = levels
+        guard pendingMixTask == nil else { return }
+        let now = ContinuousClock.now
+        if let last = lastMixApplied, now - last < Self.mixInterval {
+            let wait = Self.mixInterval - (now - last)
+            pendingMixTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: wait)
+                guard let self, !Task.isCancelled else { return }
+                self.pendingMixTask = nil
+                self.applyAudioMix()
+            }
+        } else {
+            applyAudioMix()
+        }
+    }
+
+    private func applyAudioMix() {
+        lastMixApplied = .now
+        guard let loaded else { return }
+        engine.setAudioMix(loaded.audioMix(levels: audioLevels))
+        #if DEBUG
+        appliedMixCount += 1
+        #endif
+    }
+
+    /// `현재 클립 반복`: playback repeats `clipID`'s span (the matching part of the Project music with it); nil plays on
+    /// through the Project. A position outside the span moves to its start (keeping play / pause).
+    func setLoopClip(_ clipID: UUID?) {
+        guard clipID != loopClipID else { return }
+        loopClipID = clipID
+        applyLoop()
+    }
+
+    private func applyLoop() {
+        guard let loopClipID, let span = span(of: loopClipID) else {
+            engine.setPlaybackEnd(nil)
+            return
+        }
+        let end = CMTimeAdd(span.start, span.duration)
+        engine.setPlaybackEnd(end)
+        guard phase == .ready || phase == .preparing else { return }
+        if CMTimeCompare(currentTime, span.start) < 0 || CMTimeCompare(currentTime, end) >= 0 || activeClipID != loopClipID {
+            currentTime = span.start
+            updateActiveClip(for: span.start)
+            if phase == .ready { requestSeek(to: span.start) }
+        }
     }
 
     /// Editing holds playback: playing stops first and transport stays disabled until released.
@@ -144,7 +221,13 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         case .ready:
             playWhenReady = false
             isPlaying = true
-            if isAtEnd {
+            if let loopClipID, let span = span(of: loopClipID),
+               CMTimeCompare(CMTimeAdd(currentTime, CMTime(value: 1, timescale: 60)), CMTimeAdd(span.start, span.duration)) >= 0
+                || CMTimeCompare(currentTime, span.start) < 0 {
+                currentTime = span.start
+                updateActiveClip(for: span.start)
+                requestSeek(to: span.start)
+            } else if isAtEnd {
                 currentTime = .zero
                 updateActiveClip(for: .zero)
                 requestSeek(to: .zero)   // the engine starts once this seek has settled
@@ -252,6 +335,14 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
 
     func engineDidPlayToEnd() {
         guard phase == .ready else { return }
+        if let loopClipID, let span = span(of: loopClipID) {
+            // Repeat: back to the Clip's start and on (the intent stays playing; the engine resumes after the seek).
+            isEngineRunning = false
+            currentTime = span.start
+            updateActiveClip(for: span.start)
+            requestSeek(to: span.start)
+            return
+        }
         isPlaying = false
         isEngineRunning = false
         currentTime = duration
@@ -340,6 +431,9 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         engine.pause()
         isEngineRunning = false
         engine.unload()
+        loaded = nil
+        pendingMixTask?.cancel()
+        pendingMixTask = nil
         if let token = loadedUsageToken {
             loadedUsageToken = nil
             let usage = self.usage
@@ -403,7 +497,12 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
             frameDuration = built.videoComposition.frameDuration
             loadedUsageToken = token
             engine.load(built)
+            loaded = built
+            clipsWithoutAudio = built.audio.clipsWithoutAudio
+            isMusicUnavailable = built.audio.isMusicUnavailable
+            applyAudioMix()
             phase = .ready
+            applyLoop()
             if currentTime > .zero { requestSeek(to: currentTime) }
             if playWhenReady {
                 playWhenReady = false

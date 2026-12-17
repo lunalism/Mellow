@@ -18,6 +18,9 @@ struct VlogClip: Identifiable, Equatable, Sendable {
     let editableEnd: MediaTime?
     /// Phase 7 Simple Clip Text (B-1): the Clip's ordered, independent captions (empty for every Clip before it).
     let captions: [ClipCaption]
+    /// ADR-057: the Clip's original sound volume, 0–100 % (100 = unchanged, the default for every Clip before it).
+    /// Belongs to the Clip, so it moves with it on reorder and returns with it on Undo.
+    let audioVolume: Int
     let sortOrder: Int
     /// Non-nil while the Clip is logically deleted (pending deletion). Active Clips carry nil.
     /// Never set by editing; only `VlogProject.deleteClip` / `restoreDeletedClip` move a Clip
@@ -36,6 +39,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         framing: ClipFraming? = nil,
         editableEnd: MediaTime? = nil,
         captions: [ClipCaption] = [],
+        audioVolume: Int = AudioVolume.originalDefault,
         sortOrder: Int,
         deletion: ClipDeletionRecord? = nil
     ) throws {
@@ -72,7 +76,12 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         self.trimDuration = trimDuration
         self.framing = framing
         self.editableEnd = editableEnd
+        guard AudioVolume.isValid(audioVolume) else {
+            throw DomainValidationError.invalidAudioVolume
+        }
+
         self.captions = captions
+        self.audioVolume = audioVolume
         self.sortOrder = sortOrder
         self.deletion = deletion
     }
@@ -100,7 +109,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         return try VlogClip(
             id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
             sourceDuration: sourceDuration, trimStart: start, trimDuration: duration, framing: framing, editableEnd: end,
-            captions: captions, sortOrder: sortOrder, deletion: deletion
+            captions: captions, audioVolume: audioVolume, sortOrder: sortOrder, deletion: deletion
         )
     }
 
@@ -110,7 +119,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         try VlogClip(
             id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
             sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
-            editableEnd: editableEnd, captions: captions, sortOrder: sortOrder, deletion: deletion
+            editableEnd: editableEnd, captions: captions, audioVolume: audioVolume, sortOrder: sortOrder, deletion: deletion
         )
     }
 
@@ -121,7 +130,16 @@ struct VlogClip: Identifiable, Equatable, Sendable {
         return try VlogClip(
             id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
             sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
-            editableEnd: editableEnd, captions: captions, sortOrder: sortOrder, deletion: deletion
+            editableEnd: editableEnd, captions: captions, audioVolume: audioVolume, sortOrder: sortOrder, deletion: deletion
+        )
+    }
+
+    /// The same Clip with a new original sound volume (ADR-057); everything else unchanged.
+    func withAudioVolume(_ volume: Int) throws -> VlogClip {
+        try VlogClip(
+            id: id, projectID: projectID, sourceKind: sourceKind, mediaRelativePath: mediaRelativePath, createdAt: createdAt,
+            sourceDuration: sourceDuration, trimStart: trimStart, trimDuration: trimDuration, framing: framing,
+            editableEnd: editableEnd, captions: captions, audioVolume: volume, sortOrder: sortOrder, deletion: deletion
         )
     }
 
@@ -143,6 +161,7 @@ struct VlogClip: Identifiable, Equatable, Sendable {
             framing: framing,
             editableEnd: editableEnd,
             captions: captions,
+            audioVolume: audioVolume,
             sortOrder: sortOrder,
             deletion: deletion
         )

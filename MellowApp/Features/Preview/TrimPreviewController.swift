@@ -34,6 +34,8 @@ final class TrimPreviewController: PreviewPlaybackEngineDelegate {
     @ObservationIgnored private var isSeekInFlight = false
     @ObservationIgnored private(set) var isEngineRunning = false
     @ObservationIgnored private(set) var request: PreviewCompositionRequest?
+    /// ADR-057: the edited Clip's committed original sound volume, so the edit mode sounds like the Project.
+    @ObservationIgnored private var clipVolume = AudioVolume.originalDefault
 
     /// Half a 30 fps composition frame: "the frame before the end" when the end handle is shown.
     nonisolated static let halfFrame = CMTime(value: 1, timescale: 60)
@@ -55,6 +57,7 @@ final class TrimPreviewController: PreviewPlaybackEngineDelegate {
         let request = PreviewCompositionRequest(projectID: clip.projectID, orientation: orientation,
                                                 clips: [PreviewSourceClip(clip: clip, rangeStart: .zero, rangeDuration: editableEnd)])
         selection = Self.range(draft)
+        clipVolume = clip.audioVolume
         guard request != self.request else { return }
         let reframesSameClip = self.request?.clips.first.map { $0.clipID == clip.id && $0.trimDuration == editableEnd } ?? false
         if !reframesSameClip || !CMTimeRangeContainsTime(selection, time: currentTime) { currentTime = selection.start }
@@ -243,6 +246,9 @@ final class TrimPreviewController: PreviewPlaybackEngineDelegate {
             loadedUsageToken = token
             engine.load(built)
             engine.setPlaybackEnd(selection.end)
+            if let clipID = built.request.clips.first?.clipID {
+                engine.setAudioMix(built.audioMix(levels: PreviewAudioLevels(clipVolumes: [clipID: clipVolume])))
+            }
             phase = .ready
             requestSeek(to: currentTime)
             if playWhenReady {

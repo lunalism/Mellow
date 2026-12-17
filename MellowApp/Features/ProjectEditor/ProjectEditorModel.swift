@@ -158,11 +158,14 @@ struct EditorClipAcquisition {
 struct EditorEditState: Equatable, Sendable {
     let clips: [VlogClip]
     let deletedClips: [VlogClip]
+    /// ADR-057: the Project's background music (Clip volumes travel with the Clips).
+    let music: ProjectMusic?
     let selectedClipID: UUID?
 
     init(project: VlogProject, selectedClipID: UUID?) {
         clips = project.clips
         deletedClips = project.deletedClips
+        music = project.music
         self.selectedClipID = selectedClipID
     }
 }
@@ -192,6 +195,8 @@ struct EditorHistoryEntry: Equatable, Sendable {
         case captions
         /// Phase 7: one `완료` that changed more than one of Trim, framing and captions of one Clip (still one entry).
         case clipEdit
+        /// ADR-057: one `적용` of the Sound screen (any number of Clip volumes and the music, together).
+        case sound
 
         /// Short Korean description used in accessibility hints ("클립 삭제 실행 취소").
         var description: String {
@@ -204,6 +209,7 @@ struct EditorHistoryEntry: Equatable, Sendable {
             case .framing: return L("클립 구도 조절")
             case .captions: return L("클립 자막")
             case .clipEdit: return L("클립 편집")
+            case .sound: return L("소리")
             }
         }
     }
@@ -215,6 +221,39 @@ struct EditorHistoryEntry: Equatable, Sendable {
 
 /// The tool shown in the edit mode's tool row (Phase 7): `길이 조절`, `구도 조절` (Option C-1) or `자막` (B-1, ADR-056).
 enum ClipEditTool: Equatable, Sendable { case trim, framing, captions }
+
+/// The open Sound screen (ADR-057): ONE draft over every active Clip's original sound and the Project music. Nothing is
+/// written until `적용`; `취소` drops it all. `repeatsCurrentClip` is an editing convenience only, never saved.
+struct SoundEditSession: Equatable {
+    let id = UUID()
+    let originalClipVolumes: [UUID: Int]
+    let originalMusic: ProjectMusic?
+    var clipVolumes: [UUID: Int]
+    var musicTrackID: String?
+    /// The draft music volume (meaningful while a track is chosen).
+    var musicVolume: Int
+    /// The volume a speaker button restores (the last non-zero one).
+    var restoreClipVolumes: [UUID: Int]
+    var restoreMusicVolume: Int
+    var repeatsCurrentClip = true
+
+    init(clips: [VlogClip], music: ProjectMusic?) {
+        let volumes = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.audioVolume) })
+        originalClipVolumes = volumes
+        originalMusic = music
+        clipVolumes = volumes
+        musicTrackID = music?.trackID
+        musicVolume = music?.volume ?? AudioVolume.musicInitial
+        restoreClipVolumes = volumes.mapValues { $0 > 0 ? $0 : AudioVolume.originalDefault }
+        restoreMusicVolume = (music?.volume).flatMap { $0 > 0 ? $0 : nil } ?? AudioVolume.musicInitial
+    }
+
+    var music: ProjectMusic? { musicTrackID.flatMap { try? ProjectMusic(trackID: $0, volume: musicVolume) } }
+    var hasChanges: Bool { clipVolumes != originalClipVolumes || music != originalMusic }
+    /// The levels the preview plays while the screen is open.
+    var levels: PreviewAudioLevels { PreviewAudioLevels(clipVolumes: clipVolumes, musicVolume: musicVolume) }
+    func volume(of clipID: UUID) -> Int { clipVolumes[clipID] ?? AudioVolume.originalDefault }
+}
 
 /// The style groups of the nested caption editor (`글꼴 / 글자색 / 윤곽선 / 크기 / 위치`), one shown at a time.
 enum CaptionStyleCategory: CaseIterable, Equatable, Sendable { case font, color, stroke, size, position }
@@ -456,6 +495,9 @@ final class ProjectEditorModel {
     /// The open Clip edit mode (`편집`), or nil. While set, every other Editor mutation, selection change, drag and
     /// acquisition is refused; only the session's own `완료` / `취소` / `삭제` act.
     private(set) var editSession: ClipEditSession?
+    /// The open Sound screen (`소리`, ADR-057), or nil. While set, every other Editor mutation, drag, acquisition and
+    /// the edit mode are refused; selection still moves (clip navigation and playback follow).
+    private(set) var soundSession: SoundEditSession?
     /// Filmstrip frames of the open session (presentation only), in time order.
     private(set) var trimFilmstrip: [CGImage] = []
     /// The whole oriented frame under the crop while the Framing tool is shown paused (presentation only).
@@ -528,14 +570,15 @@ final class ProjectEditorModel {
 
     /// No mutation may start while another (including an acquisition) is in flight, a clip is lifted, or
     /// the Editor requires reconciliation.
-    private var isMutationBlocked: Bool { isCoreMutationBlocked || editSession != nil }
+    private var isMutationBlocked: Bool { isCoreMutationBlocked || editSession != nil || soundSession != nil }
     /// The in-flight / lifted / acquiring / locked conditions alone: an open edit session's own commit passes these.
     private var isCoreMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil || reconciliation != nil }
     /// Back / navigation out of the Editor is unavailable only while an edit is being committed.
     var isNavigationLocked: Bool { isCommittingMutation }
     /// Preview playback is held (paused, transport disabled) while any edit is lifted, committed or acquiring,
     /// or the Editor requires reconciliation (ADR-052).
-    var holdsPreviewPlayback: Bool { isMutationBlocked }
+    /// The Sound screen plays the preview itself (ADR-057), so it does not hold it.
+    var holdsPreviewPlayback: Bool { isCoreMutationBlocked || editSession != nil }
 
     var canUndo: Bool { !undoStack.isEmpty && !isMutationBlocked }
     var canRedo: Bool { !redoStack.isEmpty && !isMutationBlocked }
@@ -1401,6 +1444,100 @@ final class ProjectEditorModel {
         clearFramingFrame()
     }
 
+    // MARK: - Sound (ADR-057)
+
+    /// `소리` is available whenever the Editor could start an edit and the Project has a Clip.
+    var canBeginSound: Bool { !project.clips.isEmpty && !isMutationBlocked }
+    var canApplySound: Bool { soundSession != nil && !isCoreMutationBlocked }
+    var canCancelSound: Bool { soundSession != nil && !isCoreMutationBlocked }
+
+    /// Opens the Sound screen for the whole Project, starting at the selected Clip; nothing changes until `적용`.
+    @discardableResult
+    func beginSound() -> Bool {
+        guard canBeginSound else { return false }
+        if selectedClipID == nil { selectedClipID = project.clips.first?.id }
+        soundSession = SoundEditSession(clips: project.clips, music: project.music)
+        return true
+    }
+
+    /// The draft original sound volume of `clipID` (the Clip a slider drag began on, even if playback moved on).
+    func setSoundClipVolume(_ volume: Int, for clipID: UUID) {
+        guard var session = soundSession, session.clipVolumes[clipID] != nil else { return }
+        let clamped = min(max(volume, 0), 100)
+        session.clipVolumes[clipID] = clamped
+        if clamped > 0 { session.restoreClipVolumes[clipID] = clamped }
+        soundSession = session
+    }
+
+    /// Speaker button: 0 %, or back to the last non-zero volume.
+    func toggleSoundClipMute(_ clipID: UUID) {
+        guard let session = soundSession, let current = session.clipVolumes[clipID] else { return }
+        setSoundClipVolume(current > 0 ? 0 : (session.restoreClipVolumes[clipID] ?? AudioVolume.originalDefault), for: clipID)
+    }
+
+    func setSoundMusicVolume(_ volume: Int) {
+        guard var session = soundSession, session.musicTrackID != nil else { return }
+        let clamped = min(max(volume, 0), 100)
+        session.musicVolume = clamped
+        if clamped > 0 { session.restoreMusicVolume = clamped }
+        soundSession = session
+    }
+
+    func toggleSoundMusicMute() {
+        guard let session = soundSession, session.musicTrackID != nil else { return }
+        setSoundMusicVolume(session.musicVolume > 0 ? 0 : session.restoreMusicVolume)
+    }
+
+    /// Picker choice (nil = `음악 없음`). Choosing music for a draft without any starts at 40 %; switching tracks keeps
+    /// the chosen volume.
+    func chooseSoundMusic(_ trackID: String?) {
+        guard var session = soundSession else { return }
+        if let trackID {
+            guard BundledMusicCatalog.track(id: trackID) != nil || trackID == session.originalMusic?.trackID else { return }
+            if session.musicTrackID == nil {
+                session.musicVolume = AudioVolume.musicInitial
+                session.restoreMusicVolume = AudioVolume.musicInitial
+            }
+        }
+        session.musicTrackID = trackID
+        soundSession = session
+    }
+
+    func setSoundRepeats(_ repeats: Bool) {
+        guard var session = soundSession else { return }
+        session.repeatsCurrentClip = repeats
+        soundSession = session
+    }
+
+    /// `취소`: the whole Sound draft is dropped; nothing was written.
+    func cancelSound() {
+        guard canCancelSound else { return }
+        soundSession = nil
+    }
+
+    /// `적용`: an unchanged draft (or one changed and changed back) closes without a save or a history entry; otherwise
+    /// ONE gated save of every Clip volume and the music together, ONE `.sound` history entry. A save known not to
+    /// have happened keeps the screen open with its draft; a reconciliation lock closes it.
+    @discardableResult
+    func applySound() async -> Bool {
+        guard canApplySound, let session = soundSession else { return false }
+        guard session.hasChanges else {
+            soundSession = nil
+            return true
+        }
+        var updated = project
+        do {
+            let changed = session.clipVolumes.filter { session.originalClipVolumes[$0.key] != $0.value }
+            try updated.setAudio(clipVolumes: changed, music: session.music)
+        } catch {
+            editorMessage = .changesNotSaved
+            return false
+        }
+        let completed = await runEdit(updated, selecting: selectedClipID, transition: .push(.sound), label: "sound")
+        if completed || reconciliation != nil, soundSession?.id == session.id { soundSession = nil }
+        return completed
+    }
+
     // MARK: - Undo / Redo (ADR-038)
 
     /// Reverses the most recent successful edit: its BEFORE state (clip sets + selection) is
@@ -1442,7 +1579,7 @@ final class ProjectEditorModel {
             }
             restored = try VlogProject(
                 id: project.id, createdAt: project.createdAt, updatedAt: .now, orientation: project.orientation,
-                clips: state.clips, deletedClips: state.deletedClips + retained
+                clips: state.clips, deletedClips: state.deletedClips + retained, music: state.music
             )
         } catch {
             editorMessage = failure

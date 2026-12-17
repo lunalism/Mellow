@@ -16,6 +16,8 @@ struct VlogProject: Identifiable, Equatable, Sendable {
     /// Logically deleted Clips awaiting Undo or explicit physical cleanup, oldest deletion first.
     /// Their `sortOrder` is historical and not canonical; the deletion record's anchors are.
     private(set) var deletedClips: [VlogClip]
+    /// ADR-057: the Project's background music, or nil (no music — the default for every Project before it).
+    private(set) var music: ProjectMusic?
 
     init(
         id: UUID = UUID(),
@@ -23,7 +25,8 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         updatedAt: Date? = nil,
         orientation: ProjectOrientation,
         clips: [VlogClip] = [],
-        deletedClips: [VlogClip] = []
+        deletedClips: [VlogClip] = [],
+        music: ProjectMusic? = nil
     ) throws {
         guard clips.allSatisfy({ $0.projectID == id }), deletedClips.allSatisfy({ $0.projectID == id }) else {
             throw DomainValidationError.clipProjectMismatch
@@ -48,6 +51,7 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         self.updatedAt = updatedAt ?? createdAt
         self.orientation = orientation
         self.clips = clips.sorted { $0.sortOrder < $1.sortOrder }
+        self.music = music
         self.deletedClips = deletedClips.sorted { ($0.deletion?.deletedAt ?? .distantPast) < ($1.deletion?.deletedAt ?? .distantPast) }
     }
 
@@ -118,6 +122,23 @@ struct VlogProject: Identifiable, Equatable, Sendable {
         }
         clips[index] = try clips[index].recaptioned(captions)
         updatedAt = recaptionedAt
+    }
+
+    // MARK: - Audio (ADR-057)
+
+    /// One Sound edit: the original sound volume of the listed active Clips and the Project's music, together, in
+    /// ONE mutation (one save, one Undo step). Clips not listed keep their volume. Rejected without mutating anything
+    /// when a listed Clip is not active or a volume is out of range.
+    mutating func setAudio(clipVolumes: [UUID: Int], music: ProjectMusic?, changedAt: Date = .now) throws {
+        let active = Set(clips.map(\.id))
+        guard clipVolumes.keys.allSatisfy(active.contains) else { throw DomainValidationError.clipNotFound }
+        let updated = try clips.map { clip in
+            guard let volume = clipVolumes[clip.id], volume != clip.audioVolume else { return clip }
+            return try clip.withAudioVolume(volume)
+        }
+        clips = updated
+        self.music = music
+        updatedAt = changedAt
     }
 
     // MARK: - Append (ADR-037)

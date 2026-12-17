@@ -10,6 +10,8 @@ struct EditorTimelineDock: View {
     let model: ProjectEditorModel
     /// `편집` for the selected Clip (Phase 7 B layout: Delete moved into the edit mode); the dock only presents it.
     var editSelected: () -> Void = {}
+    /// `소리` (ADR-057): opens the Sound screen; the dock only presents it.
+    var openSound: () -> Void = {}
     /// Add Clips ("+"); the dock only presents it. Shown whenever the model has an acquisition boundary.
     var addClips: () -> Void = {}
     /// True while the preview scrubber is dragged (finger down): the strip centres each new Clip at once, unanimated.
@@ -37,7 +39,10 @@ struct EditorTimelineDock: View {
                     .accessibilityIdentifier("selectedClipPosition")
                     .accessibilityLabel(position.count == 0 ? L("클립 없음") : L("%lld개 중 %lld번째", position.count, position.index))
                 Spacer(minLength: 0)
-                EditClipButton(isEnabled: model.canBeginEditing, action: editSelected)
+                HStack(spacing: 2) {
+                    EditClipButton(isEnabled: model.canBeginEditing, action: editSelected)
+                    SoundButton(isEnabled: model.canBeginSound, action: openSound)
+                }
             }
             .frame(height: ProjectEditorModel.thumbnailPointSize.height)
             .padding(.trailing, 10)

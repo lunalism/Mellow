@@ -38,6 +38,9 @@ struct PreviewCompositionRequest: Hashable, Sendable {
     let orientation: ProjectOrientation
     /// Direct concatenation in this order (ARCHITECTURE §45).
     let clips: [PreviewSourceClip]
+    /// ADR-057: the bundled background music track laid under the whole timeline, or nil. Only the choice is part of
+    /// the composition; the volumes are applied as an audio mix without rebuilding it.
+    var musicTrackID: String? = nil
 
     var mediaPaths: Set<RelativeMediaPath> { Set(clips.map(\.mediaRelativePath)) }
 }
@@ -70,12 +73,14 @@ struct PreviewPlan: Hashable, Sendable {
     /// `clips` is the committed logical order of the active Clips. `availability` absent for a Clip means not
     /// yet evaluated and is treated as available (same rule as the Editor, ADR-040); a file that turns out
     /// to be missing fails the build instead, and the next availability pass blocks it properly.
+    /// `music` plays under the Full Vlog Preview only (a single blocked-mode Clip plays its own sound).
     static func make(projectID: UUID, orientation: ProjectOrientation, clips: [VlogClip],
-                     availability: [UUID: ClipAvailability], selectedClipID: UUID?) -> PreviewPlan {
+                     availability: [UUID: ClipAvailability], selectedClipID: UUID?, musicTrackID: String? = nil) -> PreviewPlan {
         guard !clips.isEmpty else { return PreviewPlan(eligibility: .empty, request: nil) }
         let isUnavailable: (VlogClip) -> Bool = { availability[$0.id]?.isUnavailable ?? false }
         guard clips.contains(where: isUnavailable) else {
-            let request = PreviewCompositionRequest(projectID: projectID, orientation: orientation, clips: clips.map(PreviewSourceClip.init))
+            let request = PreviewCompositionRequest(projectID: projectID, orientation: orientation, clips: clips.map(PreviewSourceClip.init),
+                                                    musicTrackID: musicTrackID)
             return PreviewPlan(eligibility: .fullProject, request: request)
         }
         guard let selectedClipID, let selected = clips.first(where: { $0.id == selectedClipID }), !isUnavailable(selected) else {

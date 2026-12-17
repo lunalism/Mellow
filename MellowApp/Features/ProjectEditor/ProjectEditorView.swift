@@ -113,6 +113,10 @@ struct ProjectEditorView: View {
     @State private var framingInteracting = false
     /// The nested caption editor's text field has focus (keyboard up).
     @FocusState private var captionTextFocused: Bool
+    /// ADR-057 Sound: the music picker sheet, its audition player, and whether preview playback resumes when it closes.
+    @State private var musicPickerShown = false
+    @State private var audition = MusicAuditionPlayer()
+    @State private var resumeAfterPicker = false
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
@@ -133,7 +137,7 @@ struct ProjectEditorView: View {
                 isReplacing: model.isReplacingClip,
                 replace: replaceSelectedClip,
                 // The edit mode offers only `삭제` for an unavailable Clip (owner decision 2026-12-15).
-                showsReplace: !editing,
+                showsReplace: !editing && model.soundSession == nil,
                 player: editing ? trimPreview?.engine.player : preview?.engine.player,
                 showsVideo: editing ? showsTrimVideo && !(isFramingPresented && model.framingFrame != nil) : showsPreviewVideo,
                 framingEditor: isFramingToolActive ? AnyView(
@@ -142,17 +146,24 @@ struct ProjectEditorView: View {
                 ) : nil,
                 captionOverlay: captionOverlay
             )
+            .overlay {
+                if model.soundSession != nil { SoundClipNavigation(model: model) }
+            }
             // While typing a caption, a tap on the preview closes the keyboard (otherwise this gesture is off).
             .simultaneousGesture(TapGesture().onEnded { captionTextFocused = false }, including: captionTextFocused ? .all : .subviews)
             if editing {
                 ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip, captionTextFocused: $captionTextFocused)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
+            } else if let session = model.soundSession {
+                SoundEditPanel(model: model, session: session, preview: preview, openPicker: openMusicPicker)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
             } else {
                 if let preview {
                     PreviewTransportBar(controller: preview)
                 }
-                EditorTimelineDock(model: model, editSelected: beginEditing, addClips: addClips,
+                EditorTimelineDock(model: model, editSelected: beginEditing, openSound: beginSound, addClips: addClips,
                                    followsTimelineImmediately: preview?.isLiveScrubbing ?? false)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
@@ -206,6 +217,54 @@ struct ProjectEditorView: View {
                     }
                     .buttonStyle(EditorTextButtonStyle())
                     .accessibilityIdentifier("captionApply")
+                    .accessibilityLabel(L("적용"))
+                }
+            } else if model.soundSession != nil {
+                // Sound screen (ADR-057): `취소` / `소리` (`클립 n / N`) / `적용`; Back and Undo / Redo are not offered.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: cancelSound) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canCancelSound ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 6)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canCancelSound)
+                    .accessibilityIdentifier("soundCancel")
+                    .accessibilityLabel(L("소리 변경 취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(L("소리"))
+                            .font(.headline)
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                        Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
+                            .font(.caption2).monospacedDigit()
+                            .foregroundStyle(EditorWorkspace.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("soundTitle")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: applySound) {
+                        Text(L("적용"))
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canApplySound ? MellowDesignSystem.signatureForeground : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(model.canApplySound ? MellowDesignSystem.signatureOrange500 : Color.clear, in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canApplySound)
+                    .accessibilityIdentifier("soundApply")
                     .accessibilityLabel(L("적용"))
                 }
             } else if model.editSession != nil {
@@ -317,7 +376,7 @@ struct ProjectEditorView: View {
         }
         // Leaving the Editor is unavailable while an edit is being committed or an import operation runs / waits
         // (D7b §4; not a general late-result policy).
-        .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil)
+        .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil || model.soundSession != nil)
         // Editor-only workspace appearance: the subtree and its navigation bar render dark whatever
         // the app appearance is; nothing global changes (Projects / Camera are untouched).
         .environment(\.colorScheme, .dark)
@@ -387,10 +446,21 @@ struct ProjectEditorView: View {
             preview.selectClip(clipID)
         }
         .onChange(of: model.holdsPreviewPlayback, initial: true) { _, held in preview?.setHeldByEditing(held) }
+        // ADR-057: the committed levels (or the Sound draft) play live; `현재 클립 반복` loops the selected Clip.
+        .onChange(of: audioLevels, initial: true) { _, levels in preview?.setAudioLevels(levels) }
+        .onChange(of: soundLoopClipID, initial: true) { _, clipID in preview?.setLoopClip(clipID) }
+        .sheet(isPresented: $musicPickerShown, onDismiss: musicPickerDismissed) {
+            MusicPickerSheet(selectedTrackID: model.soundSession?.musicTrackID, audition: audition,
+                             choose: chooseMusic, close: { musicPickerShown = false })
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color(white: 0.11))
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 preview?.appDidLeaveForeground()
                 trimPreview?.appDidLeaveForeground()
+                audition.stop()
             }
         }
         .onDisappear {
@@ -427,8 +497,19 @@ struct ProjectEditorView: View {
 
     #endif
     private var previewPlan: PreviewPlan {
-        PreviewPlan.make(projectID: model.project.id, orientation: model.project.orientation, clips: model.committedClips,
-                         availability: model.availabilityByClipID, selectedClipID: model.selectedClipID)
+        // The Sound screen previews its draft music; otherwise the committed one (ADR-057).
+        let music = model.soundSession != nil ? model.soundSession?.musicTrackID : model.project.music?.trackID
+        return PreviewPlan.make(projectID: model.project.id, orientation: model.project.orientation, clips: model.committedClips,
+                                availability: model.availabilityByClipID, selectedClipID: model.selectedClipID, musicTrackID: music)
+    }
+
+    private var audioLevels: PreviewAudioLevels {
+        model.soundSession?.levels ?? PreviewAudioLevels(clips: model.committedClips, music: model.project.music)
+    }
+
+    private var soundLoopClipID: UUID? {
+        guard let session = model.soundSession, session.repeatsCurrentClip else { return nil }
+        return model.selectedClipID
     }
 
     private var showsPreviewVideo: Bool {
@@ -514,6 +595,47 @@ struct ProjectEditorView: View {
         preview?.pause()
         guard model.beginEditing() else { return }
         preview?.suspend()
+    }
+
+    // MARK: Sound (ADR-057)
+
+    private func beginSound() {
+        guard model.canBeginSound else { return }
+        model.beginSound()
+    }
+
+    private func cancelSound() {
+        audition.stop()
+        model.cancelSound()
+        AccessibilityNotification.Announcement(L("소리 변경을 취소했어요.")).post()
+    }
+
+    private func applySound() {
+        audition.stop()
+        let changed = model.soundSession?.hasChanges ?? false
+        Task {
+            guard await model.applySound() else { return }
+            AccessibilityNotification.Announcement(changed ? L("소리 설정을 적용했어요. 실행 취소할 수 있어요.") : L("변경된 내용이 없어요.")).post()
+        }
+    }
+
+    /// The picker pauses the preview (so an audition never sounds over it) and resumes it on close if it was playing.
+    private func openMusicPicker() {
+        resumeAfterPicker = preview?.isPlaying ?? false
+        preview?.pause()
+        musicPickerShown = true
+    }
+
+    private func chooseMusic(_ trackID: String?) {
+        audition.stop()
+        model.chooseSoundMusic(trackID)
+        musicPickerShown = false
+    }
+
+    private func musicPickerDismissed() {
+        audition.stop()
+        if resumeAfterPicker, model.soundSession != nil { preview?.play() }
+        resumeAfterPicker = false
     }
 
     private func loadTrimPreview() {

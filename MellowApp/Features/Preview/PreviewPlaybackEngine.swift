@@ -36,6 +36,12 @@ protocol PreviewPlaybackEngine: AnyObject {
     /// Forward playback stops at `time` (and reports `engineDidPlayToEnd`); nil = the item's end. Applies to the
     /// loaded item and to any item loaded later (Trim range playback, Phase 7).
     func setPlaybackEnd(_ time: CMTime?)
+    /// ADR-057: the loaded item's audio mix (nil = unprocessed). Replaced live; the composition is not rebuilt.
+    func setAudioMix(_ mix: AVAudioMix?)
+}
+
+extension PreviewPlaybackEngine {
+    func setAudioMix(_ mix: AVAudioMix?) {}
 }
 
 /// AVPlayer-backed engine. Owns the player, its item observation and the audio-session category for
@@ -176,6 +182,10 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
     func setPlaybackEnd(_ time: CMTime?) {
         playbackEnd = time
         avPlayer.currentItem?.forwardPlaybackEndTime = time ?? .invalid
+    }
+
+    func setAudioMix(_ mix: AVAudioMix?) {
+        avPlayer.currentItem?.audioMix = mix
     }
 
     private func startPlayer() {

@@ -10,6 +10,11 @@ struct BuiltPreviewComposition: @unchecked Sendable {
     let videoComposition: AVVideoComposition
     let request: PreviewCompositionRequest
     let timeline: PreviewTimeline
+    /// ADR-057: Clip sound and music tracks plus what the live audio mix is computed from.
+    var audio: PreviewAudioLayout = .empty
+
+    /// The audio mix for `levels` (nil = unprocessed Clip audio).
+    func audioMix(levels: PreviewAudioLevels) -> AVAudioMix? { audio.audioMix(levels: levels) }
 }
 
 enum PreviewCompositionError: Error, Equatable {
@@ -29,8 +34,10 @@ protocol PreviewCompositionBuilding: Sendable {
 
 /// Shared `VideoCompositionBuilder` (ADR-013): Clip order, effective trim, source display transform,
 /// Fill + Crop / framing on the 1080p Project canvas, 30 fps project timing, the shared SDR Rec.709
-/// interpretation and the Clips' own audio. Direct concatenation — no transitions, no fades. A Clip without
-/// an audio track is silent for its span.
+/// interpretation and the Clips' own audio. Direct concatenation — no transitions, no video fades. A Clip without
+/// an audio track is silent for its span. ADR-057: when the request names a bundled music track, it is laid under the
+/// whole timeline on two alternating layers (`MusicTimeline`); its fades and the volumes are applied by the audio mix
+/// (`PreviewAudioLayout.audioMix`), so a volume change never rebuilds the composition.
 ///
 /// Front-camera Clips are already mirrored in their committed file (the capture connection records them
 /// mirrored), so nothing is mirrored again here.
@@ -39,6 +46,8 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
     static let frameDuration = CMTime(value: 1, timescale: 30)
 
     let resolver: any ProjectMediaURLResolving
+    var musicResolver: any BundledMusicResolving = BundleMusicResolver()
+    var peaks: ClipAudioPeakCache = .shared
 
     func build(_ request: PreviewCompositionRequest) async throws -> BuiltPreviewComposition {
         guard !request.clips.isEmpty else { throw PreviewCompositionError.emptyRequest }
@@ -51,6 +60,7 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
         }
         var audioTrack: AVMutableCompositionTrack?
         var instructions: [AVVideoCompositionInstructionProtocol] = []
+        var clipAudio: [(clip: PreviewSourceClip, url: URL, hasAudio: Bool)] = []
 
         for (clip, segment) in zip(request.clips, timeline.segments) {
             try Task.checkCancellation()
@@ -90,6 +100,7 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
                 throw PreviewCompositionError.mediaUnreadable(clipID: clip.clipID)
             }
 
+            clipAudio.append((clip, url, sourceAudio != nil))
             let wanted = CMTimeRange(start: clip.trimStart.asCMTime, duration: segment.duration)
             let video = wanted.intersection(videoRange)
             guard video.duration > .zero else { throw PreviewCompositionError.mediaUnreadable(clipID: clip.clipID) }
@@ -127,6 +138,9 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
             videoTrack.insertEmptyTimeRange(CMTimeRange(start: videoEnd, end: timeline.duration))
         }
 
+        let audio = await layAudio(request: request, composition: composition, timeline: timeline,
+                                   clipTrackID: audioTrack?.trackID, clipAudio: clipAudio)
+
         let videoComposition = AVMutableVideoComposition()
         videoComposition.renderSize = canvas
         videoComposition.frameDuration = Self.frameDuration
@@ -139,6 +153,62 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
               let immutableVideo = videoComposition.copy() as? AVVideoComposition else {
             throw PreviewCompositionError.assemblyFailed
         }
-        return BuiltPreviewComposition(asset: asset, videoComposition: immutableVideo, request: request, timeline: timeline)
+        return BuiltPreviewComposition(asset: asset, videoComposition: immutableVideo, request: request, timeline: timeline, audio: audio)
+    }
+
+    /// ADR-057: the music layers (when requested and readable) and the mix inputs. Clip peaks are measured only when
+    /// music is laid (the headroom bound needs them); a missing or unreadable music file leaves the preview playing
+    /// without music rather than failing it.
+    private func layAudio(request: PreviewCompositionRequest, composition: AVMutableComposition, timeline: PreviewTimeline,
+                          clipTrackID: CMPersistentTrackID?, clipAudio: [(clip: PreviewSourceClip, url: URL, hasAudio: Bool)]) async -> PreviewAudioLayout {
+        let silent = Set(clipAudio.filter { !$0.hasAudio }.map(\.clip.clipID))
+        func segments(peaks: [UUID: Float]) -> [ProjectAudioMixPlan.Segment] {
+            zip(timeline.segments, clipAudio).map { segment, entry in
+                ProjectAudioMixPlan.Segment(clipID: segment.clipID, start: segment.start.seconds, duration: segment.duration.seconds,
+                                            peak: entry.hasAudio ? (peaks[entry.clip.clipID] ?? 1) : 0)
+            }
+        }
+        guard let trackID = request.musicTrackID else {
+            return PreviewAudioLayout(clipTrackID: clipTrackID, musicTrackIDs: [], segments: segments(peaks: [:]), clipsWithoutAudio: silent,
+                                      musicTrackID: nil, musicTimeline: nil, musicPeak: 0, isMusicUnavailable: false)
+        }
+        let unavailable = PreviewAudioLayout(clipTrackID: clipTrackID, musicTrackIDs: [], segments: segments(peaks: [:]), clipsWithoutAudio: silent,
+                                             musicTrackID: trackID, musicTimeline: nil, musicPeak: 0, isMusicUnavailable: true)
+        guard let track = BundledMusicCatalog.track(id: trackID), let url = musicResolver.url(for: trackID) else { return unavailable }
+        let source = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let sourceTrack = try? await source.loadTracks(withMediaType: .audio).first,
+              let sourceRange = try? await sourceTrack.load(.timeRange), sourceRange.duration > .zero else { return unavailable }
+        let musicTimeline = MusicTimeline(projectDuration: timeline.duration.seconds, trackDuration: sourceRange.duration.seconds)
+        var layers: [AVMutableCompositionTrack] = []
+        for placement in musicTimeline.placements {
+            while layers.count <= placement.layer {
+                guard let layer = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                    return unavailable
+                }
+                layers.append(layer)
+            }
+            let layer = layers[placement.layer]
+            let at = CMTime(seconds: placement.start, preferredTimescale: 48_000)
+            // The project end bounds the last repetition exactly (never past the video).
+            let end = CMTimeMinimum(CMTimeAdd(at, sourceRange.duration), timeline.duration)
+            guard CMTimeCompare(end, at) > 0 else { continue }
+            let layerEnd = layer.timeRange.end
+            if CMTimeCompare(at, layerEnd) > 0 {
+                layer.insertEmptyTimeRange(CMTimeRange(start: layerEnd, end: at))
+            }
+            do {
+                try layer.insertTimeRange(CMTimeRange(start: sourceRange.start, duration: CMTimeSubtract(end, at)), of: sourceTrack, at: at)
+            } catch {
+                for layer in layers { composition.removeTrack(layer) }
+                return unavailable
+            }
+        }
+        var clipPeaks: [UUID: Float] = [:]
+        for entry in clipAudio where entry.hasAudio {
+            clipPeaks[entry.clip.clipID] = await peaks.peak(of: entry.url, key: entry.clip.mediaRelativePath.value)
+        }
+        return PreviewAudioLayout(clipTrackID: clipTrackID, musicTrackIDs: layers.map(\.trackID), segments: segments(peaks: clipPeaks),
+                                  clipsWithoutAudio: silent, musicTrackID: trackID, musicTimeline: musicTimeline,
+                                  musicPeak: track.peakAmplitude, isMusicUnavailable: false)
     }
 }

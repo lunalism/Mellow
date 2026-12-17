@@ -102,9 +102,11 @@ struct HomeView: View {
         }
         // Phase 5 STEP 12A: cumulative cleanup counters (`-uiTestCleanupDiagnostics`) so UI tests can
         // observe that a deferred pass completed; cleanup has no production surface by design.
+        // Drawn in the bottom safe-area strip so it never covers app controls (the Editor dock's labels sit just
+        // above it, and accessibility audits measure their pixels).
         .overlay(alignment: .bottom) {
             if let summary = environment.uiTestCleanupSummary {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     Text(summary)
                         .accessibilityIdentifier("cleanupDiagnostics")
                     if let recovery = environment.uiTestRecoverySummary {
@@ -112,10 +114,12 @@ struct HomeView: View {
                             .accessibilityIdentifier("recoveryDiagnostics")
                     }
                 }
-                .font(.caption2)
-                .padding(4)
+                .font(.system(size: 9))
+                .padding(.horizontal, 4)
                 .background(Color(.systemBackground))
                 .allowsHitTesting(false)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(edges: .bottom)
             }
         }
         // Phase 5 STEP 14: the derived representative selection (`-uiTestRepresentativeDiagnostics`).

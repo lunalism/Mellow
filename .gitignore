@@ -3,3 +3,7 @@ DerivedData/
 build/
 xcuserdata/
 *.xcuserstate
+
+# Locally prepared, not-yet-approved-for-distribution bundled music (Tools/prepare-bundled-music.sh) and original masters.
+/LocalAssets/
+/MellowBGM/

@@ -16,6 +16,8 @@ struct ProjectStateSnapshot: Equatable, Sendable {
     let updatedAt: Date
     let activeClips: [VlogClip]
     let pendingDeletedClips: [UUID: VlogClip]
+    /// ADR-057: the Project's background music (nil = none).
+    let music: ProjectMusic?
     /// Every Clip (active and pending-deleted) belongs to `id` and no identity repeats. `VlogProject.init`
     /// already rejects foreign or duplicate Clip identities, so this is always true for values built
     /// through the domain; it is kept as a defensive part of the comparison, not as an extra check.
@@ -27,6 +29,7 @@ struct ProjectStateSnapshot: Equatable, Sendable {
         createdAt = project.createdAt
         updatedAt = project.updatedAt
         activeClips = project.clips
+        music = project.music
         let durable = project.durableClips
         pendingDeletedClips = Dictionary(project.deletedClips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ownershipIsConsistent = durable.allSatisfy { $0.projectID == project.id }

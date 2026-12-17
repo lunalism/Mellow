@@ -7,6 +7,11 @@ final class PersistedVlogProject {
     var createdAt: Date
     var updatedAt: Date
     var orientationRawValue: String
+    // ADR-057 background music, additive optional attributes so stores written before it open unchanged: both nil =
+    // no music. Written as a pair by `apply`; a half-written pair is invalid metadata. An identifier the catalog does
+    // not know is kept as stored (never dropped); playback treats it as unavailable music.
+    var musicTrackID: String?
+    var musicVolume: Int?
 
     @Relationship(deleteRule: .cascade, inverse: \PersistedVlogClip.project)
     var clips: [PersistedVlogClip] = []
@@ -54,6 +59,9 @@ final class PersistedVlogClip {
     // (`ClipCaptionsEnvelope`), an additive optional attribute so stores written before it open unchanged: nil = no
     // captions. Unreadable or unknown-version content is invalid metadata, never an empty list.
     var captionsData: Data?
+    // ADR-057 original sound volume (0–100), an additive optional attribute so stores written before it open
+    // unchanged: nil = 100 % (unchanged). The default is always written as nil, so an untouched Clip stays nil.
+    var audioVolume: Int?
     var project: PersistedVlogProject?
 
     init(
@@ -106,6 +114,8 @@ extension PersistedVlogProject {
             orientationRawValue: project.orientation.rawValue
         )
 
+        musicTrackID = project.music?.trackID
+        musicVolume = project.music?.volume
         clips = project.durableClips.map(PersistedVlogClip.init(clip:))
         clips.forEach { $0.project = self }
     }
@@ -113,10 +123,23 @@ extension PersistedVlogProject {
     func apply(_ project: VlogProject) {
         createdAt = project.createdAt
         updatedAt = project.updatedAt
+        // Assigned only on a change, so an edit that does not touch the music never dirties these attributes.
+        if musicTrackID != project.music?.trackID { musicTrackID = project.music?.trackID }
+        if musicVolume != project.music?.volume { musicVolume = project.music?.volume }
     }
 
     func domainValue() throws -> VlogProject {
         guard let orientation = ProjectOrientation(rawValue: orientationRawValue) else {
+            throw ProjectRepositoryError.invalidPersistedMetadata
+        }
+
+        let music: ProjectMusic?
+        switch (musicTrackID, musicVolume) {
+        case (nil, nil):
+            music = nil
+        case let (trackID?, volume?):
+            do { music = try ProjectMusic(trackID: trackID, volume: volume) } catch { throw ProjectRepositoryError.invalidPersistedMetadata }
+        default:
             throw ProjectRepositoryError.invalidPersistedMetadata
         }
 
@@ -127,7 +150,8 @@ extension PersistedVlogProject {
             updatedAt: updatedAt,
             orientation: orientation,
             clips: domainClips.filter { !$0.isPendingDeletion },
-            deletedClips: domainClips.filter(\.isPendingDeletion)
+            deletedClips: domainClips.filter(\.isPendingDeletion),
+            music: music
         )
     }
 }
@@ -157,7 +181,11 @@ extension PersistedVlogClip {
         editableEndValue = clip.editableEnd?.value
         editableEndTimescale = clip.editableEnd?.timescale
         captionsData = try? ClipCaptionsEnvelope.encode(clip.captions)
+        audioVolume = Self.storedAudioVolume(clip.audioVolume)
     }
+
+    /// The default (100 %) is stored as nil.
+    static func storedAudioVolume(_ volume: Int) -> Int? { volume == AudioVolume.originalDefault ? nil : volume }
 
     func apply(_ clip: VlogClip) {
         sourceKindRawValue = clip.sourceKind.rawValue
@@ -180,6 +208,8 @@ extension PersistedVlogClip {
         editableEndValue = clip.editableEnd?.value
         editableEndTimescale = clip.editableEnd?.timescale
         captionsData = try? ClipCaptionsEnvelope.encode(clip.captions)
+        let storedVolume = Self.storedAudioVolume(clip.audioVolume)
+        if audioVolume != storedVolume { audioVolume = storedVolume }
     }
 
     func domainValue(projectID: UUID) throws -> VlogClip {
@@ -232,6 +262,10 @@ extension PersistedVlogClip {
         let captions: [ClipCaption]
         do { captions = try ClipCaptionsEnvelope.decode(captionsData) } catch { throw ProjectRepositoryError.invalidPersistedMetadata }
 
+        // nil = 100 %; a stored value outside 0–100 is invalid metadata, never clamped.
+        let volume = audioVolume ?? AudioVolume.originalDefault
+        guard AudioVolume.isValid(volume) else { throw ProjectRepositoryError.invalidPersistedMetadata }
+
         return try VlogClip(
             id: id,
             projectID: projectID,
@@ -244,6 +278,7 @@ extension PersistedVlogClip {
             framing: framing,
             editableEnd: editableEnd,
             captions: captions,
+            audioVolume: volume,
             sortOrder: sortOrder,
             deletion: deletion
         )

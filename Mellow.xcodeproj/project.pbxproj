@@ -26,6 +26,7 @@
 		00000000000000000000020E /* MediaTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000110 /* MediaTime.swift */; };
 		00000000000000000000020F /* ClipFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000111 /* ClipFraming.swift */; };
 		000000000000000000002904 /* ClipCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001904 /* ClipCaption.swift */; };
+		000000000000000000002910 /* ProjectAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001910 /* ProjectAudio.swift */; };
 		000000000000000000000210 /* VlogClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000112 /* VlogClip.swift */; };
 		000000000000000000000211 /* VlogProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000113 /* VlogProject.swift */; };
 		000000000000000000000212 /* ClipPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000114 /* ClipPolicy.swift */; };
@@ -109,6 +110,7 @@
 		00000000000000000000024F /* ProjectCompositionTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000014F /* ProjectCompositionTestDoubles.swift */; };
 		000000000000000000000240 /* ProjectEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000140 /* ProjectEditorModel.swift */; };
 		0000000000000000000002A6 /* ClipEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A6 /* ClipEditViews.swift */; };
+		000000000000000000002915 /* SoundEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001915 /* SoundEditViews.swift */; };
 		000000000000000000002902 /* ClipFramingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001902 /* ClipFramingViews.swift */; };
 		000000000000000000002906 /* ClipCaptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001906 /* ClipCaptionViews.swift */; };
 		000000000000000000000241 /* ProjectEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000141 /* ProjectEditorView.swift */; };
@@ -156,6 +158,9 @@
 		000000000000000000000250 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000150 /* LaunchScreen.storyboard */; };
 		000000000000000000000297 /* PreviewComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000197 /* PreviewComposition.swift */; };
 		000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000198 /* VideoCompositionBuilder.swift */; };
+		000000000000000000002913 /* ProjectAudioComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001913 /* ProjectAudioComposition.swift */; };
+		000000000000000000002912 /* ProjectAudioMixPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001912 /* ProjectAudioMixPlan.swift */; };
+		000000000000000000002911 /* BundledMusicCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001911 /* BundledMusicCatalog.swift */; };
 		000000000000000000002905 /* ClipCaptionLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001905 /* ClipCaptionLayout.swift */; };
 		000000000000000000002908 /* ClipCaptionTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001908 /* ClipCaptionTypography.swift */; };
 		000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000199 /* PreviewMediaUsageRegistry.swift */; };
@@ -164,6 +169,7 @@
 		00000000000000000000029C /* EditorPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019C /* EditorPreviewController.swift */; };
 		0000000000000000000002A4 /* TrimPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A4 /* TrimPreviewController.swift */; };
 		00000000000000000000029D /* EditorPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019D /* EditorPreviewViews.swift */; };
+		000000000000000000002914 /* MusicAuditionPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001914 /* MusicAuditionPlayer.swift */; };
 		00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019E /* EditorPreviewCompositionTests.swift */; };
 		00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000019F /* EditorPreviewControllerTests.swift */; };
 		0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A8 /* TrimPreviewControllerTests.swift */; };
@@ -218,6 +224,7 @@
 		000000000000000000000110 /* MediaTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTime.swift; sourceTree = "<group>"; };
 		000000000000000000000111 /* ClipFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFraming.swift; sourceTree = "<group>"; };
 		000000000000000000001904 /* ClipCaption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaption.swift; sourceTree = "<group>"; };
+		000000000000000000001910 /* ProjectAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudio.swift; sourceTree = "<group>"; };
 		000000000000000000000112 /* VlogClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlogClip.swift; sourceTree = "<group>"; };
 		000000000000000000000113 /* VlogProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlogProject.swift; sourceTree = "<group>"; };
 		000000000000000000000114 /* ClipPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPolicy.swift; sourceTree = "<group>"; };
@@ -301,6 +308,7 @@
 		00000000000000000000014F /* ProjectCompositionTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCompositionTestDoubles.swift; sourceTree = "<group>"; };
 		000000000000000000000140 /* ProjectEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorModel.swift; sourceTree = "<group>"; };
 		0000000000000000000001A6 /* ClipEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditViews.swift; sourceTree = "<group>"; };
+		000000000000000000001915 /* SoundEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEditViews.swift; sourceTree = "<group>"; };
 		000000000000000000001902 /* ClipFramingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFramingViews.swift; sourceTree = "<group>"; };
 		000000000000000000001906 /* ClipCaptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionViews.swift; sourceTree = "<group>"; };
 		000000000000000000000141 /* ProjectEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorView.swift; sourceTree = "<group>"; };
@@ -348,6 +356,9 @@
 		000000000000000000000150 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		000000000000000000000197 /* PreviewComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewComposition.swift; sourceTree = "<group>"; };
 		000000000000000000000198 /* VideoCompositionBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCompositionBuilder.swift; sourceTree = "<group>"; };
+		000000000000000000001913 /* ProjectAudioComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioComposition.swift; sourceTree = "<group>"; };
+		000000000000000000001912 /* ProjectAudioMixPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioMixPlan.swift; sourceTree = "<group>"; };
+		000000000000000000001911 /* BundledMusicCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledMusicCatalog.swift; sourceTree = "<group>"; };
 		000000000000000000001905 /* ClipCaptionLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionLayout.swift; sourceTree = "<group>"; };
 		000000000000000000001908 /* ClipCaptionTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionTypography.swift; sourceTree = "<group>"; };
 		000000000000000000000199 /* PreviewMediaUsageRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewMediaUsageRegistry.swift; sourceTree = "<group>"; };
@@ -356,6 +367,7 @@
 		00000000000000000000019C /* EditorPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewController.swift; sourceTree = "<group>"; };
 		0000000000000000000001A4 /* TrimPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrimPreviewController.swift; sourceTree = "<group>"; };
 		00000000000000000000019D /* EditorPreviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewViews.swift; sourceTree = "<group>"; };
+		000000000000000000001914 /* MusicAuditionPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicAuditionPlayer.swift; sourceTree = "<group>"; };
 		00000000000000000000019E /* EditorPreviewCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewCompositionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000019F /* EditorPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreviewControllerTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A8 /* TrimPreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrimPreviewControllerTests.swift; sourceTree = "<group>"; };
@@ -535,6 +547,7 @@
 				000000000000000000000110 /* MediaTime.swift */,
 				000000000000000000000111 /* ClipFraming.swift */,
 				000000000000000000001904 /* ClipCaption.swift */,
+				000000000000000000001910 /* ProjectAudio.swift */,
 				000000000000000000000112 /* VlogClip.swift */,
 				000000000000000000000113 /* VlogProject.swift */,
 				00000000000000000000015C /* ClipDeletionRecord.swift */,
@@ -622,6 +635,7 @@
 			children = (
 				000000000000000000000140 /* ProjectEditorModel.swift */,
 				0000000000000000000001A6 /* ClipEditViews.swift */,
+				000000000000000000001915 /* SoundEditViews.swift */,
 				000000000000000000001902 /* ClipFramingViews.swift */,
 				000000000000000000001906 /* ClipCaptionViews.swift */,
 				000000000000000000000141 /* ProjectEditorView.swift */,
@@ -644,6 +658,7 @@
 			children = (
 				0000000000000000000001A0 /* PreviewSyncTrace.swift */,
 				00000000000000000000019D /* EditorPreviewViews.swift */,
+				000000000000000000001914 /* MusicAuditionPlayer.swift */,
 				00000000000000000000019C /* EditorPreviewController.swift */,
 				0000000000000000000001A4 /* TrimPreviewController.swift */,
 				00000000000000000000019B /* PreviewPlaybackEngine.swift */,
@@ -832,6 +847,9 @@
 				00000000000000000000019A /* PreviewCompositionTestDoubles.swift */,
 				000000000000000000000199 /* PreviewMediaUsageRegistry.swift */,
 				000000000000000000000198 /* VideoCompositionBuilder.swift */,
+				000000000000000000001913 /* ProjectAudioComposition.swift */,
+				000000000000000000001912 /* ProjectAudioMixPlan.swift */,
+				000000000000000000001911 /* BundledMusicCatalog.swift */,
 				000000000000000000001905 /* ClipCaptionLayout.swift */,
 				000000000000000000001908 /* ClipCaptionTypography.swift */,
 				000000000000000000000197 /* PreviewComposition.swift */,
@@ -849,6 +867,7 @@
 				000000000000000000000402 /* Sources */,
 				000000000000000000000403 /* Frameworks */,
 				000000000000000000000404 /* Resources */,
+				000000000000000000000410 /* Embed Local Bundled Music */,
 			);
 			buildRules = (
 			);
@@ -952,6 +971,29 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		000000000000000000000410 /* Embed Local Bundled Music */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Local Bundled Music";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n# ADR-057: bundled background music is prepared locally (Tools/prepare-bundled-music.sh) and is not in Git.\n# Copies LocalAssets/BundledMusic/*.m4a into the app when present; without them the build succeeds and the\n# picker shows the tracks as unavailable.\nsrc=\"${SRCROOT}/LocalAssets/BundledMusic\"\ndst=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/BundledMusic\"\nrm -rf \"${dst}\"\nif ls \"${src}\"/*.m4a >/dev/null 2>&1; then\n  mkdir -p \"${dst}\"\n  cp \"${src}\"/*.m4a \"${dst}/\"\nelse\n  echo \"warning: Bundled music assets are not prepared (run Tools/prepare-bundled-music.sh <masters>); building without them.\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		000000000000000000000402 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -959,12 +1001,16 @@
 			files = (
 				0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */,
 				00000000000000000000029D /* EditorPreviewViews.swift in Sources */,
+				000000000000000000002914 /* MusicAuditionPlayer.swift in Sources */,
 				00000000000000000000029C /* EditorPreviewController.swift in Sources */,
 				0000000000000000000002A4 /* TrimPreviewController.swift in Sources */,
 				00000000000000000000029B /* PreviewPlaybackEngine.swift in Sources */,
 				00000000000000000000029A /* PreviewCompositionTestDoubles.swift in Sources */,
 				000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */,
 				000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */,
+				000000000000000000002913 /* ProjectAudioComposition.swift in Sources */,
+				000000000000000000002912 /* ProjectAudioMixPlan.swift in Sources */,
+				000000000000000000002911 /* BundledMusicCatalog.swift in Sources */,
 				000000000000000000002905 /* ClipCaptionLayout.swift in Sources */,
 				000000000000000000002908 /* ClipCaptionTypography.swift in Sources */,
 				000000000000000000000297 /* PreviewComposition.swift in Sources */,
@@ -1005,6 +1051,7 @@
 				00000000000000000000025A /* ClipThumbnailTestDoubles.swift in Sources */,
 				000000000000000000000240 /* ProjectEditorModel.swift in Sources */,
 				0000000000000000000002A6 /* ClipEditViews.swift in Sources */,
+				000000000000000000002915 /* SoundEditViews.swift in Sources */,
 				000000000000000000002902 /* ClipFramingViews.swift in Sources */,
 				000000000000000000002906 /* ClipCaptionViews.swift in Sources */,
 				000000000000000000000241 /* ProjectEditorView.swift in Sources */,
@@ -1045,6 +1092,7 @@
 				00000000000000000000020E /* MediaTime.swift in Sources */,
 				00000000000000000000020F /* ClipFraming.swift in Sources */,
 				000000000000000000002904 /* ClipCaption.swift in Sources */,
+				000000000000000000002910 /* ProjectAudio.swift in Sources */,
 				000000000000000000000210 /* VlogClip.swift in Sources */,
 				000000000000000000000211 /* VlogProject.swift in Sources */,
 				00000000000000000000025C /* ClipDeletionRecord.swift in Sources */,
