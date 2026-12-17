@@ -50,8 +50,8 @@ final class ClipCaptionOpacityDomainTests: XCTestCase {
         XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(versionOne), "version 1 never carried opacity") {
             XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .invalidContent)
         }
-        let future = Data(good.replacingOccurrences(of: "\"version\":2", with: "\"version\":3").utf8)
-        XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(future)) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unsupportedVersion(3)) }
+        let future = Data(good.replacingOccurrences(of: "\"version\":2", with: "\"version\":4").utf8)
+        XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(future)) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unsupportedVersion(4)) }
     }
 
     func testOpacityIsPerCaptionAndSurvivesCopyAndStyleEdits() {

@@ -172,6 +172,7 @@
 		000000000000000000002907 /* ClipCaptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001907 /* ClipCaptionTests.swift */; };
 		00000000000000000000290B /* ClipCaptionFontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190B /* ClipCaptionFontTests.swift */; };
 		00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190C /* ClipCaptionOpacityTests.swift */; };
+		00000000000000000000290D /* ClipCaptionSizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190D /* ClipCaptionSizeTests.swift */; };
 		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
 		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
@@ -363,6 +364,7 @@
 		000000000000000000001907 /* ClipCaptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000190B /* ClipCaptionFontTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionFontTests.swift; sourceTree = "<group>"; };
 		00000000000000000000190C /* ClipCaptionOpacityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionOpacityTests.swift; sourceTree = "<group>"; };
+		00000000000000000000190D /* ClipCaptionSizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionSizeTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
@@ -440,6 +442,7 @@
 				000000000000000000001907 /* ClipCaptionTests.swift */,
 				00000000000000000000190B /* ClipCaptionFontTests.swift */,
 				00000000000000000000190C /* ClipCaptionOpacityTests.swift */,
+				00000000000000000000190D /* ClipCaptionSizeTests.swift */,
 				0000000000000000000001A3 /* ClipTrimDomainTests.swift */,
 				0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */,
 				00000000000000000000019E /* EditorPreviewCompositionTests.swift */,
@@ -1070,6 +1073,7 @@
 				000000000000000000002907 /* ClipCaptionTests.swift in Sources */,
 				00000000000000000000290B /* ClipCaptionFontTests.swift in Sources */,
 				00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */,
+				00000000000000000000290D /* ClipCaptionSizeTests.swift in Sources */,
 				0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */,
 				0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */,
 				00000000000000000000029E /* EditorPreviewCompositionTests.swift in Sources */,

@@ -1364,6 +1364,138 @@ final class MellowUITests: XCTestCase {
         try captureCaptionOpacity(app, prefix: "opacity-en", label: "Opacity")
     }
 
+    /// Opens caption row `index` on the `크기` tab and returns the `글자 크기` slider.
+    @MainActor
+    private func openSize(_ app: XCUIApplication, row index: Int, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        app.buttons["captionRow_\(index)"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["captionTextField"].waitForExistence(timeout: 5), file: file, line: line)
+        app.buttons["captionCategory_size"].tap()
+        let slider = app.sliders["captionSizeSlider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), file: file, line: line)
+        return slider
+    }
+
+    /// The `글자 크기` value as VoiceOver reads it, e.g. `보통, 화면 너비 31%`.
+    @MainActor
+    private func sizeValue(_ app: XCUIApplication) -> String { app.sliders["captionSizeSlider"].value as? String ?? "" }
+
+    /// The continuous `글자 크기` slider (ADR-056 Revision 4) in the current app language: reference marks, an
+    /// intermediate drag, `최대` for a title, a tall multi-line caption that fills the height, a thick outline,
+    /// `최대` at 30 % opacity and independent sizes; the values survive 적용, 완료 and reopening.
+    @MainActor
+    private func captureCaptionSize(_ app: XCUIApplication, prefix: String, english: Bool) throws {
+        let t = english
+            ? (label: "Font Size", width: "Screen width", height: "Screen height", small: "Small", medium: "Medium", large: "Large", maximum: "Maximum")
+            : (label: "글자 크기", width: "화면 너비", height: "화면 높이", small: "작게", medium: "보통", large: "크게", maximum: "최대")
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openCaptions(app, position: 1)
+        addCaption(app, "TOKYO", font: "boldGothic")
+        var slider = openSize(app, row: 0)
+        XCTAssertEqual(slider.label, t.label)
+        XCTAssertTrue(app.staticTexts[t.label].exists, "the visible label")
+        XCTAssertTrue(sizeValue(app).hasPrefix("\(t.medium), \(t.width) "), "a new caption starts at 보통: \(sizeValue(app))")
+        XCTAssertTrue(app.buttons["captionSize_medium"].isSelected)
+        for key in ["small", "medium", "large", "maximum"] {
+            XCTAssertTrue(app.buttons["captionSize_\(key)"].isHittable, "mark \(key)")
+        }
+        try auditAndCapture(app, name: "\(prefix)-medium")
+        var previous = 0
+        for (key, name) in [("small", t.small), ("medium", t.medium), ("large", t.large), ("maximum", t.maximum)] {
+            app.buttons["captionSize_\(key)"].tap()
+            XCTAssertTrue(app.buttons["captionSize_\(key)"].isSelected, key)
+            let value = sizeValue(app)
+            XCTAssertTrue(value.hasPrefix("\(name), \(t.width) "), value)
+            let percent = Int(value.split(separator: " ").last?.dropLast() ?? "") ?? -1
+            XCTAssertGreaterThan(percent, previous, "the share grows: \(value)")
+            previous = percent
+            capture(app, name: "\(prefix)-\(key)")
+        }
+        XCTAssertTrue(sizeValue(app).hasSuffix("\(t.width) 100%"), "TOKYO at 최대 fills the width")
+        XCTAssertTrue(app.staticTexts["100%"].exists, "the orange value")
+        // Between marks: no preset name, a share between 크게 and 최대.
+        slider.adjust(toNormalizedSliderPosition: 0.78)
+        let between = sizeValue(app)
+        XCTAssertTrue(between.hasPrefix("\(t.width) "), "an intermediate level names no mark: \(between)")
+        XCTAssertFalse(["small", "medium", "large", "maximum"].contains { app.buttons["captionSize_\($0)"].isSelected })
+        capture(app, name: "\(prefix)-intermediate-78")
+        slider.adjust(toNormalizedSliderPosition: 0.15)
+        capture(app, name: "\(prefix)-intermediate-15")
+        app.buttons["captionSize_maximum"].tap()
+        // 최대 with 30 % opacity: opacity leaves the size alone.
+        app.buttons["captionCategory_color"].tap()
+        let faded = setOpacity(app, 30)
+        app.buttons["captionCategory_size"].tap()
+        XCTAssertTrue(sizeValue(app).hasSuffix("\(t.width) 100%"), "opacity keeps 최대")
+        capture(app, name: "\(prefix)-maximum-opacity-30")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+
+        // A tall multi-line caption fills the height at 최대; a Korean caption with a thick outline at 크게.
+        addCaption(app, "旅\n旅\n旅", font: "serif")
+        slider = openSize(app, row: 1)
+        app.buttons["captionSize_maximum"].tap()
+        XCTAssertTrue(sizeValue(app).hasSuffix("\(t.height) 100%"), "three explicit lines stop at the height: \(sizeValue(app))")
+        XCTAssertTrue(app.staticTexts[t.height].exists)
+        capture(app, name: "\(prefix)-multiline-height")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        addCaption(app, "도쿄에서의 하루", font: "rounded", size: "large")
+        _ = openSize(app, row: 2)
+        app.buttons["captionCategory_stroke"].tap()
+        app.buttons["captionStroke_black"].tap()
+        app.buttons["captionStrokeWidth_thick"].tap()
+        capture(app, name: "\(prefix)-korean-thick-outline")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        addCaption(app, "東京での一日", font: "gothic", size: "small", capture: "\(prefix)-japanese-small")
+        capture(app, name: "\(prefix)-independent-sizes")
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled, "one 완료 = one Undo step")
+        capture(app, name: "\(prefix)-editor-preview")
+
+        // Reopen: each caption kept its own size and the first its opacity.
+        openClipEdit(app, position: 1)
+        app.buttons["captionsTool"].tap()
+        for (row, key) in [(0, "maximum"), (1, "maximum"), (2, "large"), (3, "small")] {
+            _ = openSize(app, row: row)
+            XCTAssertTrue(app.buttons["captionSize_\(key)"].isSelected, "row \(row) after reopening: \(sizeValue(app))")
+            if row == 0 {
+                app.buttons["captionCategory_color"].tap()
+                XCTAssertEqual(app.sliders["captionOpacitySlider"].value as? String, "\(faded)%")
+            }
+            app.buttons["captionCancel"].tap()
+            XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        }
+        // Moving away and back to the saved level is no change: 완료 saves nothing.
+        _ = openSize(app, row: 3)
+        app.buttons["captionSize_large"].tap()
+        app.buttons["captionSize_small"].tap()
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.buttons["clipEditDone"].waitForExistence(timeout: 5))
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["editSelectedClip"].waitForExistence(timeout: 5))
+        app.buttons["editorUndo"].tap()
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "the round trip added no history entry")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testCaptionSizeSlider() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        try captureCaptionSize(app, prefix: "size", english: false)
+    }
+
+    @MainActor
+    func testCaptionSizeSliderInEnglish() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
+        app.launch()
+        try captureCaptionSize(app, prefix: "size-en", english: true)
+    }
+
     /// The `자막` tool in English (ADR-051): tool row, list, nested editor and style labels are localized.
     @MainActor
     func testCaptionsToolIsLocalizedInEnglish() throws {

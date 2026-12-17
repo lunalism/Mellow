@@ -53,8 +53,8 @@ final class ClipCaptionDomainTests: XCTestCase {
         XCTAssertTrue(json.contains("\"boldGothic\"") && json.contains("\"version\":1"), "stable string keys, versioned")
 
         XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(Data("not json".utf8))) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unreadable) }
-        let future = Data(json.replacingOccurrences(of: "\"version\":1", with: "\"version\":3").utf8)
-        XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(future)) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unsupportedVersion(3)) }
+        let future = Data(json.replacingOccurrences(of: "\"version\":1", with: "\"version\":4").utf8)
+        XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(future)) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unsupportedVersion(4)) }
         let unknownKey = Data(json.replacingOccurrences(of: "\"boldGothic\"", with: "\"comicSans\"").utf8)
         XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(unknownKey)) { XCTAssertEqual($0 as? ClipCaptionsEnvelope.DecodingFailure, .unreadable) }
         XCTAssertThrowsError(try ClipCaptionsEnvelope.decode(Data("{\"version\":1,\"captions\":[]}".utf8))) {
