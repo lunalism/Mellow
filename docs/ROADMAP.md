@@ -2519,6 +2519,12 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 재분류: 위 재생 확인의 마지막은 바깥 취소가 아니라 소유자가 의도적으로 누른 `완료`였고, 그 저장을 Part B 첫 저장 증거로 사용했다.
   - Part B(저장, 모두 PASS): 첫 저장은 한 번이고 그 Clip만 `version 3`이 되며 바꾼 두 자막에만 `sizeLevel`(1000, 672)이 기록되고 나머지 두 자막은 바이트 그대로; 실행 취소는 원래 `version 1` 바이트를, 다시 실행은 첫 저장 바이트를 각각 한 번의 저장으로 그대로 씀(각 순간의 Snapshot으로 확인); 실제 재실행(새 Process) 뒤에도 크기 · 불투명도 · 위치가 미리보기와 편집 화면에서 유지되고 열기 · 취소는 아무것도 쓰지 않음; 이전 자막 복사가 새 ID로 `sizeLevel` · 불투명도 · 다른 스타일 · 위치를 그대로 복사(저장 한 번); 값을 바꿨다가 저장된 값으로 되돌린 뒤 완료하면 DB 파일이 바이트 그대로(저장 없음); 앱 조작으로 복원한 최종 상태는 설치 직후 첫 실행 상태와 내용이 같다(해당 Clip 자막 데이터 바이트 동일, `sizeLevel` · 불투명도 항목 없음, 미디어 36개 동일).
   - 기기에서 검증하지 않은 항목: `최대`에서 이모지 쪽 가장자리 여백(확인한 화면에서는 이모지가 둘째 줄에 있어 판단 불가), 재실행 뒤 사이 값 자막의 정확한 비율 숫자, 첫 저장 직후의 화면 상태(데이터로만 확인), 영어 화면(`Font Size`), 이전 Build가 `version 3`을 거부하는지(Unit Test로만 확인), Release Build 기기 실행, Instruments 성능 측정(부드러움은 소유자 관찰), Export(Phase 9 미구현), Landscape(Deferred).
+- 2026-12-17 Clip 원본 소리 음량과 Background Music(ADR-057, 소유자 승인 제품 방향 — 구현 전): Post-MVP였던 Music을 V1로 옮기는 Level 3 변경이며 4.4절에 따라 PRODUCT · FEATURES · DESIGN · ARCHITECTURE · DECISIONS · ROADMAP을 함께 갱신했다.
+  - 승인: Clip마다 음량 0–100 %(기본 100 %, 0 %는 무음, Reorder에 함께 이동), Project당 번들 BGM 하나(처음 10곡, Offline), BGM 음량 0–100 %, Clip 경계에서 끊기지 않는 재생, Project 길이에 맞춘 자동 반복 · Fade와 길이 변경 시 재계산, 원곡 전체 Asset 보존, Project 길이 무제한 유지; 10곡 권리는 소유자 확인(Suno Pro 구독, 상업적 사용 확인)으로 기록했다.
+  - Proposed(승인 대기): AAC-LC 192 kbps · 48 kHz Stereo `.m4a`, Fade-in 1초 · Fade-out 2초와 짧은 Project의 비례 축소, 반복 Crossfade, 기본 BGM 음량, Gain 여유 기반 Clipping 방지, 화면 배치(`소리` 도구와 Dock `음악` Action).
+  - 제안 개발 순서(소유자 승인 전 시작하지 않음): (1) 화면 배치 Mockup과 기술 Parameter 승인 → (2) 번들 Asset 변환 · Catalog 고정 Key · 원본 보존 확인 → (3) Clip 음량: Data · `소리` 도구 · 초안 · 단일 저장 / Undo(Phase 7 Clip Edit Mode) → (4) Preview Audio Mix의 Clip 구간 음량(Phase 8 공유 Builder) → (5) BGM: Data · `음악` 화면 · Project 단위 단일 저장 / Undo → (6) Preview BGM 반복 · Fade · Mixing(Phase 8) → (7) iPhone 12 기기 검증 → (8) Phase 9 Export가 같은 Audio Mix 정의를 사용하고 Preview와의 일치를 검증.
+  - 필요한 자동 검증: 음량 범위와 기본값, Lightweight Migration과 기존 Row 무변경, Reorder · 복사되지 않는 Project 설정, Undo / Redo · 변경 없는 `완료` / `적용`의 무저장, 짧은(1 Frame) · 60초 근처 · 곡보다 긴 Project의 반복 · Fade 계산, Offline Render로 구간 음량 · 무음 Clip · 반복 이음매 · Peak ≤ 0 dBFS, Preview와 Export PCM 비교, Bundle에 10곡 존재와 Release 크기 측정, UI · 자동 접근성 · 한국어 / 영어.
+  - 기기 검증(iPhone 12): Clip 음량과 BGM 음량 청취, 반복 이음매 · Fade, 무음 스위치 · 중단 · Background, 재생 · Timeline · 자막 동기화 유지, Trim / 삭제 / Reorder 뒤 재계산, 재실행 지속, 성능; 수동 VoiceOver는 ADR-054에 따라 Excluded.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -2637,7 +2643,7 @@ ADR-030과 Phase 7에서 승인한 가벼운 Clip Text를 Individual / Full Prev
 ## Explicitly Excluded
 
 - Transition
-- Music
+- Music — 2026-12-17 ADR-057: 번들 BGM의 Preview Mixing(반복 · Fade · 음량)과 Clip 구간 음량은 V1 범위로 옮겨져 이 Phase의 공유 Builder가 소유한다(구현은 화면 배치 · Parameter 승인 후)
 - ADR-030의 가벼운 Clip Text를 넘어서는 Advanced Text Effects
 - Filter
 - Rendered Preview Cache unless performance issue proves need
@@ -3788,7 +3794,7 @@ Mellow MVP를 내부 TestFlight에서 실제 테스트할 수 있어야 한다.
 다음 기능은 MVP 완료 전에 현재 Phase로 끌어오지 않는다.
 
 - ADR-030 범위를 넘어서는 Advanced Text / Typography / Effects
-- Background Music
+- Background Music — 2026-12-17 ADR-057로 번들 BGM은 V1로 이동; 사용자 음악 Import 등 그 이상의 Music은 계속 Post-MVP
 - Transitions
 - Video Looks
 - Templates
@@ -3950,6 +3956,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 
 2026-12-17: 자막별 불투명도와 글꼴 선택지 이름표 정렬은 ADR-056 Revision 2로 결정되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); 화면 안전 여백 Guide와 Trim Frame 경계 오차 검토는 Pending이다.
 2026-12-17: Landscape 자막 크기 규칙은 ADR-056 Revision 3으로 향후 구현용으로 결정되었다(구현은 Deferred, ADR-032 유지); Landscape Control 배치와 나머지 Landscape 자막 Layout 세부는 Pending이다.
+2026-12-17: Clip 원본 소리 음량과 번들 Background Music의 V1 포함은 ADR-057로 제품 방향이 승인되었다; 화면 배치(Structural UX)와 기술 Parameter는 구현 전 승인 대기(Pending)다.
 2026-12-17: 연속 글자 크기 Slider와 `최대` 맞춤은 ADR-056 Revision 4로 결정 · 구현되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); Landscape 구현, 화면 안전 여백 Guide, Trim Frame 경계 오차 검토는 Pending이다.
 
 ## Before Phase 8
@@ -3967,6 +3974,7 @@ ADR-013의 Shared Composition Semantics와 Individual / Full Preview의 effectiv
 - Export Bitrate 방향
 - Audio Format
 - Audio Bitrate
+- (ADR-057) BGM과 Clip 음량을 포함한 Audio Mix의 Export 적용, Stereo 출력, 모든 소리가 없는 Project의 Audio Track 처리
 - Background Export 정책
 - 재Export가 필요한 경우의 Export Retry 세부 정책
 - Immutable Export Snapshot의 Project Duration / State와 승인된 Export Profile 기반 Export Storage Estimate Formula

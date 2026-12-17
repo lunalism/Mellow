@@ -808,6 +808,8 @@ ADR-030의 가벼운 Clip Text / 명시적인 `T` Tool은 MVP이며 그 이상�
 사용자의 미니 브이로그에
 간단하게 배경 음악을 추가하는 기능.
 
+2026-12-17 ADR-057: 번들 BGM(Project당 한 곡, 자동 길이 맞춤 · 반복 · Fade)과 Clip별 원본 소리 음량은 V1에 포함하기로 소유자가 승인했다; 사용자 음악 Import 등 그 이상은 계속 Future다.
+
 ### Transitions
 
 클립과 클립 사이에
@@ -1295,9 +1297,9 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - Import / Export의 Temporary 또는 Recovery-safe Overlap Multiplier
 - Storage Warning 기준과 Low-storage 화면의 정확한 Layout / Copy / Presentation
 - Audio on/off 설정 여부
-- Clip별 음소거 기능
+- Clip별 음소거 기능 — 2026-12-17 ADR-057: Clip 음량 0 %로 결정
 - MVP Clip Text의 Font / Position / Size / Duration / Animation 세부 정책 — Before Phase 7
-- Post-MVP Music 기능 범위
+- Post-MVP Music 기능 범위 — 2026-12-17 ADR-057: 번들 BGM과 Clip별 음량은 V1로 결정; 그 이상의 Music 범위는 계속 Open
 - Post-MVP Transition 기능 범위
 - 향후 Video color / look 기능 도입 여부
 - Export Codec, Container, Bitrate 및 Audio Format

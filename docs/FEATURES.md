@@ -1162,11 +1162,29 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 
 ---
 
-# 21. Post-MVP — Music
+# 21. V1 — Clip Audio Volume and Background Music (ADR-057)
 
-## F-POST-006 — Background Music
+2026-12-17 ADR-057: 소유자가 아래 두 기능을 V1에 포함하는 제품 방향을 승인했다(Level 3 변경); 기술 Parameter와 화면 배치는 Proposed이며 구현 전에 승인한다.
+
+## F-MVP-044 — Clip Original Audio Volume
+
+- Clip마다 원본 소리 음량을 0–100 %로 따로 정하며 기본은 100 %, 0 %는 그 Clip을 무음으로 만든다.
+- BGM 선택 여부와 무관하게 쓸 수 있고, 음량은 Clip에 속하므로 Reorder해도 함께 움직인다.
+- 기존 Slider 디자인 언어를 재사용한다.
+
+## F-MVP-045 — Background Music
+
+- Project마다 번들 Catalog(처음 10곡)에서 BGM 하나를 고르거나 고르지 않는다; Offline으로 재생한다.
+- Project 단위 BGM 음량 0–100 %는 Clip 음량과 독립적이다.
+- 음악은 Clip 경계에서 끊기지 않고, 실제 Project 길이에 맞춰 필요하면 반복되며, 시작과 끝에 Fade가 자동으로 적용된다.
+- Project 길이가 바뀌면 음악 재생을 다시 계산하며, 원곡 전체 길이 Asset을 보존하고 Project 길이 무제한 정책을 바꾸지 않는다.
+- Preview와 Export는 같은 음량 Mixing 결과를 낸다.
+
+## F-POST-006 — Background Music (이전 분류)
 
 사용자는 Vlog에 Background Music을 추가할 수 있는 기능을 향후 사용할 수 있다.
+
+2026-12-17: 이 Post-MVP 항목은 ADR-057로 V1(F-MVP-044 · F-MVP-045)로 옮겨졌다; 아래 Open Considerations 중 Source(번들 Catalog), Licensing(소유자 확인), 원본 · 음악 음량, Fade, 길이 처리는 제품 방향이 정해졌고 수치는 ADR-057의 Proposed 항목이다.
 
 ### Open Considerations
 
@@ -1531,6 +1549,8 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 - 전체 프로젝트 Audio On / Off 기능
 - 개별 Clip Mute 기능
 - 개별 Clip Volume 조절 기능
+
+2026-12-17 ADR-057: 개별 Clip 음량(0–100 %, 0 %는 무음)으로 Clip Mute와 Clip Volume이 결정되었다; 전체 Project Audio On / Off는 별도 Control로 정하지 않았다(Pending).
 
 ## Future Editing
 

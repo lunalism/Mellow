@@ -5349,3 +5349,67 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 **Still Pending:** 화면 안전 여백 Guide(디자인 검토), Trim Frame 경계 오차 검토, 일본어 화면 언어 지원 여부, Landscape 구현.
 
 **상태:** Simulator 자동 검증 후 iPhone 12 Part A · B 기기 검증 PASS(2026-12-17; 저장 · 실행 취소 · 다시 실행 · 재실행 · 복사 · 변경 없는 완료 · 복원이 기대한 바이트로 기록됨, 상세와 검증하지 않은 항목은 ROADMAP); 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+
+---
+
+# ADR-057 — V1 Clip Audio Volume and Background Music
+
+**Date:** 2026-12-17
+**Status:** Accepted for the product direction (소유자 승인); 기술 Parameter와 UI 배치는 Proposed이며 구현 전에 소유자 승인이 필요하다.
+
+## Context
+
+PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 두었고 Phase 8 Preview는 Music을 명시적으로 제외했다.
+
+소유자는 2026-12-17에 Clip 원본 소리 음량과 Background Music을 V1에 포함하는 제품 방향을 승인했다.
+
+이는 ROADMAP 4.4절의 Level 3(MVP 기능 추가) 변경이며 Replanning Trigger는 "사용자가 Product 또는 UX 방향 변경을 명시적으로 승인한 경우"다.
+
+## Decision — 승인된 제품 방향
+
+**Clip 원본 소리**
+
+- Clip마다 독립적인 음량 0–100 %, 기본 100 %이며 0 %는 그 Clip을 무음으로 만든다.
+- BGM 선택 여부와 무관하게 사용할 수 있다.
+- 음량은 Clip에 속하므로 Reorder해도 그 Clip과 함께 움직인다.
+- 기존 Slider 디자인 언어(주황 활성 Track, 흰 Thumb, 주황 값)를 재사용한다.
+
+**Background Music**
+
+- Project마다 BGM 하나를 선택하며(선택하지 않음 포함), 처음 Catalog는 10곡이다.
+- 앱에 번들된 곡을 Offline으로 재생하며 Network가 필요 없다.
+- Project 단위 BGM 음량 0–100 %를 Clip 음량과 독립적으로 둔다.
+- 음악은 Clip 경계를 넘어 끊기지 않고 이어서 재생된다.
+- 음악은 실제 Project 길이에 자동으로 맞춘다: 원곡 전체 길이 Asset을 보존하고, 필요하면 자동으로 반복하며, Fade-in과 Fade-out을 자동으로 적용한다.
+- Trim · 삭제 · 추가 · Reorder로 Project 길이가 바뀌면 음악 재생을 다시 계산한다(음악 Timeline은 저장하지 않고 Project에서 유도한다).
+- Project 전체 길이 무제한 정책은 그대로이며 음악 때문에 Project 길이를 제한하지 않는다.
+
+**Music Asset과 권리**
+
+- 소유자 확인(2026-12-17): 10곡 모두 Suno Pro 구독 상태에서 생성 · 다운로드했으며 소유자가 상업적 사용 권리를 별도로 확인했다. 이 기록은 소유자의 확인이며 개발 Agent가 약관이나 권리를 독립적으로 검증한 것은 아니다.
+- 원본 WAV(48 kHz · 16-bit · Stereo, 10곡 합계 약 939.8초, 약 180.6 MB)와 그 안의 출처 정보(생성 정보 항목, C2PA 출처 표시)를 변경 없이 보존한다.
+- 원본 WAV는 공개 Git Repository에 넣지 않는다; 앱에는 변환한 번들 Asset만 넣는다.
+
+## Proposed — 기술 Parameter (구현 전 소유자 승인 필요)
+
+- 번들 형식: AAC-LC, 192 kbps, 48 kHz Stereo, `.m4a`(소유자 제안; 10곡 원곡 전체 약 22.6 MB, 128 kbps면 약 15.0 MB) — 청취 비교 후 확정.
+- 자동 Fade: Project 시작 1초 Fade-in, 끝 2초 Fade-out; 짧은 Project에서는 비례로 줄인다(제안: Project 길이가 6초 미만이면 Fade-in = 길이 × 1/6, Fade-out = 길이 × 2/6).
+- 반복: 곡 끝의 Fade-out 꼬리와 다음 반복의 시작을 겹치는 Crossfade(제안 2초)를 평가하며, 이음매 없는 반복과 AAC Priming / 끝 여백 처리를 자동 Test로 확인한다.
+- 기본 BGM 음량: 원본 소리를 가리지 않는 값을 측정으로 정한다(후보 40–50 %); 10곡은 통합 음량 약 −15 ~ −16 LUFS, True Peak 약 −3 ~ −5.5 dBFS로 고르다.
+- 음량 Mixing과 Clipping 방지: Preview와 Export가 같은 Audio Mix 정의를 쓰며, 합산 Peak가 0 dBFS를 넘지 않도록 Gain 여유(Headroom)를 우선 사용하고 Limiter는 측정으로 필요가 확인될 때만 검토한다.
+
+## Pending — 구현 세부와 미결
+
+- Clip 음량과 BGM 화면 배치(Structural UX — Mockup 승인 필요).
+- 음량 값의 단위와 감쇠 곡선(선형 0–100 % ↔ dB 변환 방식).
+- 번들 Asset의 출처 정보 항목 보존 또는 제거 여부(원본 WAV의 출처 정보는 Git 밖에서 그대로 보존).
+- 삭제되거나 알 수 없는 BGM 식별자를 가진 Project의 처리(향후 Catalog 변경 대비).
+- Export Audio 형식 · Bitrate(Phase 9 Decision Gate)와 BGM의 Stereo 출력 관계.
+- 모든 Clip이 무음이고 BGM이 없을 때 Export Audio Track 처리(Phase 9).
+
+## 바뀌지 않은 것
+
+- Clip 최대 5초, Project 길이 무제한, 9:16 Portrait V1(ADR-032), Working Media 오디오 정책(ADR-048), Trim(ADR-053), Framing(ADR-055), Clip Text(ADR-056), Preview 동기화 · 재생 UX(ADR-052), 수동 VoiceOver 제외(ADR-054).
+- 이 결정에 포함되지 않으며 별도 제품 결정 없이 추가하지 않는 것: 사용자 음악 파일 Import, 곡 안의 시작 구간 선택, 자동 Ducking(말소리에 맞춰 음악 낮추기), Voice-over 녹음, Transition, Filter.
+
+**상태:** 제품 방향 Accepted; 구현 전 — 기술 Parameter · UI 배치 승인 대기. Phase 6 · 7 · 8은 열린 상태를 유지한다.

@@ -2729,6 +2729,16 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 
 ## 84. Open Architecture Decisions
 
+### Audio Volume and Background Music (ADR-057 — 제품 방향 Accepted, 아래 기술 설계는 Proposed)
+
+- Data: `PersistedVlogClip`에 Optional 음량(정수 0–100, `nil` = 100)과 `PersistedVlogProject`에 Optional BGM 식별자(파일 이름이 아닌 고정 Key)와 Optional BGM 음량을 추가한다; 기존 Row는 다시 쓰지 않고 `nil`로 해석한다(기존 `editableEnd` · `captionsData` 추가와 같은 Lightweight 방식).
+- 하위 호환: 새 Build가 기존 저장소를 그대로 연다; 새 값이 저장된 저장소를 이전 Build로 여는 Downgrade는 지원 대상이 아니며 지금까지의 Schema 추가와 같다.
+- Composition: 공유 `VideoCompositionBuilder`가 Video Composition과 함께 하나의 Audio Mix 정의(Clip 구간별 음량 + BGM Track의 반복 · Fade · 음량)를 만들고, Preview(`AVPlayerItem.audioMix`)와 Export가 같은 정의를 사용한다.
+- 음악 Timeline은 저장하지 않고 현재 Project 길이에서 매번 유도하므로 Trim · 삭제 · 추가 · Reorder · Undo / Redo 뒤 자동으로 다시 계산된다.
+- BGM Asset은 앱 Bundle에서 읽기 전용으로 직접 읽으며 Project Media로 복사하지 않는다; 원본 WAV는 Repository 밖에 보존한다.
+- History: Clip 음량은 Clip Edit Mode의 기존 단일 저장 · 단일 Undo에 합류하고, BGM 선택과 음량은 Project 단위 편집 하나로 기록한다; 변경 없는 `완료` · `적용`은 저장하지 않는다.
+- 검증: Audio Mix를 Offline으로 Render해 구간별 음량, 무음 Clip, 반복 이음매, Fade, Peak(0 dBFS 이하)를 수치로 확인하고 Preview와 Export 경로가 같은 PCM 결과를 내는지 비교한다.
+
 ### Capture
 
 - Camera Session Preset의 세부 설정

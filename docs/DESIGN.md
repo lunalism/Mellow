@@ -773,6 +773,22 @@ Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는
 
 ---
 
+## 23a. Clip Audio Volume and Background Music — ADR-057 (2026-12-17 제품 방향 승인, 화면 배치 Pending)
+
+**승인된 동작**
+
+- Clip 음량: Clip마다 0–100 %(기본 100 %, 0 %는 무음), 기존 Slider 언어(주황 활성 Track, 흰 Thumb, 주황 값)를 재사용한다.
+- BGM: Project당 번들 곡 하나 또는 없음, Project 단위 음량 0–100 %, Clip 경계에서 끊기지 않고 Project 길이에 맞춰 자동 반복 · Fade.
+- 두 음량은 서로 독립적이며 Preview와 Export에서 같은 결과로 들린다.
+
+**제안 배치(Proposed — Mockup 승인 전 구현하지 않음)**
+
+- Clip 음량: Clip Edit Mode 도구 줄에 `소리`를 추가한다(`길이 조절 | 구도 조절 | 자막 | 소리 | 클립 삭제`); 다른 도구처럼 초안으로 다루고 `완료`에서 다른 초안과 함께 한 번 저장 · Undo 한 단계가 된다.
+- `소리` 화면: 선택 구간 Preview 재생, `원본 소리` Slider와 `n%`, 0 %일 때 음소거 기호; BGM이 선택되어 있으면 함께 들리도록 재생한다.
+- BGM: Clip이 아닌 Project 설정이므로 Clip Edit Mode 밖, Editor Dock의 `편집` 옆에 `음악` Action을 둔다(대안: Transport 줄 끝 또는 Navigation Bar).
+- `음악` 화면: `없음`과 10곡 목록(곡 이름, 길이, 미리 듣기), `배경 음악` 음량 Slider, `취소` / `적용`; `적용`은 한 번 저장 · Undo 한 단계다.
+- 터치 영역 44pt 이상, Dynamic Type, 한국어 · 영어 Localization, 자동 접근성 검사는 기존 기준을 따른다(수동 VoiceOver 확인은 ADR-054에 따라 Excluded).
+
 ## 24. Export
 
 Export는 Project 작업의 명확한 Completion Action으로 제공한다.
