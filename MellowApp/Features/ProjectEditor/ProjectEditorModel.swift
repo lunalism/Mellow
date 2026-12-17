@@ -233,6 +233,11 @@ struct CaptionEditorDraft: Equatable {
     var showsEmptyNotice = false
     /// The `불투명도` slider is being dragged: the selection box is hidden so the faded caption is seen on its own.
     var isAdjustingOpacity = false
+    /// The `글자 크기` slider is being dragged: likewise, so the caption's real extent is seen.
+    var isAdjustingSize = false
+
+    /// A style slider is being dragged: the preview hides this caption's selection box until it is released.
+    var hidesSelection: Bool { isAdjustingOpacity || isAdjustingSize }
 
     var isNew: Bool { original == nil }
 
@@ -1277,6 +1282,21 @@ final class ProjectEditorModel {
     func setCaptionOpacityAdjusting(_ adjusting: Bool) {
         guard editSession?.captionEditor != nil, editSession?.captionEditor?.isAdjustingOpacity != adjusting else { return }
         editSession?.captionEditor?.isAdjustingOpacity = adjusting
+    }
+
+    /// `글자 크기` (ADR-056 Revision 4): the edited caption's slider level, clamped to 0…1000. Only the level is kept —
+    /// the placement stays as the user left it, so a caption pushed toward the centre by a large size returns to its
+    /// spot when made smaller again.
+    func updateCaptionSize(_ level: Int) {
+        guard editSession?.captionEditor != nil else { return }
+        let size = ClipCaptionSize(level: level)
+        guard editSession?.captionEditor?.style.size != size else { return }
+        editSession?.captionEditor?.style.size = size
+    }
+
+    func setCaptionSizeAdjusting(_ adjusting: Bool) {
+        guard editSession?.captionEditor != nil, editSession?.captionEditor?.isAdjustingSize != adjusting else { return }
+        editSession?.captionEditor?.isAdjustingSize = adjusting
     }
 
     func updateCaptionPlacement(_ placement: ClipCaptionPlacement) {

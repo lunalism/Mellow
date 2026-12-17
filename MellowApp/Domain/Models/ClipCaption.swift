@@ -48,9 +48,49 @@ enum ClipCaptionStrokeWidth: String, CaseIterable, Hashable, Sendable, Codable {
     case thin, regular, thick
 }
 
-/// `작게 / 보통 / 크게`. Stable keys.
-enum ClipCaptionSize: String, CaseIterable, Hashable, Sendable, Codable {
-    case small, medium, large
+/// `글자 크기` (ADR-056 Revision 4): a continuous position on the size slider, 0…1000. The reference marks
+/// `작게 / 보통 / 크게 / 최대` sit at 0 / 280 / 580 / 1000; the first three reproduce the original B-1 presets exactly
+/// and keep their stable persisted keys, `최대` fills the frame. Never pixels: the layout resolves the level against
+/// the frame, so `최대` keeps its meaning when the text, font or outline changes.
+struct ClipCaptionSize: Hashable, Sendable, Comparable {
+    static let range = 0...1000
+    let level: Int
+
+    init(level: Int) {
+        self.level = min(max(level, Self.range.lowerBound), Self.range.upperBound)
+    }
+
+    static let small = ClipCaptionSize(level: 0)
+    static let medium = ClipCaptionSize(level: 280)
+    static let large = ClipCaptionSize(level: 580)
+    static let maximum = ClipCaptionSize(level: 1000)
+    /// The four reference marks, in slider order.
+    static let marks: [ClipCaptionSize] = [.small, .medium, .large, .maximum]
+
+    /// The original B-1 presets and their persisted keys (unchanged since version 1).
+    enum Preset: String, CaseIterable, Sendable { case small, medium, large }
+
+    init(_ preset: Preset) {
+        switch preset {
+        case .small: self = .small
+        case .medium: self = .medium
+        case .large: self = .large
+        }
+    }
+
+    /// The preset this level is exactly, if any: only these are representable in version 1 / 2 lists.
+    var preset: Preset? {
+        switch level {
+        case Self.small.level: .small
+        case Self.medium.level: .medium
+        case Self.large.level: .large
+        default: nil
+        }
+    }
+
+    var isMaximum: Bool { level == Self.maximum.level }
+
+    static func < (lhs: ClipCaptionSize, rhs: ClipCaptionSize) -> Bool { lhs.level < rhs.level }
 }
 
 struct ClipCaptionStyle: Hashable, Sendable, Codable {
@@ -77,28 +117,55 @@ struct ClipCaptionStyle: Hashable, Sendable, Codable {
     /// A new caption: basic gothic, white, thin black outline, medium, fully opaque (the B-1 prototype default).
     static let standard = ClipCaptionStyle(font: .gothic, color: .white, stroke: .black, strokeWidth: .thin, size: .medium)
 
-    private enum CodingKeys: String, CodingKey { case font, color, stroke, strokeWidth, size, opacity }
+    private enum CodingKeys: String, CodingKey { case font, color, stroke, strokeWidth, size, sizeLevel, opacity }
 
-    /// A stored style without `opacity` (every caption saved before Revision 2) is fully opaque.
+    /// A stored style without `opacity` (every caption saved before Revision 2) is fully opaque. The size is either a
+    /// preset key (`size`, every list before Revision 4) or a slider level (`sizeLevel`, version 3) — exactly one.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         font = try container.decode(ClipCaptionFont.self, forKey: .font)
         color = try container.decode(ClipCaptionColor.self, forKey: .color)
         stroke = try container.decodeIfPresent(ClipCaptionStrokeColor.self, forKey: .stroke)
         strokeWidth = try container.decode(ClipCaptionStrokeWidth.self, forKey: .strokeWidth)
-        size = try container.decode(ClipCaptionSize.self, forKey: .size)
+        let key = try container.decodeIfPresent(String.self, forKey: .size)
+        let level = try container.decodeIfPresent(Int.self, forKey: .sizeLevel)
+        switch (key, level) {
+        case let (key?, nil):
+            guard let preset = ClipCaptionSize.Preset(rawValue: key) else {
+                throw DecodingError.dataCorruptedError(forKey: .size, in: container, debugDescription: "unknown size")
+            }
+            size = ClipCaptionSize(preset)
+        case let (nil, level?):
+            guard ClipCaptionSize.range.contains(level) else {
+                throw DecodingError.dataCorruptedError(forKey: .sizeLevel, in: container, debugDescription: "size level out of range")
+            }
+            size = ClipCaptionSize(level: level)
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .size, in: container, debugDescription: "exactly one of size / sizeLevel")
+        }
         opacity = try container.decodeIfPresent(Int.self, forKey: .opacity) ?? ClipCaptionOpacity.full
     }
 
-    /// Full opacity is not written, so a fully opaque caption keeps the exact Revision 1 encoding.
+    /// Full opacity is not written and a preset size keeps its key, so a caption that the earlier revisions could
+    /// already express keeps their exact encoding; only a slider level between or past the presets is `sizeLevel`.
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(font, forKey: .font)
         try container.encode(color, forKey: .color)
         try container.encodeIfPresent(stroke, forKey: .stroke)
         try container.encode(strokeWidth, forKey: .strokeWidth)
-        try container.encode(size, forKey: .size)
+        if let preset = size.preset {
+            try container.encode(preset.rawValue, forKey: .size)
+        } else {
+            try container.encode(size.level, forKey: .sizeLevel)
+        }
         if opacity != ClipCaptionOpacity.full { try container.encode(opacity, forKey: .opacity) }
+    }
+
+    /// The lowest caption-list version that can express this style.
+    var requiredVersion: Int {
+        if size.preset == nil { return 3 }
+        return opacity == ClipCaptionOpacity.full ? 1 : 2
     }
 }
 
@@ -192,12 +259,13 @@ enum ClipCaptionPolicy {
 /// The versioned persisted form of one Clip's caption list (an additive optional attribute: nil = no captions).
 /// Decoding never turns unreadable or unknown-version content into an empty list.
 ///
-/// Version 1: the B-1 fields. Version 2 (ADR-056 Revision 2) adds the optional per-caption `opacity`; it is written
-/// only when some caption is not fully opaque, so fully opaque lists keep the exact version 1 bytes and an older build
-/// refuses (never silently flattens) a list that uses opacity.
+/// Version 1: the B-1 fields. Version 2 (ADR-056 Revision 2) adds the optional per-caption `opacity`; version 3
+/// (Revision 4) adds `sizeLevel` for a size off the three presets. A list is written at the lowest version that can
+/// express every caption, so lists the earlier revisions could already write keep their exact bytes, and an older
+/// build refuses (never silently flattens) a list that uses a newer field.
 struct ClipCaptionsEnvelope: Codable, Equatable, Sendable {
     static let baseVersion = 1
-    static let currentVersion = 2
+    static let currentVersion = 3
     static let supportedVersions = baseVersion...currentVersion
 
     let version: Int
@@ -209,7 +277,7 @@ struct ClipCaptionsEnvelope: Codable, Equatable, Sendable {
         guard !captions.isEmpty else { return nil }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let version = captions.allSatisfy { $0.style.opacity == ClipCaptionOpacity.full } ? baseVersion : currentVersion
+        let version = captions.map(\.style.requiredVersion).max() ?? baseVersion
         return try encoder.encode(ClipCaptionsEnvelope(version: version, captions: captions))
     }
 
@@ -220,8 +288,9 @@ struct ClipCaptionsEnvelope: Codable, Equatable, Sendable {
         guard supportedVersions.contains(probe.version) else { throw .unsupportedVersion(probe.version) }
         guard let envelope = try? JSONDecoder().decode(ClipCaptionsEnvelope.self, from: data) else { throw .unreadable }
         guard !envelope.captions.isEmpty, ClipCaptionPolicy.isValid(envelope.captions) else { throw .invalidContent }
-        // Version 1 never carried opacity: a non-default value there is not trustworthy content.
-        if envelope.version == baseVersion, envelope.captions.contains(where: { $0.style.opacity != ClipCaptionOpacity.full }) {
+        // A field newer than the list's version is not trustworthy content (version 1 never carried opacity, versions
+        // 1 and 2 never carried a size level).
+        if envelope.captions.contains(where: { $0.style.requiredVersion > envelope.version }) {
             throw .invalidContent
         }
         return envelope.captions

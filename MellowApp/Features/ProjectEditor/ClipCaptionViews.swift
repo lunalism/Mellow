@@ -59,7 +59,7 @@ struct ClipCaptionOverlay: View {
                         dragTarget(editing, size: size)
                     } else if let openCaption, editingID == nil {
                         ForEach(Array(layouts.enumerated()), id: \.element.caption.id) { index, layout in
-                            let rect = Self.touchRect(layout.boxRect)
+                            let rect = Self.touchRect(layout.visibleBoxRect)
                             Button { openCaption(layout.caption.id) } label: {
                                 Color.clear.contentShape(Rectangle())
                             }
@@ -84,7 +84,7 @@ struct ClipCaptionOverlay: View {
     }
 
     private func dragTarget(_ layout: ClipCaptionLayout, size: CGSize) -> some View {
-        let rect = Self.touchRect(layout.boxRect)
+        let rect = Self.touchRect(layout.visibleBoxRect)
         return Color.clear
             .contentShape(Rectangle())
             .frame(width: rect.width, height: rect.height)
@@ -139,7 +139,7 @@ struct ClipCaptionOverlay: View {
     /// The edited caption's white box with corner brackets and, while dragging on a centreline contact, the mint
     /// guides (kept out of every caption box).
     private func drawChrome(_ layout: ClipCaptionLayout, others: [ClipCaptionLayout], in context: inout GraphicsContext, size: CGSize) {
-        let box = layout.boxRect
+        let box = layout.visibleBoxRect
         context.fill(Path(roundedRect: box, cornerRadius: 5), with: .color(.black.opacity(0.15)))
         context.stroke(Path(roundedRect: box, cornerRadius: 5), with: .color(.white.opacity(0.8)), lineWidth: 0.85)
         for (ix, iy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -834,29 +834,7 @@ struct CaptionStyleOptions: View {
     }
 
     private var sizes: some View {
-        HStack(spacing: 8) {
-            ForEach(ClipCaptionSize.allCases, id: \.self) { size in
-                let selected = style.size == size
-                let title = switch size {
-                case .small: L("작게")
-                case .medium: L("보통")
-                case .large: L("크게")
-                }
-                Button { set { $0.size = size } } label: {
-                    tile(selected: selected, title: title) {
-                        Text(ClipCaptionTypography.swiftUIText("가", font: style.font,
-                                                               size: [15, 21, 28][ClipCaptionSize.allCases.firstIndex(of: size) ?? 0]))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .dynamicTypeSize(.large)
-                    }
-                }
-                .buttonStyle(EditorTextButtonStyle())
-                .accessibilityIdentifier("captionSize_\(size.rawValue)")
-                .accessibilityLabel(L("크기 %@", title))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
+        CaptionSizeControl(model: model, caption: editor.previewCaption, size: style.size)
     }
 
     private var positions: some View {
@@ -902,6 +880,128 @@ struct CaptionStyleOptions: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(selected ? MellowDesignSystem.signatureOrange400 : .clear, lineWidth: 1.6))
         .contentShape(Rectangle())
+    }
+}
+
+/// `글자 크기` (ADR-056 Revision 4): label, the limiting frame dimension and the caption's share of it in orange
+/// (`화면 너비 75%`), a continuous slider (0…1000, orange active track, white thumb) and four tappable reference marks
+/// `작게 / 보통 / 크게 / 최대` under it. Dragging updates the draft live and hides the selection box; nothing is saved
+/// until the outer `완료`. The slider position is not the percentage: the percentage is what the caption occupies.
+struct CaptionSizeControl: View {
+    let model: ProjectEditorModel
+    /// The caption as drawn (nil while its text is empty: no measurement).
+    let caption: ClipCaption?
+    let size: ClipCaptionSize
+
+    /// UISlider's thumb is about 28 pt wide: values run from its centre at one end to its centre at the other.
+    private static let thumbInset: CGFloat = 14
+
+    private var occupancy: ClipCaptionLayout.Occupancy? {
+        caption.map { ClipCaptionLayout.occupancy(of: $0) }
+    }
+
+    var body: some View {
+        let occupancy = occupancy
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Text(L("글자 크기"))
+                    .font(.footnote)
+                    .foregroundStyle(EditorWorkspace.secondaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(Self.axisTitle(occupancy))
+                    .font(.caption)
+                    .foregroundStyle(EditorWorkspace.secondaryText)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+                Text(verbatim: Self.percentText(occupancy))
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(MellowDesignSystem.signatureOrange400)
+                    .frame(minWidth: 40, alignment: .trailing)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("captionSizeValue")
+            }
+            .frame(height: 22)
+            Slider(
+                value: Binding(get: { Double(size.level) }, set: { model.updateCaptionSize(Int($0.rounded())) }),
+                in: Double(ClipCaptionSize.range.lowerBound)...Double(ClipCaptionSize.range.upperBound),
+                step: 1,
+                onEditingChanged: { model.setCaptionSizeAdjusting($0) }
+            )
+            .tint(MellowDesignSystem.signatureOrange400)
+            .frame(height: 36)
+            .accessibilityIdentifier("captionSizeSlider")
+            .accessibilityLabel(L("글자 크기"))
+            .accessibilityValue(Self.accessibilityValue(size: size, occupancy: occupancy))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: model.updateCaptionSize(Self.stepped(size.level, up: true))
+                case .decrement: model.updateCaptionSize(Self.stepped(size.level, up: false))
+                @unknown default: break
+                }
+            }
+            GeometryReader { geometry in
+                let track = max(geometry.size.width - 2 * Self.thumbInset, 1)
+                ForEach(Array(ClipCaptionSize.marks.enumerated()), id: \.offset) { index, mark in
+                    let selected = size == mark
+                    let x = Self.thumbInset + track * CGFloat(mark.level) / CGFloat(ClipCaptionSize.range.upperBound)
+                    Button { model.updateCaptionSize(mark.level) } label: {
+                        VStack(spacing: 3) {
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(selected ? MellowDesignSystem.signatureOrange400 : Color(white: 0.44))
+                                .frame(width: 2, height: 6)
+                            Text(Self.markTitle(index))
+                                .font(.caption.weight(selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.secondaryText)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .frame(width: 54, height: 44, alignment: .top)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .position(x: x, y: 22)
+                    .accessibilityIdentifier("captionSize_\(Self.markKey(index))")
+                    .accessibilityLabel(L("크기 %@", Self.markTitle(index)))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .frame(height: 44)
+        }
+        .padding(.horizontal, 4)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    static func markTitle(_ index: Int) -> String {
+        [L("작게"), L("보통"), L("크게"), L("최대")][index]
+    }
+
+    static func markKey(_ index: Int) -> String {
+        ["small", "medium", "large", "maximum"][index]
+    }
+
+    static func axisTitle(_ occupancy: ClipCaptionLayout.Occupancy?) -> String {
+        occupancy?.fillsHeight == true ? L("화면 높이") : L("화면 너비")
+    }
+
+    static func percentText(_ occupancy: ClipCaptionLayout.Occupancy?) -> String {
+        occupancy.map { "\($0.percent)%" } ?? "–"
+    }
+
+    /// `보통, 화면 너비 32%`: the reference mark when the level is on one, then the occupancy.
+    static func accessibilityValue(size: ClipCaptionSize, occupancy: ClipCaptionLayout.Occupancy?) -> String {
+        let mark = ClipCaptionSize.marks.firstIndex(of: size).map(markTitle)
+        let share = "\(axisTitle(occupancy)) \(percentText(occupancy))"
+        return [mark, share].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The assistive adjustment: 50 levels (5 % of the slider) up or down, stopping on any reference mark passed on
+    /// the way, clamped to the slider range.
+    static func stepped(_ level: Int, up: Bool) -> Int {
+        let range = ClipCaptionSize.range
+        let next = min(max(level + (up ? 50 : -50), range.lowerBound), range.upperBound)
+        let passed = ClipCaptionSize.marks.map(\.level).filter { up ? ($0 > level && $0 < next) : ($0 < level && $0 > next) }
+        return (up ? passed.min() : passed.max()) ?? next
     }
 }
 
