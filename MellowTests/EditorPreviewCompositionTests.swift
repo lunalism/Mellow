@@ -17,6 +17,8 @@ enum PreviewMediaFixture {
         /// Phase 7 Framing: BGR per quadrant in natural pixel space (top-leading, top-trailing, bottom-leading,
         /// bottom-trailing) instead of the solid colour.
         var quadrants: [(UInt8, UInt8, UInt8)]? = nil
+        /// Peak of the 440 Hz test tone (16-bit units; 8000 ≈ 0.24 of full scale).
+        var toneAmplitude: Double = 8000
     }
 
     static func write(_ spec: Spec, to url: URL) async throws {
@@ -76,7 +78,7 @@ enum PreviewMediaFixture {
 
         func makeAudio(from offset: Int, count: Int) -> CMSampleBuffer? {
             var samples = [Int16](repeating: 0, count: count)
-            for i in 0..<count { samples[i] = Int16(8000 * sin(2 * .pi * 440 * Double(offset + i) / 44_100)) }
+            for i in 0..<count { samples[i] = Int16(spec.toneAmplitude * sin(2 * .pi * 440 * Double(offset + i) / 44_100)) }
             var block: CMBlockBuffer?
             CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: count * 2, blockAllocator: nil,
                                                customBlockSource: nil, offsetToData: 0, dataLength: count * 2, flags: 0, blockBufferOut: &block)

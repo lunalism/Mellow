@@ -16,6 +16,9 @@ final class ScriptedPreviewEngine: PreviewPlaybackEngine {
     var isLoaded = false
     private(set) var playbackEnds: [CMTime?] = []
     func setPlaybackEnd(_ time: CMTime?) { playbackEnds.append(time) }
+    /// ADR-057: every audio mix handed over (nil = the unprocessed Clip audio).
+    private(set) var audioMixes: [AVAudioMix?] = []
+    func setAudioMix(_ mix: AVAudioMix?) { audioMixes.append(mix) }
 
     func load(_ composition: BuiltPreviewComposition) { loaded.append(composition.request); isLoaded = true }
     func unload() { unloadCount += 1; isLoaded = false }

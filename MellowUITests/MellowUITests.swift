@@ -1364,6 +1364,219 @@ final class MellowUITests: XCTestCase {
         try captureCaptionOpacity(app, prefix: "opacity-en", label: "Opacity")
     }
 
+    // MARK: ADR-057 Sound
+
+    private struct SoundCopy {
+        let sound, apply, original, music, noMusic, entire, on, off, choose, change, previewOf, stopPreview, previewing, close, musicSlider: String
+        let clip: (Int) -> String
+        let originalOf: (Int) -> String
+        static let korean = SoundCopy(sound: "소리", apply: "적용", original: "원본 소리", music: "배경음악", noMusic: "음악 없음", entire: "전체 영상",
+                                      on: "켬", off: "끔", choose: "곡 선택", change: "곡 변경", previewOf: "%@ 미리 듣기", stopPreview: "미리 듣기 중지",
+                                      previewing: "미리 듣는 중", close: "목록 닫기", musicSlider: "전체 영상 배경음악",
+                                      clip: { "클립 \($0)" }, originalOf: { "클립 \($0) 원본 소리" })
+        static let english = SoundCopy(sound: "Sound", apply: "Apply", original: "Original Sound", music: "Background Music", noMusic: "No Music",
+                                       entire: "Entire Video", on: "On", off: "Off", choose: "Choose", change: "Change", previewOf: "Preview %@",
+                                       stopPreview: "Stop Preview", previewing: "Previewing", close: "Close List",
+                                       musicSlider: "Background Music for the Entire Video", clip: { "Clip \($0)" }, originalOf: { "Clip \($0) Original Sound" })
+    }
+
+    @MainActor
+    private func soundValue(_ app: XCUIApplication, _ identifier: String) -> String { app.sliders[identifier].value as? String ?? "" }
+
+    @MainActor
+    private func openSound(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let open = app.buttons["openSound"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5), file: file, line: line)
+        open.tap()
+        XCTAssertTrue(app.buttons["soundApply"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+
+    /// The unified Sound screen (ADR-057) in the current app language: the dock entry beside 편집, both volume lines
+    /// at once, mute / restore, Clip navigation keeping each Clip's own volume, repeat, the picker (audition never
+    /// selects, choosing starts at 40 %), one 적용 = one Undo step, and the values after reopening.
+    @MainActor
+    private func captureSound(_ app: XCUIApplication, prefix: String, copy t: SoundCopy) throws {
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        let open = app.buttons["openSound"], edit = app.buttons["editSelectedClip"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(open.isEnabled)
+        XCTAssertEqual(open.label, t.sound)
+        XCTAssertEqual(open.frame.midY, edit.frame.midY, accuracy: 2, "소리 sits beside 편집")
+        XCTAssertGreaterThanOrEqual(open.frame.minX, edit.frame.maxX - 1)
+        XCTAssertGreaterThanOrEqual(open.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        try auditAndCapture(app, name: "\(prefix)-editor-dock")
+
+        openSound(app)
+        XCTAssertFalse(app.buttons["editorUndo"].exists, "Undo waits for 적용")
+        XCTAssertFalse(app.buttons["editSelectedClip"].exists, "the dock is replaced by the Sound panel")
+        let original = app.sliders["soundOriginalSlider"], music = app.sliders["soundMusicSlider"]
+        XCTAssertTrue(original.exists, "both lines are visible together")
+        XCTAssertTrue(music.exists)
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), "100%", "Clips start at 100 %")
+        XCTAssertEqual(original.label, t.originalOf(1), "the slider names its Clip")
+        XCTAssertEqual(music.label, t.musicSlider, "and the whole video")
+        XCTAssertFalse(music.isEnabled, "No Music: nothing to adjust")
+        XCTAssertFalse(app.buttons["soundMusicMute"].isEnabled)
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), t.noMusic)
+        XCTAssertTrue(app.buttons["soundMusicRow"].label.contains(t.noMusic))
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.on, "repeat is on when the screen opens")
+        XCTAssertTrue(app.buttons["soundPlayPause"].exists)
+        XCTAssertTrue(app.sliders["soundScrubber"].exists)
+        for id in ["soundCancel", "soundApply", "soundOriginalMute", "soundRepeat", "soundMusicRow", "soundNextClip", "soundPlayPause"] {
+            let frame = app.buttons[id].frame
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44, "\(id) touch target")
+        }
+        try auditAndCapture(app, name: "\(prefix)-no-music")
+
+        // Original sound: the current Clip only, mute restores the last value.
+        original.adjust(toNormalizedSliderPosition: 0.6)
+        let clipOne = soundValue(app, "soundOriginalSlider")
+        XCTAssertNotEqual(clipOne, "100%")
+        app.buttons["soundOriginalMute"].tap()
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), "0%")
+        capture(app, name: "\(prefix)-original-muted")
+        app.buttons["soundOriginalMute"].tap()
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), clipOne, "unmute restores it")
+
+        // Clip navigation: each Clip has its own volume; the title follows.
+        XCTAssertFalse(app.buttons["soundPreviousClip"].isEnabled, "first Clip")
+        app.buttons["soundNextClip"].tap()
+        XCTAssertEqual(original.label, t.originalOf(2))
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), "100%", "Clip 2 keeps its own volume")
+        XCTAssertTrue(app.staticTexts["soundTitle"].label.contains("2 / 3"), app.staticTexts["soundTitle"].label)
+        capture(app, name: "\(prefix)-clip-2")
+        app.buttons["soundPreviousClip"].tap()
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), clipOne)
+
+        // Repeat off / on: never saved.
+        app.buttons["soundRepeat"].tap()
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.off)
+        capture(app, name: "\(prefix)-repeat-off")
+        app.buttons["soundRepeat"].tap()
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.on)
+
+        // Picker: audition never selects; closing keeps the draft.
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicNone"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'musicChoose-'")).count, 10)
+        XCTAssertTrue(app.buttons["musicNone"].isSelected)
+        XCTAssertEqual(app.buttons["musicChoose-a-little-moment"].value as? String, "1:03")
+        try auditAndCapture(app, name: "\(prefix)-picker")
+        let audition = app.buttons["musicAudition-morning-light"]
+        if audition.isEnabled {
+            XCTAssertEqual(audition.label, t.previewOf.replacingOccurrences(of: "%@", with: "Morning Light"))
+            audition.tap()
+            XCTAssertEqual(audition.label, t.stopPreview)
+            XCTAssertTrue(app.staticTexts[t.previewing].exists)
+            XCTAssertTrue(app.buttons["musicNone"].isSelected, "auditioning does not select")
+            capture(app, name: "\(prefix)-picker-auditioning")
+            audition.tap()
+            XCTAssertNotEqual(audition.label, t.stopPreview)
+        } else {
+            XCTFail("bundled music is not prepared in this build (run Tools/prepare-bundled-music.sh)")
+        }
+        app.buttons["musicPickerClose"].tap()
+        XCTAssertTrue(app.buttons["soundApply"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["musicNone"].exists)
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), t.noMusic, "closing kept No Music")
+
+        // Choosing starts at 40 %; the music line comes alive.
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
+        app.buttons["musicChoose-morning-light"].tap()
+        XCTAssertTrue(app.buttons["soundApply"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["musicNone"].exists, "choosing closes the picker")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "40%")
+        XCTAssertTrue(music.isEnabled)
+        XCTAssertTrue(app.buttons["soundMusicRow"].label.contains("Morning Light"))
+        try auditAndCapture(app, name: "\(prefix)-music-selected")
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["musicChoose-morning-light"].isSelected)
+        capture(app, name: "\(prefix)-picker-selected")
+        app.buttons["musicPickerClose"].tap()
+        XCTAssertTrue(app.buttons["soundApply"].waitForExistence(timeout: 5))
+
+        music.adjust(toNormalizedSliderPosition: 0.75)
+        let musicLevel = soundValue(app, "soundMusicSlider")
+        XCTAssertNotEqual(musicLevel, "40%")
+        capture(app, name: "\(prefix)-two-levels")
+        app.buttons["soundMusicMute"].tap()
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "0%")
+        capture(app, name: "\(prefix)-music-muted")
+        app.buttons["soundMusicMute"].tap()
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), musicLevel)
+
+        // 적용: one Undo step; reopening shows the applied values.
+        app.buttons["soundApply"].tap()
+        XCTAssertTrue(app.buttons["openSound"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorUndo"].isEnabled, "one 적용 = one Undo step")
+        capture(app, name: "\(prefix)-applied")
+        openSound(app)
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), clipOne)
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), musicLevel)
+        XCTAssertTrue(app.buttons["soundMusicRow"].label.contains("Morning Light"))
+        app.buttons["soundCancel"].tap()
+        XCTAssertTrue(app.buttons["openSound"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSoundScreen() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        try captureSound(app, prefix: "sound", copy: .korean)
+        // Undo restores every Clip and the music together.
+        app.buttons["editorUndo"].tap()
+        openSound(app)
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), "100%")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "음악 없음")
+        app.buttons["soundCancel"].tap()
+        XCTAssertTrue(app.buttons["openSound"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testSoundScreenInEnglish() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
+        app.launch()
+        try captureSound(app, prefix: "sound-en", copy: .english)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// 취소 discards the whole session; 적용 of an unchanged (or changed-back) draft adds no Undo step.
+    @MainActor
+    func testSoundCancelAndUnchangedApply() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled)
+        openSound(app)
+        app.sliders["soundOriginalSlider"].adjust(toNormalizedSliderPosition: 0.2)
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicChoose-first-train"].waitForExistence(timeout: 5))
+        app.buttons["musicChoose-first-train"].tap()
+        XCTAssertTrue(app.buttons["soundCancel"].waitForExistence(timeout: 5))
+        app.buttons["soundCancel"].tap()
+        XCTAssertTrue(app.buttons["openSound"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "nothing was saved")
+        openSound(app)
+        XCTAssertEqual(soundValue(app, "soundOriginalSlider"), "100%")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "음악 없음")
+        app.buttons["soundOriginalMute"].tap()
+        app.buttons["soundOriginalMute"].tap()
+        app.buttons["soundApply"].tap()
+        XCTAssertTrue(app.buttons["openSound"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "an unchanged draft adds no Undo step")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// Opens caption row `index` on the `크기` tab and returns the `글자 크기` slider.
     @MainActor
     private func openSize(_ app: XCUIApplication, row index: Int, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
@@ -1810,8 +2023,14 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(position.exists)
         XCTAssertGreaterThan(position.frame.minX, dock.frame.midX, "quiet trailing clip position")
         let edit = app.buttons["editSelectedClip"]
-        XCTAssertEqual(position.frame.maxX, edit.frame.maxX, accuracy: 1, "trailing-aligned with the Edit control below it")
+        // ADR-057 Revision 1: the trailing column is [Edit][Sound]; the position reads above it, trailing-aligned with
+        // its last control.
+        let sound = app.buttons["openSound"]
+        XCTAssertTrue(sound.exists)
+        XCTAssertLessThan(edit.frame.maxX, sound.frame.minX + 1, "Sound sits right of Edit")
+        XCTAssertEqual(position.frame.maxX, sound.frame.maxX, accuracy: 1, "trailing-aligned with the dock's last control")
         XCTAssertLessThan(position.frame.maxY, edit.frame.minY + 1, "above the Edit control")
+        XCTAssertLessThan(position.frame.maxY, sound.frame.minY + 1, "above the Sound control")
         assertProjectTotal(app, "6.0s")
 
         XCTAssertEqual(clips[0].value as? String, "Selected")
