@@ -2508,6 +2508,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - Part B(저장, 모두 PASS): 자막 하나를 40 %로 저장하면 한 번 저장되고 그 Clip만 `version 2`가 되며 그 자막에만 불투명도가 기록됨; 실행 취소 · 다시 실행이 각각 한 번 저장되고 실행 취소는 원래 `version 1` 바이트를 그대로 씀(쓰기 기록으로 확인, 실행 취소 순간의 Snapshot은 없음); 실제 재실행(새 Process) 뒤에도 40 %가 편집 화면 · 미리보기 · 재생에서 유지되고 재실행 · 확인 · 취소는 아무것도 쓰지 않음; 이전 자막 복사가 새 ID로 불투명도와 다른 스타일 · 위치 · 시간을 그대로 복사; 값을 바꿨다가 저장된 값으로 되돌린 뒤 완료하면 저장하지 않음; 앱 조작으로 복원한 최종 상태는 Part B 이전과 같다(해당 Clip 자막 데이터가 원래 `version 1` 바이트와 같고 불투명도 항목이 하나도 없으며, 내부 버전 번호와 수정 시각 외 모든 편집 데이터와 미디어 36개가 같음).
   - 기기에서 검증하지 않은 항목: 10 %에서의 탭 · 끌기 · 맞춤 Guide, 이모지가 함께 옅어지는지, Trim · 구도 재생 화면과 Thumbnail · Filmstrip에 자막이 없는지, 영어 화면(`Opacity`), 이전 Build가 `version 2`를 거부하는지(Unit Test로만 확인), Release Build 기기 실행, Instruments 성능 측정(재생 부드러움은 소유자 관찰), Export(Phase 9 미구현).
   - 남은 후속: 화면 안전 여백 Guide(디자인 검토 대기), Trim Frame 경계 오차 검토(ADR-053).
+- 2026-12-17 Landscape 자막 크기(ADR-056 Revision 3, 소유자 승인 · 향후 구현용): 1920 × 1080 Canvas, 짧은 변 기준 크기, 글자 비율을 유지하고 윤곽선 포함 가로 또는 세로 경계에서 멈추는 최대 크기를 기록만 했다; Landscape Rendering · 크기 계산 · UI · Project 생성 · 촬영 · 자동 Test는 구현하지 않으며, 현재 개발은 9:16 Portrait Workflow로 한정하고 ADR-032는 바뀌지 않는다; Landscape 구현은 이후 Phase에서 소유자가 명시적으로 승인할 때까지 Deferred다.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -3938,6 +3939,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 2026-12-16: Clip Text 입력 / 수정 정책과 Metadata / Persistence · Shared Layout 계약은 ADR-056(B-1)으로 해결되었다; 다국어 글꼴은 ADR-056 Revision 1로 해결되었고 Landscape Control 배치는 Pending이다.
 
 2026-12-17: 자막별 불투명도와 글꼴 선택지 이름표 정렬은 ADR-056 Revision 2로 결정되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); 화면 안전 여백 Guide와 Trim Frame 경계 오차 검토는 Pending이다.
+2026-12-17: Landscape 자막 크기 규칙은 ADR-056 Revision 3으로 향후 구현용으로 결정되었다(구현은 Deferred, ADR-032 유지); Landscape Control 배치와 나머지 Landscape 자막 Layout 세부는 Pending이다.
 
 ## Before Phase 8
 

@@ -5288,3 +5288,22 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 **Still Pending:** 화면 안전 여백 Guide, Trim Frame 경계 오차 검토, 일본어 화면 언어 지원 여부, BGM, Export, Landscape Control 배치.
 
 **상태:** Simulator 자동 검증 후 iPhone 12 Part A · B 기기 검증 PASS(2026-12-17) — 소유자가 Slider 조작감, 옅은 자막의 실제 모양과 재생, 저장 · Undo / Redo · 재실행, 이전 자막 복사, 글꼴 선택지 이름표 정렬을 확인했다; 기기에서 검증하지 않은 항목은 ROADMAP에 따로 적었다; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+
+## Revision 3 (2026-12-17) — Landscape 자막 크기 (향후 구현용, 소유자 승인)
+
+**Context:** V1은 ADR-032에 따라 9:16 Portrait Project만 만들고 촬영한다; 현재 자막 크기 계약(`fs = 20.6 × {0.86, 1.25, 1.96}[size] × W / 300`)은 화면 폭 W를 기준으로 하며 Portrait에서는 W가 짧은 변이다; 소유자가 Landscape Project의 자막 크기 설계를 검토하고 향후 구현용으로 승인했다.
+
+**Decision (Landscape가 승인된 뒤 적용):**
+- Landscape Project의 출력 Canvas는 1920 × 1080이다.
+- 자막 크기는 Canvas의 짧은 변을 기준으로 한다; Portrait에서는 짧은 변이 폭이므로 지금 계약과 같은 결과다.
+- 최대 크기는 글자의 원래 비율을 유지한 채(가로 · 세로를 따로 늘이거나 줄이지 않음) 커지며, 윤곽선을 포함한 자막이 가로 또는 세로 경계 중 어느 하나에 먼저 닿으면 거기서 멈춘다.
+
+**Scope:**
+- 이번 결정은 문서 기록만이다; Landscape 전용 Rendering, 크기 계산, UI, Project 생성, 촬영, 자동 Test는 구현하지 않는다.
+- 현재 개발은 기존 9:16 Portrait Workflow로만 한정한다; ADR-032의 Portrait-only V1 결정은 바뀌지 않는다.
+- Landscape 구현은 이후 Phase에서 소유자가 명시적으로 승인할 때까지 미룬다; 그때 이 Revision의 규칙을 구현 기준으로 쓴다.
+- 이 Revision이 정하지 않은 Landscape 세부(줄바꿈 폭, 위치 단위, Guide 여백, 편집 Control 배치)는 Landscape 구현 승인 때 따로 결정한다.
+
+**바뀌지 않은 것:** Portrait 자막 크기 · 줄바꿈 · 위치 · Guide 계약과 저장 형식, ADR-032, ADR-043(Landscape Source는 Import 대상이 아님).
+
+**Still Pending:** Landscape 구현 승인 시점, Landscape 자막의 나머지 Layout 세부, Landscape Control 배치.
