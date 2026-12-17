@@ -5348,4 +5348,4 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 
 **Still Pending:** 화면 안전 여백 Guide(디자인 검토), Trim Frame 경계 오차 검토, 일본어 화면 언어 지원 여부, Landscape 구현.
 
-**상태:** Simulator 자동 검증 완료, iPhone 12 기기 검증 전(Needs Device Test); 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
+**상태:** Simulator 자동 검증 후 iPhone 12 Part A · B 기기 검증 PASS(2026-12-17; 저장 · 실행 취소 · 다시 실행 · 재실행 · 복사 · 변경 없는 완료 · 복원이 기대한 바이트로 기록됨, 상세와 검증하지 않은 항목은 ROADMAP); 수동 VoiceOver 확인은 ADR-054에 따라 Excluded다.
