@@ -5440,7 +5440,8 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - **Clipping 방지(Headroom):** 음악이 들릴 때만, 최악의 합(가장 큰 Clip 표본 Peak × 그 Clip Gain + 음악 Peak × 음악 Gain)이 0 dBFS를 넘으면 Mix 전체(모든 Clip과 음악)에 하나의 상수 배율을 곱해 0 dBFS 이하로 맞춘다 — 사용자가 고른 균형은 유지되고 Clip 경계에서 음량이 튀지 않는다. 음악이 없거나 0 %이면 감쇠하지 않는다. Limiter는 쓰지 않는다. Clip Peak는 Committed 파일을 Main Actor 밖에서 한 번 읽어 Session 동안 Cache하고(읽기 실패는 1.0으로 보수적으로 취급), 음악 Peak는 Catalog에 측정값 + 0.3 dB 여유로 기록한다.
 - **Mix 구성:** Clip 원본 소리 한 Track + 음악 두 Layer(반복이 겹치는 Crossfade 구간 때문에 번갈아 배치). Clip 음량은 각 Clip 구간 전체에 걸친 상수 Ramp로 적용한다 — 측정 결과 AVFoundation은 연속한 `setVolume(_:at:)` 지점 사이를 선형 보간하여(100 % 다음 40 % Clip에서 첫 Clip 중간이 0.58) 단계 값이 이웃 Clip으로 번졌다. 음악의 변하는 구간(Fade · Crossfade)은 50 ms 이하 조각으로 나눈다 — 측정 결과 긴 Ramp 중간으로 Seek하면 AVFoundation이 Ramp를 잘못된 값에서 다시 시작했다(0→1 Fade에서 최대 0.14 차이); 조각으로 나누면 Seek 위치에서도 끝까지 재생할 때와 같은 음량이 들린다.
 - **Crossfade:** 선형 Equal-gain — 두 반복의 가중치 합이 항상 Fade 수준과 같아 음악 수준이 한 곡을 넘지 않는다. 마지막 반복은 Project 끝에서 잘리며 Fade-out 아래에 있다.
-- **실시간 변경:** Slider 변경은 Composition을 다시 만들지 않고 `AVPlayerItem.audioMix`만 교체한다(40 ms마다 최대 한 번, 마지막 값 우선); Seek · Pause · 재생 재시작 없음.
+- **실시간 변경(2026-12-18 Revision 2):** Composition을 불러올 때 Audio Mix를 한 번만 설치한다 — 고정 시간 곡선(음악 Fade · 반복 · Crossfade는 단위 Gain, 원본 소리 Track은 보정 없음)과 Audio Track마다 유지되는 Audio Processing Tap. Slider 값은 저장값 대비 비율이 아닌 절대 Gain(Clip Gain × Headroom, 음악 Gain × Headroom, `ProjectAudioMixPlan`과 같은 계산)으로 Tap에 보내며, Tap은 15 ms 선형 Glide로 따라간다; Clip 경계 · Seek · 불연속에서는 그 Clip의 값으로 바로 맞춘다. Slider를 움직이는 동안 `AVPlayerItem.audioMix`를 교체하지 않으며 Seek · Pause · 재생 재시작 · Composition 재구성도 없다. 값이 자리 잡으면 고정 곡선 × Tap Gain은 같은 값의 저장 Mix와 같다(Export 계약 유지). Tap을 만들 수 없을 때만 이전 방식(40 ms 병합 Mix 교체)으로 돌아간다.
+- **Revision 2 근거(iPhone 12, 2026-12-18 분리 시험):** 재생 중 값이 바뀐 Mix로 교체하면 원본 소리가 들리는 Clip에서 지직거림 · 끊김 · 먹먹함이 들렸다(Slider 없이 자동 계단 변화 914회 · 부드러운 80 ms 경사 823회 모두 같음); 같은 값의 Mix를 225회 교체하거나 Slider 화면만 움직이면 깨끗했다; 유지형 Tap 시제품은 깨짐 없이 바로 따라왔다(소유자 청취). Trim Preview는 Clip 음량을 Build 때 한 번만 적용하므로 바꾸지 않는다.
 - **저장:** Clip `audioVolume`(Optional; 없음 = 100 %, 100 %는 저장하지 않음), Project `musicTrackID` + `musicVolume`(Optional 쌍; 둘 다 없음 = 음악 없음; 반쪽 쌍 · 범위 밖 값은 Invalid Metadata로 거부하며 추측하지 않음). SwiftData Lightweight Migration; Project를 여는 것만으로는 아무것도 다시 쓰지 않는다. Fade 위치 · 반복 Segment 등 유도 값은 저장하지 않는다. Catalog에 없는 식별자는 그대로 보존하고 Preview는 음악 없이 재생하며 음악 줄에 `음악을 재생할 수 없어요`를 표시한다.
 - **Asset 준비:** `Tools/prepare-bundled-music.sh <원본 폴더>`가 원본 WAV를 읽기만 하여 `LocalAssets/BundledMusic/<id>.m4a`(Git 제외)를 만들고, 생성 정보 · C2PA 표시가 남아 있으면 실패한다; Build Phase `Embed Local Bundled Music`이 있으면 App의 `BundledMusic/`에 복사하고 없으면 경고 후 음악 없이 Build한다(목록에 `사용할 수 없음`). 변환 Binary는 공개 배포 승인 전까지 Git에 넣지 않는다. 원본 WAV와 출처 기록은 Git 밖 보관소에 SHA-256 목록과 함께 보존한다. 안정 식별자: `a-little-moment`, `morning-light`, `little-steps`, `home-again`, `sunday-walk`, `where-the-sky-ends`, `first-train`, `slow-morning`, `window-seat`, `table-for-two`.
 
@@ -5460,11 +5461,11 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 ### 아직 Pending
 
 - 40 % 기본값과 Gain 곡선의 실제 청취 적합성(iPhone 12 Part B 청취 확인).
-- 미리 듣기 · Preview 실시간 변경의 기기에서의 매끄러움(소리 끊김 · Click 없음)과 반복 이음매(반복 시 Seek로 생기는 짧은 틈)의 체감.
+- 미리 듣기 · Preview 실시간 변경의 기기에서의 매끄러움(소리 끊김 · Click 없음)과 반복 이음매(반복 시 Seek로 생기는 짧은 틈)의 체감 — Revision 2(유지형 Tap)의 Release Build 기기 확인 대기: CPU, 체감 반응 지연(Tap은 재생보다 약 280 ms 앞서 처리 — 시제품 간접 측정), 빠른 왕복, 저장값 0 % 원본을 올렸을 때 들리는지(시제품에서 Tap Gain은 올라갔으나 음악 100 %에 가려 들리지 않았을 가능성 — 미확인).
 - 변환한 번들 음악 Binary의 공개 Repository 배포 여부(소유자 승인 전까지 Git 밖).
 - 이후 Catalog에서 곡을 빼는 경우의 정책(현재는 식별자를 보존하고 재생 불가로 표시).
 
-**상태:** Revision 1 Implemented · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+**상태:** Revision 2 Implemented(실시간 변경을 유지형 Tap으로) · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
 
 ---
 
