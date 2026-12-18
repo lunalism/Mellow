@@ -2575,6 +2575,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 재현: Controller Test(화면 연결을 그대로 흉내 냄)에서 7개 모두 실패; Simulator 실제 재생 UI Test(`testSoundRepeatStaysOnTheSelectedClipDuringPlayback`)가 수정 전 3회 모두 "클립 1 → 클립 2"로 실패, 수정 후 통과.
   - 수정: 반복 중에는 반복 Clip 구간 밖의 재생 보고가 활성 Clip을 바꾸지 않는다; 끝 알림이 Clip 시작으로 되돌리고 재생을 이어 간다. 사용자 이동(Clip 화살표 · Thumbnail · Scrub)은 그대로 반복 대상을 바꾼다; 반복 끄기는 연속 재생으로 돌아간다. 유지형 Tap · 음량 · 음악 정의 · 화면은 바뀌지 않는다.
   - 기기에서 아직 확인하지 않은 것: iPhone 12에서 여러 번의 반복 주기, 첫 · 마지막 Clip, 반복 중 Slider와 Clip 이동.
+  - 자동 검증(2026-12-19, `8b1841d`): 전체 Unit 1,434개 통과(1 Skip, 반복 7 + 단계 1 추가), 전체 UI 126개 통과(402pt, 새 반복 재생 Test 포함), 기기용 Debug · Release Build 성공(새 경고 없음; Release 경고 3개는 기존 Camera 경고), Release Binary에 Test 문자열 없음, `git diff --check` 통과. 기기 설치는 하지 않았다.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
