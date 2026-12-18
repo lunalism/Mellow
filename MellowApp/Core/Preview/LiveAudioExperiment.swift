@@ -441,9 +441,23 @@ enum LiveAudioTrace {
             handle = try? FileHandle(forWritingTo: url)
             _ = try? handle?.seekToEnd()
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: object), let handle else { return }
+        guard let handle else { return }
+        let clean = sanitize(object)
+        let data = (try? JSONSerialization.data(withJSONObject: clean))
+            ?? (try? JSONSerialization.data(withJSONObject: ["event": "encodeError", "of": event, "host": CACurrentMediaTime()]))
+        guard let data else { return }
         handle.write(data)
         handle.write(Data([0x0A]))
+    }
+
+    /// JSON has no NaN / infinity: such numbers become -1 (nested dictionaries and arrays included).
+    private static func sanitize(_ value: Any) -> Any {
+        switch value {
+        case let number as Double: return number.isFinite ? number : -1
+        case let dictionary as [String: Any]: return dictionary.mapValues(sanitize)
+        case let array as [Any]: return array.map(sanitize)
+        default: return value
+        }
     }
 
     static func cpuSeconds() -> Double {
@@ -499,11 +513,15 @@ final class LiveAudioSampler {
                 }
             }
         }
-        LiveAudioTrace.record("launch", ["smoothing": LiveGainProcessor.smoothing, "replacementInterval": 0.04])
+        LiveAudioTrace.record("launch", ["smoothing": LiveGainProcessor.smoothing, "replacementInterval": 0.04,
+                                         "pid": Int(ProcessInfo.processInfo.processIdentifier)])
         task = Task { @MainActor [weak self, weak player] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
-                guard let self else { return }
+                guard let self else {
+                    LiveAudioTrace.record("samplerReleased")
+                    return
+                }
                 let cpu = LiveAudioTrace.cpuSeconds(), wall = CACurrentMediaTime()
                 let percent = wall > self.lastWall ? (cpu - self.lastCPU) / (wall - self.lastWall) * 100 : 0
                 self.lastCPU = cpu
@@ -526,6 +544,9 @@ final class LiveAudioSampler {
             }
         }
     }
+
+    /// The samplers alive in this process (never released while tracing).
+    static var all: [LiveAudioSampler] = []
 
     func stop() {
         task?.cancel()

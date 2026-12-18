@@ -96,6 +96,7 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         #if DEBUG
         if LiveAudioMode.isTracing {
             sampler = LiveAudioSampler(player: self.engine.player) { [weak self] in self?.liveRig }
+            if let sampler { LiveAudioSampler.all.append(sampler) }
         }
         #endif
     }
