@@ -1,31 +1,6 @@
 import AVFoundation
 import SwiftUI
 
-/// `소리` in the dock (ADR-057): opens the Sound screen for the whole Project. Same 44 pt glyph-and-caption style as
-/// `편집`, beside it.
-struct SoundButton: View {
-    let isEnabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 1) {
-                Image(systemName: "slider.vertical.3").font(.system(size: 17, weight: .medium))
-                Text(L("소리")).font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(isEnabled ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.disabledText)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(EditorTextButtonStyle())
-        .disabled(!isEnabled)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityIdentifier("openSound")
-        .accessibilityLabel(L("소리"))
-        .accessibilityHint(L("클립의 원본 소리와 배경음악을 조절해요."))
-    }
-}
-
 /// Previous / next Clip beside the Sound screen's canvas (46 pt circles, 44 pt+ targets).
 struct SoundClipNavigation: View {
     let model: ProjectEditorModel

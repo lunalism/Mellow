@@ -222,8 +222,10 @@ struct EditorHistoryEntry: Equatable, Sendable {
 /// The tool shown in the edit mode's tool row (Phase 7): `길이 조절`, `구도 조절` (Option C-1) or `자막` (B-1, ADR-056).
 enum ClipEditTool: Equatable, Sendable { case trim, framing, captions }
 
-/// The open Sound screen (ADR-057): ONE draft over every active Clip's original sound and the Project music. Nothing is
-/// written until `적용`; `취소` drops it all. `repeatsCurrentClip` is an editing convenience only, never saved.
+/// The open Sound Editing stage (ADR-057, ADR-059): ONE draft over every active Clip's original sound and the Project
+/// music. Nothing is written until the stage is left through `이전` or `다음`, which save a changed draft once (one
+/// history entry) and an unchanged one not at all. `repeatsCurrentClip` is a temporary playback preference, never
+/// saved; it starts off (whole-project playback is the default, ADR-059).
 struct SoundEditSession: Equatable {
     let id = UUID()
     let originalClipVolumes: [UUID: Int]
@@ -235,7 +237,7 @@ struct SoundEditSession: Equatable {
     /// The volume a speaker button restores (the last non-zero one).
     var restoreClipVolumes: [UUID: Int]
     var restoreMusicVolume: Int
-    var repeatsCurrentClip = true
+    var repeatsCurrentClip = false
 
     init(clips: [VlogClip], music: ProjectMusic?) {
         let volumes = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.audioVolume) })
@@ -253,6 +255,18 @@ struct SoundEditSession: Equatable {
     /// The levels the preview plays while the screen is open.
     var levels: PreviewAudioLevels { PreviewAudioLevels(clipVolumes: clipVolumes, musicVolume: musicVolume) }
     func volume(of clipID: UUID) -> Int { clipVolumes[clipID] ?? AudioVolume.originalDefault }
+}
+
+/// ADR-059 three-stage workflow: `영상 편집` → `소리 편집` → `최종 확인`.
+enum EditorStage: Equatable, Sendable { case video, sound, review }
+
+/// ADR-059 `순서` tool: the selected Clip and the position it would move to. Nothing is written until `완료`, which
+/// commits ONE reorder through the existing reorder path; `취소` drops it.
+struct ClipOrderDraft: Equatable {
+    let clipID: UUID
+    let originalIndex: Int
+    var destination: Int
+    var hasChanges: Bool { destination != originalIndex }
 }
 
 /// The style groups of the nested caption editor (`글꼴 / 글자색 / 윤곽선 / 크기 / 위치`), one shown at a time.
@@ -498,6 +512,10 @@ final class ProjectEditorModel {
     /// The open Sound screen (`소리`, ADR-057), or nil. While set, every other Editor mutation, drag, acquisition and
     /// the edit mode are refused; selection still moves (clip navigation and playback follow).
     private(set) var soundSession: SoundEditSession?
+    /// ADR-059: the current workflow stage. Navigation itself never writes; leaving `소리 편집` applies its draft.
+    private(set) var stage: EditorStage = .video
+    /// ADR-059 `순서` tool draft, or nil.
+    private(set) var orderDraft: ClipOrderDraft?
     /// ADR-058: the range step of the running Add / Replace operation (presented full screen while non-nil).
     private(set) var rangeSelection: ImportRangeSelectionSession?
 
@@ -575,7 +593,7 @@ final class ProjectEditorModel {
 
     /// No mutation may start while another (including an acquisition) is in flight, a clip is lifted, or
     /// the Editor requires reconciliation.
-    private var isMutationBlocked: Bool { isCoreMutationBlocked || editSession != nil || soundSession != nil }
+    private var isMutationBlocked: Bool { isCoreMutationBlocked || editSession != nil || soundSession != nil || orderDraft != nil || stage != .video }
     /// The in-flight / lifted / acquiring / locked conditions alone: an open edit session's own commit passes these.
     private var isCoreMutationBlocked: Bool { isCommittingMutation || isAcquiringClips || draggingClipID != nil || reconciliation != nil }
     /// Back / navigation out of the Editor is unavailable only while an edit is being committed.
@@ -583,7 +601,7 @@ final class ProjectEditorModel {
     /// Preview playback is held (paused, transport disabled) while any edit is lifted, committed or acquiring,
     /// or the Editor requires reconciliation (ADR-052).
     /// The Sound screen plays the preview itself (ADR-057), so it does not hold it.
-    var holdsPreviewPlayback: Bool { isCoreMutationBlocked || editSession != nil }
+    var holdsPreviewPlayback: Bool { isCoreMutationBlocked || editSession != nil || orderDraft != nil }
 
     var canUndo: Bool { !undoStack.isEmpty && !isMutationBlocked }
     var canRedo: Bool { !redoStack.isEmpty && !isMutationBlocked }
@@ -1564,6 +1582,103 @@ final class ProjectEditorModel {
         }
         let completed = await runEdit(updated, selecting: selectedClipID, transition: .push(.sound), label: "sound")
         if completed || reconciliation != nil, soundSession?.id == session.id { soundSession = nil }
+        return completed
+    }
+
+    // MARK: - Stages (ADR-059)
+
+    /// `다음` on `영상 편집`: the Project needs a Clip and no other edit may be open or in flight.
+    var canAdvanceFromVideo: Bool { stage == .video && !project.clips.isEmpty && !isMutationBlocked }
+    /// `이전` / `다음` on `소리 편집` (the draft is applied first) and `이전` on `최종 확인`.
+    var canLeaveSound: Bool { stage == .sound && canApplySound }
+    var canLeaveReview: Bool { stage == .review && !isCoreMutationBlocked }
+
+    /// `영상 편집` → `소리 편집`: opens the Sound draft from the committed values. Writes nothing.
+    @discardableResult
+    func advanceToSound() -> Bool {
+        guard canAdvanceFromVideo else { return false }
+        guard beginSound() else { return false }
+        stage = .sound
+        return true
+    }
+
+    /// `이전` (to `영상 편집`) or `다음` (to `최종 확인`) on `소리 편집`: the draft is applied first — a changed one is ONE
+    /// save and ONE `.sound` history entry, an unchanged one (or one changed back) writes nothing. A save known not to
+    /// have happened keeps the stage and its draft (recoverable message); a reconciliation lock returns to `영상 편집`.
+    @discardableResult
+    func leaveSound(to target: EditorStage) async -> Bool {
+        guard canLeaveSound, target != .sound else { return false }
+        let applied = await applySound()
+        if applied {
+            stage = target
+        } else if reconciliation != nil {
+            soundSession = nil
+            stage = .video
+        }
+        return applied
+    }
+
+    /// `이전` on `최종 확인`: back to `소리 편집` with a fresh draft of the committed (preserved) values.
+    @discardableResult
+    func returnFromReview() -> Bool {
+        guard canLeaveReview, !project.clips.isEmpty else { return false }
+        stage = .video
+        guard beginSound() else {
+            stage = .review
+            return false
+        }
+        stage = .sound
+        return true
+    }
+
+    // MARK: - Order tool (ADR-059)
+
+    var canBeginOrdering: Bool { project.clips.count > 1 && selectedClip != nil && !isMutationBlocked }
+
+    /// `순서`: starts a draft for the selected Clip at its current position. Writes nothing.
+    @discardableResult
+    func beginOrdering() -> Bool {
+        guard canBeginOrdering, let id = selectedClipID, let index = project.clips.firstIndex(where: { $0.id == id }) else { return false }
+        orderDraft = ClipOrderDraft(clipID: id, originalIndex: index, destination: index)
+        return true
+    }
+
+    /// The draft order (the moving Clip at its destination), for display only.
+    var orderDraftClips: [VlogClip] {
+        guard let draft = orderDraft, let index = project.clips.firstIndex(where: { $0.id == draft.clipID }) else { return orderedClips }
+        var clips = project.clips
+        let moving = clips.remove(at: index)
+        clips.insert(moving, at: min(max(draft.destination, 0), clips.count))
+        return clips
+    }
+
+    func setOrderDestination(_ index: Int) {
+        guard var draft = orderDraft else { return }
+        draft.destination = min(max(index, 0), project.clips.count - 1)
+        orderDraft = draft
+    }
+
+    func moveOrderDraft(by offset: Int) {
+        guard let draft = orderDraft else { return }
+        setOrderDestination(draft.destination + offset)
+    }
+
+    func cancelOrdering() {
+        guard !isCoreMutationBlocked else { return }
+        orderDraft = nil
+    }
+
+    /// `완료`: an unchanged draft closes without a save; otherwise ONE reorder through the shared path (one `.reorder`
+    /// history entry). A save known not to have happened keeps the draft open.
+    @discardableResult
+    func commitOrdering() async -> Bool {
+        guard let draft = orderDraft, !isCoreMutationBlocked else { return false }
+        guard draft.hasChanges, let updated = reordered(clipID: draft.clipID, toIndex: draft.destination) else {
+            orderDraft = nil
+            return true
+        }
+        let completed = await runEdit(updated, selecting: draft.clipID, transition: .push(.reorder), label: "reorder")
+        if completed || reconciliation != nil { orderDraft = nil }
         return completed
     }
 

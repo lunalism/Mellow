@@ -113,6 +113,7 @@
 		0000000000000000000002A6 /* ClipEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A6 /* ClipEditViews.swift */; };
 		000000000000000000002915 /* SoundEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001915 /* SoundEditViews.swift */; };
 		00000000000000000000291b /* ImportRangeSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191b /* ImportRangeSelectionView.swift */; };
+		00000000000000000000291d /* EditorStageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191d /* EditorStageViews.swift */; };
 		000000000000000000002902 /* ClipFramingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001902 /* ClipFramingViews.swift */; };
 		000000000000000000002906 /* ClipCaptionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001906 /* ClipCaptionViews.swift */; };
 		000000000000000000000241 /* ProjectEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000141 /* ProjectEditorView.swift */; };
@@ -318,6 +319,7 @@
 		0000000000000000000001A6 /* ClipEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditViews.swift; sourceTree = "<group>"; };
 		000000000000000000001915 /* SoundEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEditViews.swift; sourceTree = "<group>"; };
 		00000000000000000000191b /* ImportRangeSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRangeSelectionView.swift; sourceTree = "<group>"; };
+		00000000000000000000191d /* EditorStageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorStageViews.swift; sourceTree = "<group>"; };
 		000000000000000000001902 /* ClipFramingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipFramingViews.swift; sourceTree = "<group>"; };
 		000000000000000000001906 /* ClipCaptionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionViews.swift; sourceTree = "<group>"; };
 		000000000000000000000141 /* ProjectEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditorView.swift; sourceTree = "<group>"; };
@@ -654,6 +656,7 @@
 				0000000000000000000001A6 /* ClipEditViews.swift */,
 				000000000000000000001915 /* SoundEditViews.swift */,
 				00000000000000000000191b /* ImportRangeSelectionView.swift */,
+				00000000000000000000191d /* EditorStageViews.swift */,
 				000000000000000000001902 /* ClipFramingViews.swift */,
 				000000000000000000001906 /* ClipCaptionViews.swift */,
 				000000000000000000000141 /* ProjectEditorView.swift */,
@@ -1077,6 +1080,7 @@
 				0000000000000000000002A6 /* ClipEditViews.swift in Sources */,
 				000000000000000000002915 /* SoundEditViews.swift in Sources */,
 				00000000000000000000291b /* ImportRangeSelectionView.swift in Sources */,
+				00000000000000000000291d /* EditorStageViews.swift in Sources */,
 				000000000000000000002902 /* ClipFramingViews.swift in Sources */,
 				000000000000000000002906 /* ClipCaptionViews.swift in Sources */,
 				000000000000000000000241 /* ProjectEditorView.swift in Sources */,

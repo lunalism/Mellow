@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Phase 7 Trim (B layout, owner-approved mockup 2026-12-15). The dock's trailing column offers `편집` for the
-/// selected Clip (it takes the old trash slot); the edit mode replaces the transport row and the dock with the Trim
+/// Phase 7 Trim (B layout, owner-approved mockup 2026-12-15; opened from the `영상 편집` dock tools since ADR-059). The
+/// edit mode replaces the transport row and the dock with the Trim
 /// row, the filmstrip and the tool row (`길이 조절 | 삭제`), while the navigation bar carries `취소` / `클립 n / N` /
 /// `완료`. Everything here only presents: the model owns the draft, the Trim preview owns playback.
 
@@ -11,31 +11,6 @@ import SwiftUI
 struct EditorTextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
-    }
-}
-
-/// `편집` in the dock: orange glyph and caption, 44 pt target. Offered for any selected Clip (an unavailable one
-/// opens the edit mode with only `삭제`); disabled while another edit, drag, import or lock is active.
-struct EditClipButton: View {
-    let isEnabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 1) {
-                Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .medium))
-                Text(L("편집")).font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(isEnabled ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.disabledText)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(EditorTextButtonStyle())
-        .disabled(!isEnabled)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityIdentifier("editSelectedClip")
-        .accessibilityLabel(L("편집"))
-        .accessibilityHint(L("선택한 클립의 길이, 구도, 자막을 편집하거나 삭제해요."))
     }
 }
 

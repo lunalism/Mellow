@@ -117,6 +117,11 @@ struct ProjectEditorView: View {
     @State private var musicPickerShown = false
     @State private var audition = MusicAuditionPlayer()
     @State private var resumeAfterPicker = false
+    /// ADR-059 `최종 확인`: the expanded (larger) preview, and the selection to restore when leaving the stage.
+    @State private var reviewExpanded = false
+    @State private var selectionBeforeReview: UUID?
+    /// ADR-059 dock `삭제` confirmation.
+    @State private var deleteConfirmationShown = false
     /// The production Add Clips boundary the view hosts (`.photosPicker`); nil under a test fake.
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
@@ -125,278 +130,7 @@ struct ProjectEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        CoveredByPreparationSheet(isCovered: model.importPreparation != nil) {
-        VStack(spacing: 8) {
-            let editing = model.editSession != nil
-            ProjectPreviewCanvas(
-                orientation: model.project.orientation,
-                selectedClip: model.selectedClip,
-                selectedPosition: selectedPosition,
-                isSelectedClipUnavailable: model.isSelectedClipUnavailable,
-                canReplace: model.canReplaceSelectedClip,
-                isReplacing: model.isReplacingClip,
-                replace: replaceSelectedClip,
-                // The edit mode offers only `삭제` for an unavailable Clip (owner decision 2026-12-15).
-                showsReplace: !editing && model.soundSession == nil,
-                player: editing ? trimPreview?.engine.player : preview?.engine.player,
-                showsVideo: editing ? showsTrimVideo && !(isFramingPresented && model.framingFrame != nil) : showsPreviewVideo,
-                framingEditor: isFramingToolActive ? AnyView(
-                    ClipFramingEditor(model: model, image: model.framingFrame, isPlaying: trimPreview?.isPlaying == true,
-                                      pausePlayback: { trimPreview?.pause() }, isInteracting: $framingInteracting)
-                ) : nil,
-                captionOverlay: captionOverlay
-            )
-            .overlay {
-                if model.soundSession != nil { SoundClipNavigation(model: model) }
-            }
-            // While typing a caption, a tap on the preview closes the keyboard (otherwise this gesture is off).
-            .simultaneousGesture(TapGesture().onEnded { captionTextFocused = false }, including: captionTextFocused ? .all : .subviews)
-            if editing {
-                ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip, captionTextFocused: $captionTextFocused)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-            } else if let session = model.soundSession {
-                SoundEditPanel(model: model, session: session, preview: preview, openPicker: openMusicPicker)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-            } else {
-                if let preview {
-                    PreviewTransportBar(controller: preview)
-                }
-                EditorTimelineDock(model: model, editSelected: beginEditing, openSound: beginSound, addClips: addClips,
-                                   followsTimelineImmediately: preview?.isLiveScrubbing ?? false)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-            }
-        }
-        }
-        // Session Undo / Redo (ADR-038): always present top-trailing, enabled by history
-        // availability. The history lives in the model for this Editor session only.
-        .toolbar {
-            if let editor = model.editSession?.captionEditor {
-                // Nested caption editor (B-1): `취소` / `자막 추가` or `자막 편집` (`클립 n / N`) / `적용`.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: cancelCaptionEditor) {
-                        Text(L("취소"))
-                            .font(.body)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(EditorWorkspace.primaryText)
-                            .padding(.horizontal, 6)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .accessibilityIdentifier("captionCancel")
-                    .accessibilityLabel(L("자막 편집 취소"))
-                }
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text(editor.isNew ? L("자막 추가") : L("자막 편집"))
-                            .font(.headline)
-                            .foregroundStyle(EditorWorkspace.primaryText)
-                        Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
-                            .font(.caption2).monospacedDigit()
-                            .foregroundStyle(EditorWorkspace.secondaryText)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("captionEditorTitle")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: applyCaptionEditor) {
-                        Text(L("적용"))
-                            .font(.body.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(MellowDesignSystem.signatureForeground)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 32)
-                            .background(MellowDesignSystem.signatureOrange500, in: Capsule())
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .accessibilityIdentifier("captionApply")
-                    .accessibilityLabel(L("적용"))
-                }
-            } else if model.soundSession != nil {
-                // Sound screen (ADR-057): `취소` / `소리` (`클립 n / N`) / `적용`; Back and Undo / Redo are not offered.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: cancelSound) {
-                        Text(L("취소"))
-                            .font(.body)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(model.canCancelSound ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
-                            .padding(.horizontal, 6)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .disabled(!model.canCancelSound)
-                    .accessibilityIdentifier("soundCancel")
-                    .accessibilityLabel(L("소리 변경 취소"))
-                }
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text(L("소리"))
-                            .font(.headline)
-                            .foregroundStyle(EditorWorkspace.primaryText)
-                        Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
-                            .font(.caption2).monospacedDigit()
-                            .foregroundStyle(EditorWorkspace.secondaryText)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("soundTitle")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: applySound) {
-                        Text(L("적용"))
-                            .font(.body.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(model.canApplySound ? MellowDesignSystem.signatureForeground : EditorWorkspace.disabledText)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 32)
-                            .background(model.canApplySound ? MellowDesignSystem.signatureOrange500 : Color.clear, in: Capsule())
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .disabled(!model.canApplySound)
-                    .accessibilityIdentifier("soundApply")
-                    .accessibilityLabel(L("적용"))
-                }
-            } else if model.editSession != nil {
-                // Edit mode (B layout): `취소` / `클립 n / N` / `완료`; Back and Undo / Redo are not offered.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: cancelEditing) {
-                        Text(L("취소"))
-                            .font(.body)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(model.canCancelEditing ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
-                            .padding(.horizontal, 6)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .disabled(!model.canCancelEditing)
-                    .accessibilityIdentifier("clipEditCancel")
-                    .accessibilityLabel(L("취소"))
-                }
-                ToolbarItem(placement: .principal) {
-                    Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
-                        .font(.headline).monospacedDigit()
-                        .foregroundStyle(EditorWorkspace.primaryText)
-                        .accessibilityIdentifier("clipEditTitle")
-                        .accessibilityLabel(L("%lld개 중 %lld번째 클립 편집", model.orderedClips.count, selectedPosition ?? 0))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: commitEditing) {
-                        Text(L("완료"))
-                            .font(.body.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(model.canCommitEditing ? MellowDesignSystem.signatureForeground : EditorWorkspace.disabledText)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 32)
-                            .background(model.canCommitEditing ? MellowDesignSystem.signatureOrange500 : Color.clear, in: Capsule())
-                            .overlay(Capsule().strokeBorder(model.canCommitEditing ? Color.clear : EditorWorkspace.hairline, lineWidth: 1))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .disabled(!model.canCommitEditing)
-                    .accessibilityIdentifier("clipEditDone")
-                    .accessibilityLabel(L("완료"))
-                }
-            } else {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                EditorHistoryButton(symbol: "arrow.uturn.backward", label: L("실행 취소"), identifier: "editorUndo",
-                                    hint: model.undoTarget.map { L("%@ 실행 취소", $0.description) }, isEnabled: model.canUndo, action: undo)
-                EditorHistoryButton(symbol: "arrow.uturn.forward", label: L("다시 실행"), identifier: "editorRedo",
-                                    hint: model.redoTarget.map { L("%@ 다시 실행", $0.description) }, isEnabled: model.canRedo, action: redo)
-            }
-            }
-        }
-        .padding(.top, 8)
-        .background(EditorWorkspace.canvas.ignoresSafeArea())
-        // One subtle haptic per reorder-mode activation (long press succeeded); nothing on drop.
-        .sensoryFeedback(.impact(weight: .light), trigger: model.reorderActivationCount)
-        // Recoverable autosave failure (the state was already rolled back); same alert style as
-        // the Projects screen. The user simply tries again.
-        .alert(
-            model.editorMessage?.title ?? "",
-            isPresented: Binding(
-                get: { model.editorMessage != nil },
-                set: { if !$0 { model.editorMessage = nil } }
-            ),
-            presenting: model.editorMessage
-        ) { _ in
-            Button(L("확인"), role: .cancel) { model.editorMessage = nil }
-        } message: { message in
-            Text(message.message)
-        }
-        // Reconciliation required (ADR-050 050-D D8.5a P2 / Editor decisions 2026-10-05): the one action
-        // leaves for Projects; the locked timeline stays behind it and is never presented as saved.
-        .alert(
-            model.reconciliation?.title ?? "",
-            isPresented: Binding(get: { model.reconciliation != nil }, set: { _ in }),
-            presenting: model.reconciliation
-        ) { _ in
-            Button(EditorReconciliation.returnAction, action: returnToProjects)
-        } message: { reconciliation in
-            Text(reconciliation.message)
-        }
-        // Phase 6 Add / Replace (D7b): the Blocking Preparation Sheet and the explicit Retry decision.
-        .overlay {
-            if let progress = model.importPreparation {
-                ImportPreparationSheet(progress: progress, isCancelling: model.isCancellingImport, cancel: model.cancelImport)
-            }
-        }
-        .alert(
-            model.importRetryPrompt?.title ?? "",
-            isPresented: Binding(get: { model.importRetryPrompt != nil }, set: { _ in }),
-            presenting: model.importRetryPrompt
-        ) { _ in
-            Button(ImportRetryPrompt.retryAction) { model.retryImport() }
-            Button(ImportRetryPrompt.cancelAction, role: .cancel) { model.cancelImport() }
-        } message: { prompt in
-            Text(prompt.message)
-        }
-        // A success reached through `다시 시도` gets the same announcement as a first-attempt success.
-        .onChange(of: model.completedRetryImport) { _, completion in
-            guard let completion else { return }
-            if completion.replaced {
-                AccessibilityNotification.Announcement(L("클립을 교체했어요. 실행 취소할 수 있어요.")).post()
-            } else {
-                AccessibilityNotification.Announcement(L("클립 %lld개를 추가했어요.", completion.count)).post()
-            }
-        }
-        // Leaving the Editor is unavailable while an edit is being committed or an import operation runs / waits
-        // (D7b §4; not a general late-result policy).
-        .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil || model.soundSession != nil)
-        // Editor-only workspace appearance: the subtree and its navigation bar render dark whatever
-        // the app appearance is; nothing global changes (Projects / Camera are untouched).
-        .environment(\.colorScheme, .dark)
-        .toolbarBackground(EditorWorkspace.canvas, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        // Thumbnail work lives in the model / service, never in body evaluation. `.task` cancels the
-        // load when the screen leaves, so no generation outlives it.
-        // Re-run whenever the active clip SET changes (Add / Delete / Undo / Redo / Replace): the
-        // model re-derives availability, then requests only the thumbnails that are not ready. The key
-        // is order-independent, so a reorder or a pure selection change never re-runs it (ADR-040 §6).
-        .task(id: ThumbnailLoadKey(scale: displayScale, sources: model.thumbnailLoadIdentity)) {
-            await model.loadThumbnails(displayScale: displayScale)
-        }
-        #if DEBUG
-        // UI-test hook only (`-uiTestHoldScrub=<seconds>:<ms>,…`): drives the preview scrubber's own live-drag
-        // path (begin → positions → release) with the finger notionally held between steps, so the timeline can
-        // be measured mid-drag. Moves the preview position only; never compiled into Release.
-        .task(id: preview?.canScrub == true) { await holdScrubIfRequested() }
-        #endif
+        chrome
         .navigationTitle(L("Project"))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(EditorPhotosPickerHost(selector: photosSelector))
@@ -473,6 +207,330 @@ struct ProjectEditorView: View {
         // identifier (a bare identifier would swallow them).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("projectEditor")
+    }
+
+    /// The workspace with its navigation bar, alerts and data hooks (split from `body` for the type checker).
+    private var chrome: some View {
+        workspace
+        .toolbar { editorToolbar }
+        .padding(.top, 8)
+        .background(EditorWorkspace.canvas.ignoresSafeArea())
+        // One subtle haptic per reorder-mode activation (long press succeeded); nothing on drop.
+        .sensoryFeedback(.impact(weight: .light), trigger: model.reorderActivationCount)
+        // Recoverable autosave failure (the state was already rolled back); same alert style as
+        // the Projects screen. The user simply tries again.
+        .alert(
+            model.editorMessage?.title ?? "",
+            isPresented: Binding(
+                get: { model.editorMessage != nil },
+                set: { if !$0 { model.editorMessage = nil } }
+            ),
+            presenting: model.editorMessage
+        ) { _ in
+            Button(L("확인"), role: .cancel) { model.editorMessage = nil }
+        } message: { message in
+            Text(message.message)
+        }
+        // Reconciliation required (ADR-050 050-D D8.5a P2 / Editor decisions 2026-10-05): the one action
+        // leaves for Projects; the locked timeline stays behind it and is never presented as saved.
+        .alert(
+            model.reconciliation?.title ?? "",
+            isPresented: Binding(get: { model.reconciliation != nil }, set: { _ in }),
+            presenting: model.reconciliation
+        ) { _ in
+            Button(EditorReconciliation.returnAction, action: returnToProjects)
+        } message: { reconciliation in
+            Text(reconciliation.message)
+        }
+        // Phase 6 Add / Replace (D7b): the Blocking Preparation Sheet and the explicit Retry decision.
+        .overlay {
+            if let progress = model.importPreparation {
+                ImportPreparationSheet(progress: progress, isCancelling: model.isCancellingImport, cancel: model.cancelImport)
+            }
+        }
+        .alert(
+            model.importRetryPrompt?.title ?? "",
+            isPresented: Binding(get: { model.importRetryPrompt != nil }, set: { _ in }),
+            presenting: model.importRetryPrompt
+        ) { _ in
+            Button(ImportRetryPrompt.retryAction) { model.retryImport() }
+            Button(ImportRetryPrompt.cancelAction, role: .cancel) { model.cancelImport() }
+        } message: { prompt in
+            Text(prompt.message)
+        }
+        // A success reached through `다시 시도` gets the same announcement as a first-attempt success.
+        .onChange(of: model.completedRetryImport) { _, completion in
+            guard let completion else { return }
+            if completion.replaced {
+                AccessibilityNotification.Announcement(L("클립을 교체했어요. 실행 취소할 수 있어요.")).post()
+            } else {
+                AccessibilityNotification.Announcement(L("클립 %lld개를 추가했어요.", completion.count)).post()
+            }
+        }
+        // Leaving the Editor is unavailable while an edit is being committed or an import operation runs / waits
+        // (D7b §4; not a general late-result policy).
+        .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil || model.soundSession != nil
+                                       || model.stage != .video || model.orderDraft != nil)
+        .toolbar(model.stage == .review && reviewExpanded ? .hidden : .visible, for: .navigationBar)
+        .statusBarHidden(model.stage == .review && reviewExpanded)
+        // ADR-059 dock `삭제`: confirmed first; Undo restores the Clip.
+        .alert(L("클립을 삭제할까요?"), isPresented: $deleteConfirmationShown) {
+            Button(L("취소"), role: .cancel) {}
+            Button(L("삭제"), role: .destructive, action: deleteSelectedClip)
+        } message: {
+            Text(L("이 클립을 빼고 남은 클립을 이어 붙여요. 실행 취소로 복구할 수 있어요."))
+        }
+        // Editor-only workspace appearance: the subtree and its navigation bar render dark whatever
+        // the app appearance is; nothing global changes (Projects / Camera are untouched).
+        .environment(\.colorScheme, .dark)
+        .toolbarBackground(EditorWorkspace.canvas, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        // Thumbnail work lives in the model / service, never in body evaluation. `.task` cancels the
+        // load when the screen leaves, so no generation outlives it.
+        // Re-run whenever the active clip SET changes (Add / Delete / Undo / Redo / Replace): the
+        // model re-derives availability, then requests only the thumbnails that are not ready. The key
+        // is order-independent, so a reorder or a pure selection change never re-runs it (ADR-040 §6).
+        .task(id: ThumbnailLoadKey(scale: displayScale, sources: model.thumbnailLoadIdentity)) {
+            await model.loadThumbnails(displayScale: displayScale)
+        }
+        #if DEBUG
+        // UI-test hook only (`-uiTestHoldScrub=<seconds>:<ms>,…`): drives the preview scrubber's own live-drag
+        // path (begin → positions → release) with the finger notionally held between steps, so the timeline can
+        // be measured mid-drag. Moves the preview position only; never compiled into Release.
+        .task(id: preview?.canScrub == true) { await holdScrubIfRequested() }
+        #endif
+    }
+
+    private var workspace: some View {
+        CoveredByPreparationSheet(isCovered: model.importPreparation != nil) {
+        VStack(spacing: 8) {
+            let editing = model.editSession != nil
+            ProjectPreviewCanvas(
+                orientation: model.project.orientation,
+                selectedClip: model.selectedClip,
+                selectedPosition: selectedPosition,
+                isSelectedClipUnavailable: model.isSelectedClipUnavailable,
+                canReplace: model.canReplaceSelectedClip,
+                isReplacing: model.isReplacingClip,
+                replace: replaceSelectedClip,
+                // `클립 교체` is a `영상 편집` action (the edit mode offers only `삭제` for an unavailable Clip).
+                showsReplace: !editing && model.stage == .video && model.orderDraft == nil,
+                player: editing ? trimPreview?.engine.player : preview?.engine.player,
+                showsVideo: editing ? showsTrimVideo && !(isFramingPresented && model.framingFrame != nil) : showsPreviewVideo,
+                framingEditor: isFramingToolActive ? AnyView(
+                    ClipFramingEditor(model: model, image: model.framingFrame, isPlaying: trimPreview?.isPlaying == true,
+                                      pausePlayback: { trimPreview?.pause() }, isInteracting: $framingInteracting)
+                ) : nil,
+                captionOverlay: captionOverlay
+            )
+            .overlay {
+                if model.stage == .sound, model.soundSession != nil { SoundClipNavigation(model: model) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if model.stage == .review, reviewExpanded {
+                    ReviewExpandButton(isExpanded: true, action: toggleReviewExpanded).padding(8)
+                }
+            }
+            // While typing a caption, a tap on the preview closes the keyboard (otherwise this gesture is off).
+            .simultaneousGesture(TapGesture().onEnded { captionTextFocused = false }, including: captionTextFocused ? .all : .subviews)
+            if editing {
+                ClipEditPanel(model: model, trimPreview: trimPreview, delete: deleteEditingClip, captionTextFocused: $captionTextFocused)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            } else if model.stage == .sound, let session = model.soundSession {
+                SoundEditPanel(model: model, session: session, preview: preview, openPicker: openMusicPicker)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            } else if model.stage == .review {
+                // `최종 확인` (ADR-059): the whole current Project from its start; no tools, selection or timeline.
+                if let preview {
+                    PreviewTransportBar(controller: preview)
+                }
+                if !reviewExpanded {
+                    FinalReviewActions()
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 6)
+                }
+            } else if model.orderDraft != nil {
+                ClipOrderPanel(model: model)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            } else {
+                if let preview {
+                    PreviewTransportBar(controller: preview)
+                }
+                EditorTimelineDock(model: model, editTool: beginEditing(tool:), order: beginOrdering, delete: confirmDelete,
+                                   addClips: addClips, followsTimelineImmediately: preview?.isLiveScrubbing ?? false)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            }
+        }
+        }
+        // Session Undo / Redo (ADR-038): always present top-trailing, enabled by history
+        // availability. The history lives in the model for this Editor session only.
+    }
+
+    @ToolbarContentBuilder
+    private var editorToolbar: some ToolbarContent {
+            if let editor = model.editSession?.captionEditor {
+                // Nested caption editor (B-1): `취소` / `자막 추가` or `자막 편집` (`클립 n / N`) / `적용`.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: cancelCaptionEditor) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .accessibilityIdentifier("captionCancel")
+                    .accessibilityLabel(L("자막 편집 취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(editor.isNew ? L("자막 추가") : L("자막 편집"))
+                            .font(.headline)
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                        Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
+                            .font(.caption2).monospacedDigit()
+                            .foregroundStyle(EditorWorkspace.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("captionEditorTitle")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: applyCaptionEditor) {
+                        Text(L("적용"))
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(MellowDesignSystem.signatureForeground)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(MellowDesignSystem.signatureOrange500, in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .accessibilityIdentifier("captionApply")
+                    .accessibilityLabel(L("적용"))
+                }
+            } else if model.stage == .sound {
+                // `소리 편집` (ADR-059): `이전` / `소리 편집` (`클립 n / N`) / `다음`; leaving applies the draft once.
+                ToolbarItem(placement: .topBarLeading) {
+                    EditorStageBackButton(isEnabled: model.canLeaveSound, hint: L("소리 설정을 그대로 두고 영상 편집으로 돌아가요."),
+                                          action: { leaveSound(to: .video) })
+                }
+                ToolbarItem(placement: .principal) {
+                    EditorStageTitle(title: L("소리 편집"), identifier: "soundTitle", position: model.selectedClipPosition)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditorStagePrimaryButton(title: L("다음"), identifier: "stageNext", isEnabled: model.canLeaveSound,
+                                             hint: L("최종 확인으로 이동해요."), action: { leaveSound(to: .review) })
+                }
+            } else if model.stage == .review {
+                // `최종 확인` (ADR-059): `이전` / `최종 확인` / `크게 보기`.
+                ToolbarItem(placement: .topBarLeading) {
+                    EditorStageBackButton(isEnabled: model.canLeaveReview, hint: L("소리 편집으로 돌아가요."), action: leaveReview)
+                }
+                ToolbarItem(placement: .principal) {
+                    EditorStageTitle(title: L("최종 확인"), identifier: "reviewTitle")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ReviewExpandButton(isExpanded: false, action: toggleReviewExpanded)
+                }
+            } else if model.orderDraft != nil {
+                // `순서` tool (ADR-059): `취소` / `순서 변경` (`클립 n / N`) / `완료`.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: model.cancelOrdering) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(EditorWorkspace.primaryText)
+                            .padding(.horizontal, 6)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(model.isNavigationLocked)
+                    .accessibilityIdentifier("orderCancel")
+                    .accessibilityLabel(L("순서 변경 취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    EditorStageTitle(title: L("순서 변경"), identifier: "orderTitle", position: model.selectedClipPosition)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditorStagePrimaryButton(title: L("완료"), identifier: "orderDone", isEnabled: !model.isNavigationLocked, action: commitOrdering)
+                }
+            } else if model.editSession != nil {
+                // Edit mode (B layout): `취소` / `클립 n / N` / `완료`; Back and Undo / Redo are not offered.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: cancelEditing) {
+                        Text(L("취소"))
+                            .font(.body)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canCancelEditing ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canCancelEditing)
+                    .accessibilityIdentifier("clipEditCancel")
+                    .accessibilityLabel(L("취소"))
+                }
+                ToolbarItem(placement: .principal) {
+                    Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
+                        .font(.headline).monospacedDigit()
+                        .foregroundStyle(EditorWorkspace.primaryText)
+                        .accessibilityIdentifier("clipEditTitle")
+                        .accessibilityLabel(L("%lld개 중 %lld번째 클립 편집", model.orderedClips.count, selectedPosition ?? 0))
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: commitEditing) {
+                        Text(L("완료"))
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(model.canCommitEditing ? MellowDesignSystem.signatureForeground : EditorWorkspace.disabledText)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(model.canCommitEditing ? MellowDesignSystem.signatureOrange500 : Color.clear, in: Capsule())
+                            .overlay(Capsule().strokeBorder(model.canCommitEditing ? Color.clear : EditorWorkspace.hairline, lineWidth: 1))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EditorTextButtonStyle())
+                    .disabled(!model.canCommitEditing)
+                    .accessibilityIdentifier("clipEditDone")
+                    .accessibilityLabel(L("완료"))
+                }
+            } else {
+            // `영상 편집` (ADR-059): Back (to Projects) and Undo / Redo / `영상 편집` (`클립 n / N`) / `다음`.
+            ToolbarItemGroup(placement: .topBarLeading) {
+                EditorHistoryButton(symbol: "arrow.uturn.backward", label: L("실행 취소"), identifier: "editorUndo",
+                                    hint: model.undoTarget.map { L("%@ 실행 취소", $0.description) }, isEnabled: model.canUndo, action: undo)
+                EditorHistoryButton(symbol: "arrow.uturn.forward", label: L("다시 실행"), identifier: "editorRedo",
+                                    hint: model.redoTarget.map { L("%@ 다시 실행", $0.description) }, isEnabled: model.canRedo, action: redo)
+            }
+            ToolbarItem(placement: .principal) {
+                // Under the Preparation Sheet nothing of the Editor is reachable (D7b isolation): the bar item is not
+                // covered by the sheet's in-hierarchy overlay, so the Clip counter is withdrawn while it is up.
+                EditorStageTitle(title: L("영상 편집"), identifier: "videoStageTitle",
+                                 position: model.importPreparation == nil ? model.selectedClipPosition : nil)
+                    .accessibilityHidden(model.importPreparation != nil)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                EditorStagePrimaryButton(title: L("다음"), identifier: "stageNext", isEnabled: model.canAdvanceFromVideo,
+                                         hint: L("소리 편집으로 이동해요."), action: advanceToSound)
+            }
+            }
     }
 
     #if DEBUG
@@ -590,35 +648,78 @@ struct ProjectEditorView: View {
         }
     }
 
-    /// `편집`: stop first — the selection settles on the Clip whose frame is on screen — then open the edit mode for
-    /// it and release the full preview while it is open.
-    private func beginEditing() {
+    /// `길이` / `구도` / `자막`: stop first — the selection settles on the Clip whose frame is on screen — then open the
+    /// edit mode for it on that tool and release the full preview while it is open.
+    private func beginEditing(tool: ClipEditTool) {
         guard model.canBeginEditing else { return }
         preview?.pause()
         guard model.beginEditing() else { return }
+        model.selectEditTool(tool)
         preview?.suspend()
     }
 
-    // MARK: Sound (ADR-057)
-
-    private func beginSound() {
-        guard model.canBeginSound else { return }
-        model.beginSound()
+    private func beginOrdering() {
+        preview?.pause()
+        model.beginOrdering()
     }
 
-    private func cancelSound() {
-        audition.stop()
-        model.cancelSound()
-        AccessibilityNotification.Announcement(L("소리 변경을 취소했어요.")).post()
-    }
-
-    private func applySound() {
-        audition.stop()
-        let changed = model.soundSession?.hasChanges ?? false
+    private func commitOrdering() {
+        let changed = model.orderDraft?.hasChanges ?? false
         Task {
-            guard await model.applySound() else { return }
-            AccessibilityNotification.Announcement(changed ? L("소리 설정을 적용했어요. 실행 취소할 수 있어요.") : L("변경된 내용이 없어요.")).post()
+            guard await model.commitOrdering(), changed else { return }
+            AccessibilityNotification.Announcement(L("클립 순서를 바꿨어요. 실행 취소할 수 있어요.")).post()
         }
+    }
+
+    private func confirmDelete() {
+        guard model.canDeleteSelectedClip else { return }
+        preview?.pause()
+        deleteConfirmationShown = true
+    }
+
+    private func deleteSelectedClip() {
+        Task {
+            guard await model.deleteSelectedClip() else { return }
+            AccessibilityNotification.Announcement(L("클립을 삭제했어요. 실행 취소할 수 있어요.")).post()
+        }
+    }
+
+    // MARK: Stages (ADR-059)
+
+    /// `다음` on `영상 편집`: playback stops cleanly; the Sound draft opens from the committed values.
+    private func advanceToSound() {
+        preview?.pause()
+        model.advanceToSound()
+    }
+
+    /// `이전` / `다음` on `소리 편집`: the preview and any audition stop first, then the draft is applied once.
+    private func leaveSound(to target: EditorStage) {
+        preview?.pause()
+        audition.stop()
+        Task {
+            guard await model.leaveSound(to: target), target == .review else { return }
+            enterReview()
+        }
+    }
+
+    /// `최종 확인` starts at the beginning of the Project; the earlier selection is restored when leaving it.
+    private func enterReview() {
+        reviewExpanded = false
+        selectionBeforeReview = model.selectedClipID
+        if let first = model.orderedClips.first?.id { model.select(first) }
+        preview?.step(toSeconds: 0)
+    }
+
+    private func leaveReview() {
+        preview?.pause()
+        reviewExpanded = false
+        guard model.returnFromReview() else { return }
+        if let prior = selectionBeforeReview, model.orderedClips.contains(where: { $0.id == prior }) { model.select(prior) }
+        selectionBeforeReview = nil
+    }
+
+    private func toggleReviewExpanded() {
+        withAnimation(.easeInOut(duration: 0.25)) { reviewExpanded.toggle() }
     }
 
     /// The picker pauses the preview (so an audition never sounds over it) and resumes it on close if it was playing.

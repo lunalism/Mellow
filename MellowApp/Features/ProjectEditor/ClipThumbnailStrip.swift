@@ -1,57 +1,91 @@
 import SwiftUI
 
-/// Bottom editing dock (ADR-034 §3 hierarchy: Preview → ordered strip → clip / project actions). A
-/// persistent dark surface holding the leading Add Clips action (ADR-037, PhotosPicker append), the
-/// leading-aligned ordered clip timeline (tap to select, long press + horizontal drag to reorder)
-/// and, in its trailing column, the quiet selected-Clip position (`6 / 9`) above the selected Clip's explicit
-/// Delete action (ADR-034 §3 level 4: Clip-level Action / Project Summary). The project's total duration is
-/// shown by the preview transport (`elapsed / total`), not repeated here.
+/// Bottom editing dock of `영상 편집` (ADR-034 hierarchy, ADR-059 layout): the ordered clip timeline (tap to select,
+/// long press + horizontal drag to reorder) with Add Clips (ADR-037) at its trailing edge, and below it the visual
+/// editing tools `길이 · 구도 · 자막 · 순서 · 삭제`. The selected-Clip position (`클립 6 / 9`) is in the navigation bar title;
+/// the project's total duration is shown by the preview transport (`elapsed / total`).
 struct EditorTimelineDock: View {
     let model: ProjectEditorModel
-    /// `편집` for the selected Clip (Phase 7 B layout: Delete moved into the edit mode); the dock only presents it.
-    var editSelected: () -> Void = {}
-    /// `소리` (ADR-057): opens the Sound screen; the dock only presents it.
-    var openSound: () -> Void = {}
+    /// `길이` / `구도` / `자막`: opens the Clip edit mode on that tool (one draft, one `완료`).
+    var editTool: (ClipEditTool) -> Void = { _ in }
+    /// `순서`: opens the order panel.
+    var order: () -> Void = {}
+    /// `삭제`: asks for confirmation, then deletes the selected Clip.
+    var delete: () -> Void = {}
     /// Add Clips ("+"); the dock only presents it. Shown whenever the model has an acquisition boundary.
     var addClips: () -> Void = {}
     /// True while the preview scrubber is dragged (finger down): the strip centres each new Clip at once, unanimated.
     var followsTimelineImmediately = false
 
-    /// Compact dock (≈100 pt from the fixed cell geometry): add slot + clip row vertically centred,
-    /// The Clip position as quiet caption metadata in the top-trailing corner, in its own column so it never
-    /// overlaps scrolled cells. No header row.
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            if model.supportsAddingClips {
-                AddClipsButton(isEnabled: model.canAddClips, isBusy: model.isAddingClips, action: addClips)
-                    .frame(height: ProjectEditorModel.thumbnailPointSize.height)
-            }
-            ClipThumbnailStrip(model: model, followsImmediately: followsTimelineImmediately)
-            VStack(alignment: .trailing, spacing: 0) {
-                let position = model.selectedClipPosition
-                Text(L("%lld / %lld", position.index, position.count))
-                    .font(.caption2).monospacedDigit().foregroundStyle(EditorWorkspace.secondaryText)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .fixedSize()
-                    // As wide as the Edit target below it, trailing-aligned: the column keeps its width
-                    // when the numbers change (`9 / 9` → `10 / 10`).
-                    .frame(minWidth: 44, alignment: .trailing)
-                    .accessibilityIdentifier("selectedClipPosition")
-                    .accessibilityLabel(position.count == 0 ? L("클립 없음") : L("%lld개 중 %lld번째", position.count, position.index))
-                Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    EditClipButton(isEnabled: model.canBeginEditing, action: editSelected)
-                    SoundButton(isEnabled: model.canBeginSound, action: openSound)
+        VStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
+                ClipThumbnailStrip(model: model, followsImmediately: followsTimelineImmediately)
+                if model.supportsAddingClips {
+                    AddClipsButton(isEnabled: model.canAddClips, isBusy: model.isAddingClips, action: addClips)
+                        .padding(.trailing, 8)
                 }
             }
             .frame(height: ProjectEditorModel.thumbnailPointSize.height)
-            .padding(.trailing, 10)
+            .padding(.leading, 10)
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1).padding(.horizontal, 10).accessibilityHidden(true)
+            EditorToolRow(model: model, editTool: editTool, order: order, delete: delete)
+                .padding(.horizontal, 6)
         }
-        .padding(.leading, 10)
-        .padding(.vertical, 11)
+        .padding(.top, 11)
+        .padding(.bottom, 6)
         .background(EditorWorkspace.dock, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editorDock")
+    }
+}
+
+/// `길이 · 구도 · 자막 · 순서 · 삭제` (ADR-059): icon above the name, equal widths, 44 pt+ targets. The visual tools need a
+/// healthy selected Clip; `순서` needs two Clips; `삭제` is offered for any selected Clip (an unavailable one included).
+struct EditorToolRow: View {
+    let model: ProjectEditorModel
+    let editTool: (ClipEditTool) -> Void
+    let order: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        let visual = model.canBeginEditing && !model.isSelectedClipUnavailable
+        HStack(spacing: 0) {
+            item(L("길이"), identifier: "toolTrim", enabled: visual, hint: L("선택한 클립의 길이를 조절해요."), action: { editTool(.trim) }) {
+                Image(systemName: "scissors")
+            }
+            item(L("구도"), identifier: "toolFraming", enabled: visual, hint: L("선택한 클립의 구도를 조절해요."), action: { editTool(.framing) }) {
+                Image(systemName: "crop")
+            }
+            item(L("자막"), identifier: "toolCaptions", enabled: visual, hint: L("선택한 클립의 자막을 편집해요."), action: { editTool(.captions) }) {
+                Text("T").font(.system(size: 20, weight: .bold))
+            }
+            item(L("순서"), identifier: "toolOrder", enabled: model.canBeginOrdering, hint: L("선택한 클립의 순서를 바꿔요."), action: order) {
+                Image(systemName: "arrow.left.arrow.right")
+            }
+            item(L("삭제"), identifier: "toolDelete", enabled: model.canDeleteSelectedClip, hint: L("선택한 클립을 삭제해요. 실행 취소할 수 있어요."), action: delete) {
+                Image(systemName: "trash")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func item<Icon: View>(_ title: String, identifier: String, enabled: Bool, hint: String,
+                                  action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                icon().font(.system(size: 19, weight: .medium)).frame(height: 22)
+                Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(enabled ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EditorTextButtonStyle())
+        .disabled(!enabled)
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(title)
+        .accessibilityHint(hint)
     }
 }
 
