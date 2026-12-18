@@ -54,8 +54,12 @@ actor ControlledPreviewBuilder: PreviewCompositionBuilding {
     private(set) var requests: [PreviewCompositionRequest] = []
     private var failure: PreviewCompositionError?
     private var autoResolve: Bool
+    /// Builds carry an original-sound track layout (ADR-057 live taps), not only video.
+    private var withAudio = false
 
     init(autoResolve: Bool = true) { self.autoResolve = autoResolve }
+
+    func setWithAudio(_ value: Bool) { withAudio = value }
 
     func setAutoResolve(_ value: Bool) { autoResolve = value }
     func setFailure(_ error: PreviewCompositionError?) { failure = error }
@@ -64,21 +68,29 @@ actor ControlledPreviewBuilder: PreviewCompositionBuilding {
     func build(_ request: PreviewCompositionRequest) async throws -> BuiltPreviewComposition {
         requests.append(request)
         if let failure { throw failure }
-        if autoResolve { return Self.make(request) }
+        if autoResolve { return Self.make(request, withAudio: withAudio) }
         return try await withCheckedThrowingContinuation { waiting.append((request, $0)) }
     }
 
     /// Resolves the waiting build at `index` (in arrival order).
     func resolve(at index: Int) {
         let (request, continuation) = waiting.remove(at: index)
-        continuation.resume(returning: Self.make(request))
+        continuation.resume(returning: Self.make(request, withAudio: withAudio))
     }
 
-    static func make(_ request: PreviewCompositionRequest) -> BuiltPreviewComposition {
+    static func make(_ request: PreviewCompositionRequest, withAudio: Bool = false) -> BuiltPreviewComposition {
         let video = AVMutableVideoComposition()
         video.frameDuration = VideoCompositionBuilder.frameDuration
-        return BuiltPreviewComposition(asset: AVMutableComposition(), videoComposition: video,
-                                       request: request, timeline: PreviewTimeline(clips: request.clips))
+        let timeline = PreviewTimeline(clips: request.clips)
+        var built = BuiltPreviewComposition(asset: AVMutableComposition(), videoComposition: video, request: request, timeline: timeline)
+        if withAudio {
+            let segments = timeline.segments.map {
+                ProjectAudioMixPlan.Segment(clipID: $0.clipID, start: $0.start.seconds, duration: $0.duration.seconds, peak: 0.5)
+            }
+            built.audio = PreviewAudioLayout(clipTrackID: 2, musicTrackIDs: [], segments: segments, clipsWithoutAudio: [],
+                                             musicTrackID: nil, musicTimeline: nil, musicPeak: 0, isMusicUnavailable: false)
+        }
+        return built
     }
 }
 

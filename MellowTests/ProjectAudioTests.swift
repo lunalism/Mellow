@@ -847,7 +847,38 @@ final class EditorPreviewAudioTests: XCTestCase {
         XCTAssertNotEqual(selected.request?.musicTrackID, "first-train", "a single-Clip preview plays without the Project music")
     }
 
-    /// Slider movement changes only the mix: no rebuild, no seek, no pause; bursts are coalesced to the last value.
+    /// With taps (the composition has audio): ONE mix per loaded composition; slider movement only retargets its
+    /// taps — no new mix, no rebuild, no seek, no pause.
+    func testLiveLevelsRetargetTheTapsWithoutReplacingTheMix() async throws {
+        await builder.setWithAudio(true)
+        let clips = [try clip(0, duration600: 600), try clip(1, duration600: 600)]
+        await ready(clips)
+        let live = try XCTUnwrap(controller.liveAudio, "taps installed with the composition")
+        XCTAssertEqual(engine.audioMixes.count, 1, "the one mix of this composition")
+        XCTAssertTrue(engine.audioMixes.last.flatMap { $0 } === live.mix)
+        controller.play()
+        let (seeks, pauses) = (engine.seeks.count, engine.pauseCount)
+        for volume in stride(from: 100, through: 0, by: -5) {
+            controller.setAudioLevels(PreviewAudioLevels(clipVolumes: [clips[0].id: volume]))
+        }
+        controller.setAudioLevels(PreviewAudioLevels(clipVolumes: [clips[0].id: 70, clips[1].id: 0]))
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(engine.audioMixes.count, 1, "never replaced while a slider moves")
+        let requests = await builder.requests
+        XCTAssertEqual(requests.count, 1, "never a rebuild")
+        XCTAssertEqual(engine.seeks.count, seeks, "never a seek")
+        XCTAssertEqual(engine.pauseCount, pauses, "never a pause")
+        XCTAssertTrue(controller.isPlaying)
+        // The taps hold the new absolute gains (70 % = 0.49, 0 % = silence).
+        let clipGain = try XCTUnwrap(live.clipGain)
+        var first = [Float](repeating: 1, count: 2048), second = [Float](repeating: 1, count: 2048)
+        clipGain.processForTesting(&first, channels: 1, start: 0.5, discontinuity: true)
+        clipGain.processForTesting(&second, channels: 1, start: 1.5, discontinuity: true)
+        XCTAssertEqual(first[100], 0.49, accuracy: 1e-6)
+        XCTAssertEqual(second[100], 0, accuracy: 1e-6)
+    }
+
+    /// Fallback without taps (no audio track): slider movement changes only the mix, coalesced to the last value.
     func testLiveLevelsReplaceOnlyTheMixAndAreCoalesced() async throws {
         let clips = [try clip(0, duration600: 600), try clip(1, duration600: 600)]
         await ready(clips)
@@ -889,5 +920,85 @@ final class EditorPreviewAudioTests: XCTestCase {
         XCTAssertEqual(controller.activeClipID, clips[1].id)
         controller.setLoopClip(nil)
         XCTAssertEqual(engine.playbackEnds.last, .some(nil), "repeat off: plays on through the Project")
+    }
+}
+
+// MARK: - Live taps rendered by AVFoundation
+
+extension ProjectAudioRenderTests {
+    /// The persistent-tap mix, rendered offline, matches the committed mix of the same levels — including a level
+    /// raised from a committed 0 and the music fades / crossfade — and a level change reaches the output through the
+    /// same mix object.
+    @MainActor func testLiveTapsRenderTheCommittedMixLevels() async throws {
+        for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
+        let track = "a-little-moment"
+        // 660 Hz music under the 440 Hz Clip tone: the 50 ms RMS window holds whole cycles of both, so the sum's RMS
+        // does not depend on their relative phase.
+        let built = try await builder(music: [track: try liveTone(seconds: 4, amplitude: 0.3, frequency: 660)]).build(request(clips, music: track))
+        XCTAssertEqual(built.audio.musicTrackIDs.count, 2)
+
+        let committed = PreviewAudioLevels(clipVolumes: [clips[0].id: 0, clips[1].id: 40, clips[2].id: 100], musicVolume: 40)
+        let live = try XCTUnwrap(PreviewLiveAudio(layout: built.audio, levels: committed))
+        let reference = try await render(built, mix: built.audioMix(levels: committed))
+        let tapped = try await render(built, mix: live.mix)
+        for t in [0.5, 1.5, 2.5, 3.0, 3.5, 4.5, 5.5] {
+            XCTAssertEqual(rms(tapped, at: t), rms(reference, at: t), accuracy: 0.01 * rms(reference, at: t) + 2e-4, "t = \(t)")
+        }
+        XCTAssertLessThanOrEqual(peak(tapped), 1.0)
+
+        let raised = PreviewAudioLevels(clipVolumes: [clips[0].id: 100, clips[1].id: 40, clips[2].id: 0], musicVolume: 100)
+        live.apply(raised)
+        let expected = try await render(built, mix: built.audioMix(levels: raised))
+        let rendered = try await render(built, mix: live.mix)
+        XCTAssertGreaterThan(rms(rendered, at: 0.5), 0.05, "a committed 0 can be raised")
+        for t in [0.5, 1.5, 2.5, 3.0, 4.5, 5.5] {
+            XCTAssertEqual(rms(rendered, at: t), rms(expected, at: t), accuracy: 0.01 * rms(expected, at: t) + 2e-4, "raised t = \(t)")
+        }
+        // Seeking into a Clip and into the crossfade lands on the same levels.
+        for start in [2.5, 3.2] {
+            let seeked = try await render(built, mix: live.mix, from: start)
+            for t in [start + 0.1, start + 0.4] {
+                XCTAssertEqual(rms(seeked, at: t, origin: start), rms(expected, at: t), accuracy: 0.01 * rms(expected, at: t) + 2e-4, "seek \(start) → \(t)")
+            }
+        }
+    }
+
+    /// The taps shift nothing in time (audio / video synchronization).
+    @MainActor func testLiveTapsAddNoTimeOffset() async throws {
+        for name in ["a", "b"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1)]
+        let built = try await builder().build(request(clips))
+        let live = try XCTUnwrap(PreviewLiveAudio(layout: built.audio, levels: PreviewAudioLevels(clipVolumes: [clips[0].id: 50, clips[1].id: 50])))
+        let reference = try await render(built, mix: built.audioMix(levels: PreviewAudioLevels(clipVolumes: [clips[0].id: 50, clips[1].id: 50])))
+        let tapped = try await render(built, mix: live.mix)
+        let centre = 48_000, window = 4_800
+        var best = (lag: 0, error: Double.infinity)
+        for lag in -200...200 {
+            var error = 0.0
+            for i in (centre - window)..<(centre + window) {
+                let d = Double(tapped[(i + lag) * 2]) - Double(reference[i * 2])
+                error += d * d
+            }
+            if error < best.error { best = (lag, error) }
+        }
+        XCTAssertEqual(best.lag, 0, "no offset")
+        XCTAssertLessThan(best.error, 1e-6, "and the same samples")
+    }
+
+    private func liveTone(seconds: Double, amplitude: Float, frequency: Double) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tone-\(UUID().uuidString).caf")
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000.0, AVNumberOfChannelsKey: 2,
+                                       AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
+        let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let frames = AVAudioFrameCount(seconds * 48_000)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
+        buffer.frameLength = frames
+        for channel in 0..<2 {
+            let samples = buffer.floatChannelData![channel]
+            for i in 0..<Int(frames) { samples[i] = amplitude * Float(sin(2 * Double.pi * frequency * Double(i) / 48_000)) }
+        }
+        try file.write(from: buffer)
+        return url
     }
 }
