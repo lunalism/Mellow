@@ -148,11 +148,22 @@ final class EditorImportFlowTests: XCTestCase {
         XCTAssertEqual(model.project.clips.count, 3)
     }
 
+    /// Waits for the operation's range step (ADR-058).
+    private func rangeStep(_ model: ProjectEditorModel) async throws -> ImportRangeSelectionSession {
+        let shown = await eventually { model.rangeSelection != nil }
+        XCTAssertTrue(shown, "the range step appears")
+        return try XCTUnwrap(model.rangeSelection)
+    }
+
     func testAddAllExcludedChangesNothing() async throws {
+        // ADR-058: the long source asks for a range; skipping it leaves only the excluded short one.
         let base = try seed()
         let model = makeModel(base, fixtures: [try await fixture("short", seconds: 0.5), try await fixture("long", seconds: 7)])
-        _ = await model.addClips()
-        XCTAssertEqual(model.editorMessage, .selectionNotice(.shortAndLongItemsExcluded))
+        let run = Task { await model.addClips() }
+        let step = try await rangeStep(model)
+        step.skipCurrent()
+        _ = await run.value
+        XCTAssertEqual(model.editorMessage, .selectionNotice(.shortItemsExcluded))
         XCTAssertEqual(model.project, base)
         XCTAssertFalse(model.canUndo)
         XCTAssertFalse(model.isNavigationLocked)
@@ -198,6 +209,80 @@ final class EditorImportFlowTests: XCTestCase {
         XCTAssertEqual(try persisted(base.id), model.project)
         XCTAssertTrue(legacyGuard.checks.isEmpty, "the Phase 5 final guard is retired for Replace")
         await assertOneHistoryEntry(model, kind: .replace, base: base)
+    }
+
+    // MARK: - ADR-058 range step
+
+    func testAddLongSourceAddsTheChosenRangeWithOneHistoryEntry() async throws {
+        let base = try seed()
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 8), try await fixture("ready", seconds: 2)],
+                              realNormalizer: AVFoundationWorkingMediaNormalizer())
+        let run = Task { await model.addClips() }
+        let step = try await rangeStep(model)
+        XCTAssertTrue(step.allowsSkip)
+        XCTAssertTrue(model.isCommittingMutation, "the Editor is blocked during the range step")
+        step.shift(toStart: 3)
+        step.stretch(.end, to: 6.2)                 // 3.0–6.2 s = 3.2 s
+        step.confirmCurrent()
+        let added = await run.value
+        XCTAssertEqual(added, 2, "\(String(describing: model.editorMessage))")
+        XCTAssertEqual(model.project.clips.count, 4)
+        XCTAssertEqual(Array(model.project.clips.prefix(2)), base.clips)
+        XCTAssertEqual(model.project.clips[2].trimDuration.seconds, 3.2, accuracy: 1e-9, "selection order, exact range length")
+        XCTAssertEqual(model.project.clips[3].trimDuration.seconds, 2, accuracy: 0.05)
+        XCTAssertEqual(try persisted(base.id), model.project)
+        XCTAssertEqual(workspaceCount(), 0)
+        await assertOneHistoryEntry(model, kind: .add, base: base)
+    }
+
+    func testAddCancelInRangeStepChangesNothing() async throws {
+        let base = try seed()
+        let model = makeModel(base, fixtures: [try await fixture("ready", seconds: 2), try await fixture("long", seconds: 7)])
+        let run = Task { await model.addClips() }
+        try await rangeStep(model).cancel()
+        _ = await run.value
+        XCTAssertNil(model.editorMessage)
+        XCTAssertEqual(model.project, base)
+        XCTAssertEqual(try persisted(base.id), base)
+        XCTAssertFalse(model.canUndo)
+        XCTAssertFalse(model.isCommittingMutation)
+        let calls = await normalizer.calls
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
+    func testReplaceWithLongSourceUsesTheChosenRange() async throws {
+        let base = try seed(withFile: 1, withoutFile: 1)
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 9)], realNormalizer: AVFoundationWorkingMediaNormalizer())
+        model.select(base.clips[1].id)
+        await model.refreshAvailability()
+        let run = Task { await model.replaceSelectedClip() }
+        let step = try await rangeStep(model)
+        XCTAssertFalse(step.allowsSkip, "Replace has no skip")
+        step.center(at: 9)                          // the last 5 s
+        step.confirmCurrent()
+        let replacedID = await run.value
+        let newID = try XCTUnwrap(replacedID, "\(String(describing: model.editorMessage))")
+        XCTAssertEqual(model.project.clips.map(\.id), [base.clips[0].id, newID])
+        let replacement = try XCTUnwrap(model.project.clips.last)
+        XCTAssertTrue(replacement.trimDuration.isSameTime(as: .seconds(5)))
+        XCTAssertEqual(workspaceCount(), 0)
+        await assertOneHistoryEntry(model, kind: .replace, base: base)
+    }
+
+    func testReplaceCancelInRangeStepKeepsTheClip() async throws {
+        let base = try seed(withFile: 1, withoutFile: 1)
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 6)])
+        model.select(base.clips[1].id)
+        await model.refreshAvailability()
+        let run = Task { await model.replaceSelectedClip() }
+        try await rangeStep(model).cancel()
+        let replaced = await run.value
+        XCTAssertNil(replaced)
+        XCTAssertNil(model.editorMessage)
+        XCTAssertEqual(model.project, base, "the unavailable Clip stays as it was")
+        XCTAssertEqual(try persisted(base.id), base)
+        XCTAssertEqual(workspaceCount(), 0)
     }
 
     func testReplaceSingleCandidateRejectionKeepsTheClip() async throws {

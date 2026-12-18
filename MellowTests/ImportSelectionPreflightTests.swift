@@ -213,41 +213,49 @@ final class ImportSelectionPreflightTests: XCTestCase {
         XCTAssertEqual(outcome.notice, .shortItemsExcluded)
     }
 
-    func testAboveMaximumOnly() async throws {
+    /// ADR-058: a source above 5.0 s is accepted and waits for a range; it is never excluded and raises no notice.
+    func testAboveMaximumIsAcceptedForRangeSelection() async throws {
         let outcome = try await run([long, ready])
-        XCTAssertEqual(outcome.accepted.count, 1)
-        XCTAssertEqual(rejections(outcome), [.durationAboveMaximum])
-        XCTAssertEqual(outcome.notice, .longItemsExcluded)
+        XCTAssertEqual(outcome.accepted.count, 2)
+        XCTAssertTrue(outcome.excluded.isEmpty)
+        XCTAssertNil(outcome.notice)
+        XCTAssertEqual(outcome.rangeSelectionItems.map(\.candidate), [outcome.accepted[0].candidate])
     }
 
     func testBelowAndAboveInOneSelection() async throws {
         let outcome = try await run([short, ready, long])
-        XCTAssertEqual(outcome.accepted.count, 1)
-        XCTAssertEqual(categories(outcome), [.durationBelowMinimum, .durationAboveMaximum])
-        XCTAssertEqual(outcome.notice, .shortAndLongItemsExcluded)
+        XCTAssertEqual(outcome.accepted.count, 2)
+        XCTAssertEqual(categories(outcome), [.durationBelowMinimum])
+        XCTAssertEqual(outcome.notice, .shortItemsExcluded)
     }
 
-    func testAllDurationIneligibleLeavesEmptyAcceptedSetWithNotice() async throws {
+    func testAllBelowMinimumLeavesEmptyAcceptedSetWithNotice() async throws {
         let outcome = try await run([short, long, short])
-        XCTAssertTrue(outcome.accepted.isEmpty)
-        XCTAssertEqual(categories(outcome), [.durationBelowMinimum, .durationAboveMaximum, .durationBelowMinimum])
-        XCTAssertEqual(outcome.notice, .shortAndLongItemsExcluded)
+        XCTAssertEqual(outcome.accepted.map(\.requiresRangeSelection), [true])
+        XCTAssertEqual(categories(outcome), [.durationBelowMinimum, .durationBelowMinimum])
+        XCTAssertEqual(outcome.notice, .shortItemsExcluded)
+        let none = try await run([short, short])
+        XCTAssertTrue(none.accepted.isEmpty)
+        XCTAssertEqual(none.notice, .shortItemsExcluded)
     }
 
     func testEligibleIncludingNormalizationRequiredSurviveDurationFiltering() async throws {
         let list = [short, hdr, ready, long]
         let cands = await candidates(list)
         let outcome = try await preflight.run(cands, context: .multipleItems)
-        XCTAssertEqual(outcome.accepted.map(\.preparationPath), [.normalizeBuiltInToneMap(reasons: [.hdr(signals: [.hlgTransfer])]), .fastPathCopy])
-        XCTAssertEqual(outcome.notice, .shortAndLongItemsExcluded)
+        XCTAssertEqual(outcome.accepted.map(\.preparationPath), [
+            .normalizeBuiltInToneMap(reasons: [.hdr(signals: [.hlgTransfer])]), .fastPathCopy, .normalizeBuiltInToneMap(reasons: [.segment])
+        ])
+        XCTAssertEqual(outcome.notice, .shortItemsExcluded)
         // Exhaustive partition: every candidate lands in exactly one list, each list in input
         // order, and the stored verdict agrees with the path + duration it was built from.
         XCTAssertEqual(outcome.accepted.count + outcome.excluded.count, list.count)
-        XCTAssertEqual(outcome.accepted.map(\.candidate), [cands[1], cands[2]])
-        XCTAssertEqual(outcome.excluded.map(\.candidate), [cands[0], cands[3]])
+        XCTAssertEqual(outcome.accepted.map(\.candidate), [cands[1], cands[2], cands[3]])
+        XCTAssertEqual(outcome.excluded.map(\.candidate), [cands[0]])
         XCTAssertEqual(outcome.accepted.map(\.verdict), [
             .normalizationRequired(reasons: [.hdr(signals: [.hlgTransfer])], renderPath: .builtInToneMap, sourceDuration: time(1200, 600)),
-            .readyFastPath(sourceDuration: time(1200, 600))
+            .readyFastPath(sourceDuration: time(1200, 600)),
+            .normalizationRequired(reasons: [.segment], renderPath: .builtInToneMap, sourceDuration: time(3001, 600))
         ])
     }
 
@@ -390,21 +398,23 @@ final class ImportSelectionPreflightTests: XCTestCase {
     func testMultiItemNoticeMatrix() async throws {
         await assertNotice([ready, hdr], is: nil)
         await assertNotice([short, ready], is: .shortItemsExcluded)
-        await assertNotice([long, ready], is: .longItemsExcluded)
-        await assertNotice([short, long], is: .shortAndLongItemsExcluded)
+        // ADR-058: long sources are accepted (range step), never part of a notice.
+        await assertNotice([long, ready], is: nil)
+        await assertNotice([short, long], is: .shortItemsExcluded)
         await assertNotice([mp4, prores, ready], is: .invalidOrUnsupportedItemsExcluded)
         await assertNotice([landscape, ready], is: .nonPortraitItemsExcluded)
         await assertNotice([short, mp4, ready], is: .mixedItemsExcluded)
-        await assertNotice([long, landscape], is: .mixedItemsExcluded)
+        await assertNotice([long, landscape], is: .nonPortraitItemsExcluded)
         await assertNotice([unknownCodec, square, ready], is: .mixedItemsExcluded)
         await assertNotice([short, long, mp4, landscape, ready], is: .mixedItemsExcluded)
+        await assertNotice([short, short, long], is: .shortItemsExcluded)
     }
 
     func testSingleCandidateNoticeMatrix() async throws {
         await assertNotice([ready], .singleCandidate, is: nil)
         await assertNotice([hdr], .singleCandidate, is: nil)
         await assertNotice([short], .singleCandidate, is: .candidateBelowMinimum)
-        await assertNotice([long], .singleCandidate, is: .candidateAboveMaximum)
+        await assertNotice([long], .singleCandidate, is: nil)
         await assertNotice([mp4], .singleCandidate, is: .candidateInvalidOrUnsupported)
         await assertNotice([unreadable], .singleCandidate, is: .candidateInvalidOrUnsupported)
         await assertNotice([prores], .singleCandidate, is: .candidateInvalidOrUnsupported)

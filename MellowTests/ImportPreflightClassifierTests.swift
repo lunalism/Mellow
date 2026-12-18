@@ -72,11 +72,17 @@ final class ImportPreflightClassifierTests: XCTestCase {
         assertRejected(facts(duration: .exact(time(44_099, 44_100))), .durationBelowMinimum)
     }
 
-    func testAboveMaximumIsRejectedWithoutFrameTolerance() {
-        assertRejected(facts(duration: .exact(time(3001, 600))), .durationAboveMaximum) // one tick above 5.0
-        assertRejected(facts(duration: .exact(time(151, 30))), .durationAboveMaximum)   // 5.033… (the old +1-frame tolerance)
-        assertRejected(facts(duration: .exact(time(3020, 600))), .durationAboveMaximum)
-        assertRejected(facts(duration: .exact(time(6, 1))), .durationAboveMaximum)
+    /// ADR-058 (supersedes the ADR-042 upper bound): above 5.0 s — by one tick or by an hour — the source is accepted and
+    /// needs a range (`.segment`, last); exactly 5.0 s stays a whole fast-path import. Never a frame tolerance.
+    func testAboveMaximumNeedsARangeWithoutFrameTolerance() {
+        XCTAssertEqual(verdict(facts(duration: .exact(time(3000, 600)))), .readyFastPath(sourceDuration: time(3000, 600)))
+        for t in [time(3001, 600), time(151, 30), time(3020, 600), time(6, 1), time(3_600, 1)] {
+            guard case .normalizationRequired(let reasons, _, let d) = verdict(facts(duration: .exact(t))) else { return XCTFail("\(t)") }
+            XCTAssertEqual(reasons, [.segment], "\(t)")
+            XCTAssertEqual(d, t, "the verdict carries the whole source duration")
+        }
+        guard case .normalizationRequired(let reasons, _, _) = verdict(facts(duration: .exact(time(6, 1)), fps: 60)) else { return XCTFail() }
+        XCTAssertEqual(reasons.last, .segment, "segment is the last reason")
     }
 
     func testZeroNegativeAndInvalidDurationsAreInvalid() {
@@ -102,8 +108,9 @@ final class ImportPreflightClassifierTests: XCTestCase {
     func testDurationWinsOverEveryLaterFailure() {
         var f = everythingWrongLater; f.duration = .exact(time(240, 600))
         assertRejected(f, .durationBelowMinimum)
+        // ADR-058: a long duration is no longer a rejection, so the next gate decides.
         f.duration = .exact(time(6, 1)); f.isReadable = false; f.hasProtectedContent = true
-        assertRejected(f, .durationAboveMaximum)
+        assertRejected(f, .unreadable)
         f.duration = .invalid
         assertRejected(f, .invalidDuration)
     }
@@ -362,7 +369,8 @@ final class ImportPreflightClassifierTests: XCTestCase {
     }
 
     func testEarlierGatesStillWinOverRasterFeasibility() {
-        assertRejected(facts(duration: .exact(time(6, 1)), natural: (1080, 1081)), .durationAboveMaximum)
+        // ADR-058: a long source is not exempt from the raster gate (no longer rejected by duration first).
+        assertRejected(facts(duration: .exact(time(6, 1)), natural: (1080, 1081)), .unsupportedWorkingRaster(presentationWidth: 1080, presentationHeight: 1081))
         assertRejected(facts(protected: true, natural: (1080, 1081)), .protectedContent)
         assertRejected(facts(container: .isoBaseMedia(brands: ["mp42"]), natural: (1080, 1081)), .unsupportedContainer(.isoBaseMedia(brands: ["mp42"])))
         assertRejected(facts(codec: .unsupported(fourCC: "apch"), natural: (1080, 1081)), .unsupportedCodec(.unsupported(fourCC: "apch")))

@@ -760,6 +760,7 @@ final class WorkingMediaNormalizerTests: XCTestCase {
             case .frameRate: kinds.append("frameRate")
             case .audioTranscode: kinds.append("audioTranscode")
             case .raster: kinds.append("raster")
+            case .segment: kinds.append("segment")
             }
         }
         XCTAssertEqual(kinds, ["hdr", "frameRate", "raster"], "all three video reasons, in canonical order: \(plan.reasons)")

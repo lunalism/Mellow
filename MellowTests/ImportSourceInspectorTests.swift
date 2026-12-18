@@ -269,7 +269,10 @@ final class ImportSourceInspectorTests: XCTestCase {
         XCTAssertEqual(short.duration, .exact(try MediaTime(value: 240, timescale: 600)))
         XCTAssertEqual(ImportPreflightClassifier.classify(short), .rejected(.durationBelowMinimum))
         let long = try await inspector.inspect(url: try await write(Fixture(frames: 160, name: "long")))   // 3200/600 = 5.333 s
-        XCTAssertEqual(ImportPreflightClassifier.classify(long), .rejected(.durationAboveMaximum))
+        // ADR-058: longer than 5.0 s needs a range.
+        guard case .normalizationRequired(let reasons, _, let d) = ImportPreflightClassifier.classify(long) else { return XCTFail() }
+        XCTAssertEqual(reasons.last, .segment)
+        XCTAssertEqual(d, try MediaTime(value: 3200, timescale: 600))
     }
 
     func testRasterAndFrameRateFactsProduceNormalizationReasons() async throws {

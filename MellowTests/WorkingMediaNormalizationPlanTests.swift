@@ -488,9 +488,13 @@ final class WorkingMediaNormalizationPlanTests: XCTestCase {
             let plan = try await plan(facts(duration: duration, fps: 60))
             XCTAssertEqual(plan.sourceDuration, duration)
         }
-        for duration in [time(599, 600), time(3001, 600), time(151, 30)] {
+        let belowMinimum = try await outcome(facts(duration: time(599, 600), fps: 60))
+        XCTAssertTrue(belowMinimum.accepted.isEmpty)
+        // ADR-058: above 5.0 s is accepted but has no plan until a range is chosen.
+        for duration in [time(3001, 600), time(151, 30)] {
             let result = try await outcome(facts(duration: duration, fps: 60))
-            XCTAssertTrue(result.accepted.isEmpty, "\(duration)")
+            XCTAssertEqual(result.accepted.map(\.requiresRangeSelection), [true], "\(duration)")
+            XCTAssertThrowsError(try WorkingMediaPlanBuilder.plan(for: result.accepted[0]), "\(duration)")
         }
         // The +1/30 s window applies to normalization output only, never to the source.
         let atMaximum = try await plan(facts(duration: time(5, 1), fps: 60))
@@ -605,9 +609,22 @@ final class WorkingMediaNormalizationPlanTests: XCTestCase {
 
     func testRejectedFactsCannotBecomeAPlan() {
         let path = ImportPreparationPath.normalizeBuiltInToneMap(reasons: [.frameRate(nominal: 60)])
-        let tooLong = facts(duration: time(6, 1), fps: 60)
-        assertPlanError(.rejectedByPreflight(.durationAboveMaximum)) {
-            try WorkingMediaPlanBuilder.plan(preparationPath: path, facts: tooLong, sourceDuration: self.time(6, 1))
+        // ADR-058: a long source's path must carry `.segment`, and a `.segment` path needs a range.
+        let long = facts(duration: time(6, 1), fps: 60)
+        assertPlanError(.preflightMismatch) {
+            try WorkingMediaPlanBuilder.plan(preparationPath: path, facts: long, sourceDuration: self.time(6, 1))
+        }
+        let longPath = ImportPreparationPath.normalizeBuiltInToneMap(reasons: [.frameRate(nominal: 60), .segment])
+        assertPlanError(.segmentMismatch) {
+            try WorkingMediaPlanBuilder.plan(preparationPath: longPath, facts: long, sourceDuration: self.time(6, 1))
+        }
+        assertPlanError(.segmentMismatch) {
+            try WorkingMediaPlanBuilder.plan(preparationPath: longPath, facts: long, sourceDuration: self.time(6, 1),
+                                             segment: try ImportSourceSegment(start: .seconds(3), duration: .seconds(4), within: .seconds(10)))   // ends at 7 s of a 6 s source
+        }
+        assertPlanError(.segmentMismatch) {
+            try WorkingMediaPlanBuilder.plan(preparationPath: path, facts: self.facts(fps: 60), sourceDuration: self.time(1200, 600),
+                                             segment: try ImportSourceSegment(start: .zero, duration: .seconds(1), within: .seconds(2)))
         }
         assertPlanError(.rejectedByPreflight(.nonPortraitPresentation(.landscape))) {
             try WorkingMediaPlanBuilder.plan(preparationPath: path, facts: self.facts(natural: (1920, 1080), fps: 60), sourceDuration: self.time(1200, 600))

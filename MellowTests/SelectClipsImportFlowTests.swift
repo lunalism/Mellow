@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SwiftData
 import XCTest
@@ -102,6 +103,74 @@ final class SelectClipsImportFlowTests: XCTestCase {
         guard case .normalizationRequired = ImportPreflightClassifier.classify(fast) else { return XCTFail("\(ImportPreflightClassifier.classify(fast))") }
     }
 
+    // MARK: - ADR-058 range step
+
+    func testLongSourceImportsOnlyTheChosenRangeInSelectionOrder() async throws {
+        // 7 s (long) + 2 s, real normalizer: the long one becomes exactly its 1.5–6.5 s range, first in order.
+        let model = makeModel([try await fixture("long", seconds: 7), try await fixture("ready", seconds: 2)],
+                              realNormalizer: AVFoundationWorkingMediaNormalizer())
+        let run = Task { await model.runSelectClips(.fresh) }
+        let step = try await rangeStep(model)
+        XCTAssertEqual(step.count, 1, "only the long source is asked about")
+        XCTAssertTrue(step.isLast)
+        XCTAssertEqual(step.draft.start, 0)
+        XCTAssertEqual(step.draft.end, 5, "initially the first 5 s")
+        XCTAssertNil(model.compositionMessage)
+        XCTAssertTrue(try savedProjects().isEmpty, "nothing before 완료")
+        step.shift(toStart: 1.5)
+        step.confirmCurrent()
+        await run.value
+        XCTAssertNil(model.compositionMessage, "\(String(describing: model.compositionMessage))")
+        let project = try XCTUnwrap(try savedProjects().first)
+        XCTAssertEqual(project.clips.count, 2)
+        let cut = project.clips[0]
+        XCTAssertTrue(cut.trimDuration.isSameTime(as: .seconds(5)), "the Clip plays the range: \(cut.trimDuration)")
+        XCTAssertEqual(cut.trimStart, .zero)
+        XCTAssertFalse(cut.sourceDuration < cut.trimDuration)
+        XCTAssertLessThan(cut.sourceDuration.seconds, 5 + 1.0 / 30 + 1e-9, "the working file holds only the range (≤ 1/30 s padding)")
+        let media = AVURLAsset(url: await store.url(for: cut.mediaRelativePath))
+        let duration = try await media.load(.duration)
+        XCTAssertEqual(duration.seconds, 5, accuracy: 1.0 / 30 + 0.001)
+        XCTAssertEqual(project.clips[1].trimDuration.seconds, 2, accuracy: 0.05)
+        XCTAssertEqual(workspaceCount(), 0, "no copy of the long source stays behind")
+    }
+
+    func testCancelInRangeStepCreatesNothing() async throws {
+        let model = makeModel([try await fixture("ready", seconds: 2), try await fixture("long", seconds: 7)])
+        let run = Task { await model.runSelectClips(.fresh) }
+        let step = try await rangeStep(model)
+        step.cancel()
+        await run.value
+        XCTAssertNil(model.compositionMessage, "cancel shows nothing")
+        XCTAssertTrue(try savedProjects().isEmpty, "no partial project from the short item")
+        let calls = await normalizer.calls
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(workspaceCount(), 0)
+        XCTAssertTrue(committed.isEmpty)
+    }
+
+    func testSingleLongSourceHasNoSkip() async throws {
+        let model = makeModel([try await fixture("long", seconds: 6)])
+        let run = Task { await model.runSelectClips(.fresh) }
+        let step = try await rangeStep(model)
+        XCTAssertFalse(step.allowsSkip)
+        step.cancel()
+        await run.value
+        XCTAssertTrue(try savedProjects().isEmpty)
+    }
+
+    func testRouteRemovalDuringRangeStepCreatesNothing() async throws {
+        let model = makeModel([try await fixture("long", seconds: 6)])
+        let run = Task { await model.runSelectClips(.fresh) }
+        _ = try await rangeStep(model)
+        routeLive = false
+        model.originatingRouteRemoved()
+        await run.value
+        XCTAssertNil(model.rangeSelection)
+        XCTAssertTrue(try savedProjects().isEmpty)
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
     func testInclusiveDurationBoundariesAreAccepted() async throws {
         let model = makeModel([try await fixture("one", seconds: 1), try await fixture("five", seconds: 5)])
         await model.runSelectClips(.fresh)
@@ -154,10 +223,23 @@ final class SelectClipsImportFlowTests: XCTestCase {
         XCTAssertEqual(committed.count, 1)
     }
 
+    /// Waits for the operation's range step (ADR-058).
+    private func rangeStep(_ model: ProjectsEntryModel) async throws -> ImportRangeSelectionSession {
+        let shown = await eventually { model.rangeSelection != nil }
+        XCTAssertTrue(shown, "the range step appears")
+        return try XCTUnwrap(model.rangeSelection)
+    }
+
     func testAllExcludedCreatesNothing() async throws {
+        // ADR-058: the long source asks for a range; skipping it leaves only the excluded short one.
         let multi = makeModel([try await fixture("short", seconds: 0.5), try await fixture("long", seconds: 7)])
-        await multi.runSelectClips(.fresh)
-        XCTAssertEqual(multi.compositionMessage, .selectionNotice(.shortAndLongItemsExcluded))
+        let run = Task { await multi.runSelectClips(.fresh) }
+        let step = try await rangeStep(multi)
+        XCTAssertTrue(step.allowsSkip)
+        step.skipCurrent()
+        await run.value
+        XCTAssertNil(multi.rangeSelection)
+        XCTAssertEqual(multi.compositionMessage, .selectionNotice(.shortItemsExcluded))
         let single = makeModel([try await fixture("short1", seconds: 0.5)])
         await single.runSelectClips(.fresh)
         XCTAssertEqual(single.compositionMessage, .selectionNotice(.candidateBelowMinimum))

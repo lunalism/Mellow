@@ -2874,13 +2874,22 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(tooLong.otherElements["projectEditor"].waitForExistence(timeout: 5))
         XCTAssertTrue(tooLong.buttons["editorClip-3"].waitForExistence(timeout: 2))
         tooLong.buttons["addClips"].tap()
-        XCTAssertTrue(tooLong.alerts["영상이 너무 길어요"].waitForExistence(timeout: 10))
-        XCTAssertTrue(tooLong.alerts.staticTexts["5초 이하의 영상을 선택해주세요."].exists)
-        tooLong.alerts.buttons["확인"].tap()
+        // ADR-058: a 7 s source opens the range step (first 5 s); `취소` drops it with no change and no message.
+        XCTAssertTrue(tooLong.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        XCTAssertEqual(tooLong.staticTexts["rangeTitle"].label, "구간 선택")
+        XCTAssertEqual(tooLong.staticTexts["rangeProgress"].label, "원본 0:07.0", "one long video shows its length")
+        XCTAssertEqual(tooLong.staticTexts["rangeTimes"].label, "0:00.0 – 0:05.0")
+        XCTAssertEqual(tooLong.staticTexts["rangeLength"].label, "선택 5.0초")
+        XCTAssertEqual(tooLong.buttons["rangeConfirm"].label, "완료")
+        XCTAssertFalse(tooLong.buttons["rangeSkip"].exists, "a single video has no skip")
+        XCTAssertFalse(tooLong.buttons["rangeBack"].exists)
+        try auditAndCapture(tooLong, name: "Range step single")
+        tooLong.buttons["rangeCancel"].tap()
+        XCTAssertTrue(tooLong.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(tooLong.alerts.firstMatch.exists, "cancel is silent")
         XCTAssertFalse(tooLong.buttons["editorClip-4"].exists)
         assertProjectTotal(tooLong, "6.0s")
         XCTAssertFalse(tooLong.buttons["editorUndo"].isEnabled)
-        try auditAndCapture(tooLong, name: "editor-add-not-ready")
 
         tooLong.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tooLong.otherElements["cameraShell"].waitForExistence(timeout: 5))
@@ -3630,13 +3639,23 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(tooLong.buttons["editorClip-3"].waitForExistence(timeout: 2))
         tooLong.buttons["editorClip-2"].tap()
         tooLong.buttons["replaceSelectedClip"].tap()
-        XCTAssertTrue(tooLong.alerts["영상이 너무 길어요"].waitForExistence(timeout: 10))
-        XCTAssertTrue(tooLong.alerts.staticTexts["5초 이하의 영상을 선택해주세요."].exists)
-        tooLong.alerts.buttons["확인"].tap()
+        // ADR-058: Replace with a 7 s source opens the range step without `건너뛰기`; `취소` keeps the Clip as it was.
+        XCTAssertTrue(tooLong.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        XCTAssertFalse(tooLong.buttons["rangeSkip"].exists, "Replace has no skip")
+        tooLong.buttons["rangeCancel"].tap()
+        XCTAssertTrue(tooLong.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(tooLong.alerts.firstMatch.exists, "cancel is silent")
         expectLabel(tooLong.buttons["editorClip-2"], "Clip 2 of 3, 3.0s, unavailable")
         assertClipDurations(tooLong, ["2.0s", "3.0s", "1.0s"])
         XCTAssertFalse(tooLong.buttons["editorUndo"].isEnabled)
-        expectUnavailableShell(tooLong, present: true, "after non-ready")
+        expectUnavailableShell(tooLong, present: true, "after cancel")
+        // `완료` replaces the Clip with the chosen 5 s, in the same slot.
+        tooLong.buttons["replaceSelectedClip"].tap()
+        XCTAssertTrue(tooLong.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        tooLong.buttons["rangeConfirm"].tap()
+        expectLabel(tooLong.buttons["editorClip-2"], "Clip 2 of 3, 5.0s")
+        assertClipDurations(tooLong, ["2.0s", "5.0s", "1.0s"])
+        XCTAssertTrue(tooLong.buttons["editorUndo"].isEnabled)
 
         tooLong.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tooLong.otherElements["cameraShell"].waitForExistence(timeout: 5))
@@ -4237,27 +4256,118 @@ final class MellowUITests: XCTestCase {
         backToCamera(in: app)
     }
 
+    /// ADR-058: Select Clips with a 7 s video asks for its range. `취소` creates nothing (no message); `완료` creates the
+    /// Project with only the chosen 5 s.
     @MainActor
-    func testSelectClipsRequiresPreparationShowsMessageWithoutProject() throws {
+    func testSelectClipsLongVideoAsksForRange() throws {
         let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=tooLong"])
         app.launch()
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
         app.buttons["startNewProject"].tap()
-
-        let alert = app.alerts["영상이 너무 길어요"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 20))
-        XCTAssertTrue(alert.staticTexts["5초 이하의 영상을 선택해주세요."].exists)
-        try auditAndCapture(app, name: "Select Clips Requires Preparation")
-        alert.buttons["확인"].tap()
-        XCTAssertFalse(alert.waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.staticTexts["rangeProgress"].label, "원본 0:07.0")
+        app.buttons["rangeCancel"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists, "cancel is silent")
         XCTAssertTrue(app.navigationBars["프로젝트"].exists)
         XCTAssertTrue(app.buttons["startNewProject"].isEnabled, "retry possible")
         XCTAssertFalse(app.buttons["loadExistingProject"].isEnabled, "no Project created")
+
+        app.buttons["startNewProject"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        // The overview's right end: the last 5 s (2.0–7.0 s).
+        app.descendants(matching: .any)["rangeOverview"].coordinate(withNormalizedOffset: CGVector(dx: 0.999, dy: 0.5)).tap()
+        XCTAssertEqual(app.staticTexts["rangeTimes"].label, "0:02.0 – 0:07.0")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 30))
+        assertClipDurations(app, ["5.0s"])
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled, "the Project was created")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
-        openProjects(in: app)
-        XCTAssertTrue(app.staticTexts["emptyRecent"].waitForExistence(timeout: 3))
-        backToCamera(in: app)
+        removeProjects(in: app)
+    }
+
+    /// ADR-058 mixed batch (30 s + 4 s + 126 s): only the two long videos are asked about (`긴 영상 k / 2`), `이전` keeps
+    /// the earlier draft, and the three Clips arrive in picker order as one history entry.
+    @MainActor
+    func testRangeStepMixedBatchKeepsOrderAndDrafts() throws {
+        let app = legacyRecentApp(addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        XCTAssertEqual(app.staticTexts["rangeProgress"].label, "긴 영상 1 / 2")
+        XCTAssertEqual(app.staticTexts["rangeSourceLength"].value as? String, "0:30.0")
+        XCTAssertEqual(app.buttons["rangeConfirm"].label, "다음")
+        XCTAssertTrue(app.buttons["rangeSkip"].exists, "a multi-item selection can skip")
+        XCTAssertFalse(app.buttons["rangeBack"].exists)
+        let overview = app.descendants(matching: .any)["rangeOverview"]
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 14.5 / 30, dy: 0.5)).tap()
+        XCTAssertEqual(app.staticTexts["rangeLength"].label, "선택 5.0초", "moving keeps the length")
+        let firstRange = app.staticTexts["rangeTimes"].label
+        XCTAssertTrue(firstRange.hasPrefix("0:1"), "moved into the middle: \(firstRange)")
+        try auditAndCapture(app, name: "Range step 1 of 2")
+
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 2 / 2"))
+        XCTAssertEqual(app.staticTexts["rangeSourceLength"].value as? String, "2:06.0")
+        XCTAssertEqual(app.staticTexts["rangeTimes"].label, "0:00.0 – 0:05.0", "each long video starts at its first 5 s")
+        XCTAssertEqual(app.buttons["rangeConfirm"].label, "완료")
+        XCTAssertTrue(app.buttons["rangeBack"].exists)
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.999, dy: 0.5)).tap()
+        XCTAssertEqual(app.staticTexts["rangeTimes"].label, "2:01.0 – 2:06.0")
+        try auditAndCapture(app, name: "Range step 2 of 2")
+
+        app.buttons["rangeBack"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 1 / 2"))
+        XCTAssertEqual(app.staticTexts["rangeTimes"].label, firstRange, "the earlier draft is kept")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 2 / 2"))
+        XCTAssertEqual(app.staticTexts["rangeTimes"].label, "2:01.0 – 2:06.0", "and so is the later one")
+        app.buttons["rangeConfirm"].tap()
+
+        XCTAssertTrue(app.buttons["editorClip-6"].waitForExistence(timeout: 90))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        for (index, duration) in [(4, "5.0s"), (5, "4.0s"), (6, "5.0s")] {
+            let parts = app.buttons["editorClip-\(index)"].label.components(separatedBy: ", ")
+            XCTAssertEqual(parts.count >= 2 ? parts[1] : "", duration, "Clip \(index) in picker order")
+        }
+        assertProjectTotal(app, "20.0s", "6.0 s + 5 + 4 + 5")
+        app.buttons["editorUndo"].tap()
+        XCTAssertTrue(app.buttons["editorClip-4"].waitForNonExistence(timeout: 5), "one Undo removes the whole Add")
+        assertProjectTotal(app, "6.0s")
+    }
+
+    /// ADR-058 range step in English (real catalog lookup): copy, no Korean leak, screenshot.
+    @MainActor
+    func testRangeStepInEnglish() throws {
+        let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        XCTAssertEqual(app.staticTexts["rangeTitle"].label, "Select Range")
+        XCTAssertEqual(app.staticTexts["rangeProgress"].label, "Long Video 1 of 2")
+        XCTAssertEqual(app.staticTexts["rangeLength"].label, "5.0s Selected")
+        XCTAssertEqual(app.buttons["rangeConfirm"].label, "Next")
+        XCTAssertEqual(app.buttons["rangeSkip"].label, "Skip")
+        XCTAssertTrue(app.staticTexts["Full Video"].exists)
+        XCTAssertTrue(app.staticTexts["Select 1 to 5 seconds"].exists)
+        assertNoLanguageLeak(app, Self.english, screen: "Range step")
+        try auditAndCapture(app, name: "Range step en 1 of 2")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("Long Video 2 of 2"))
+        XCTAssertEqual(app.buttons["rangeConfirm"].label, "Done")
+        XCTAssertEqual(app.buttons["rangeBack"].label, "Previous Video")
+        assertNoLanguageLeak(app, Self.english, screen: "Range step 2")
+        try auditAndCapture(app, name: "Range step en 2 of 2")
+        app.buttons["rangeCancel"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorClip-4"].exists, "cancel drops the whole batch, the 4 s item included")
     }
 
     @MainActor
@@ -5100,5 +5210,13 @@ final class MellowUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+private extension XCUIElement {
+    /// Waits until the element's label is `expected` (ADR-058 range step progress text).
+    func waitForLabel(_ expected: String, timeout: TimeInterval = 5) -> Bool {
+        let matched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", expected), object: self)
+        return XCTWaiter.wait(for: [matched], timeout: timeout) == .completed
     }
 }
