@@ -891,3 +891,79 @@ final class EditorPreviewAudioTests: XCTestCase {
         XCTAssertEqual(engine.playbackEnds.last, .some(nil), "repeat off: plays on through the Project")
     }
 }
+
+#if DEBUG
+// MARK: - EXPERIMENT (experiment/live-audio-gain): Option A taps rendered by AVFoundation
+
+extension ProjectAudioRenderTests {
+    /// The persistent-tap mix, rendered offline, matches the committed mix of the same levels — including a level
+    /// raised from a committed 0 and music fades / crossfade — and a level change reaches the output without a new mix.
+    @MainActor func testTapRigRendersTheCommittedMixLevels() async throws {
+        for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
+        let track = "a-little-moment"
+        // 660 Hz music under the 440 Hz Clip tone: the 50 ms RMS window has whole cycles of both, so the sum's RMS does
+        // not depend on their relative phase (the tap path may shift a track by a few samples).
+        let built = try await builder(music: [track: try tone(seconds: 4, amplitude: 0.3, frequency: 660)]).build(request(clips, music: track))
+        XCTAssertEqual(built.audio.musicTrackIDs.count, 2)
+
+        let committed = PreviewAudioLevels(clipVolumes: [clips[0].id: 0, clips[1].id: 40, clips[2].id: 100], musicVolume: 40)
+        let rig = try XCTUnwrap(LiveAudioRig(layout: built.audio, levels: committed))
+        let reference = try await render(built, mix: built.audioMix(levels: committed))
+        let tapped = try await render(built, mix: rig.mix)
+        for t in [0.5, 1.5, 2.5, 3.0, 3.5, 4.5, 5.5] {
+            XCTAssertEqual(rms(tapped, at: t), rms(reference, at: t), accuracy: 0.01 * rms(reference, at: t) + 2e-4, "t = \(t)")
+        }
+
+        // Live: Clip 1 from its committed 0 to 100 %, music to 100 % — sent to the taps, the same mix object.
+        let live = PreviewAudioLevels(clipVolumes: [clips[0].id: 100, clips[1].id: 40, clips[2].id: 100], musicVolume: 100)
+        rig.apply(live)
+        let expected = try await render(built, mix: built.audioMix(levels: live))
+        let raised = try await render(built, mix: rig.mix)
+        XCTAssertGreaterThan(rms(raised, at: 0.5), 0.05, "a committed 0 can be raised")
+        for t in [0.5, 1.5, 2.5, 3.0, 4.5, 5.5] {
+            XCTAssertEqual(rms(raised, at: t), rms(expected, at: t), accuracy: 0.01 * rms(expected, at: t) + 2e-4, "live t = \(t)")
+        }
+    }
+
+    /// The taps add no time offset (A/V sync): the tapped original-sound track lines up with the untapped one.
+    @MainActor func testTapRigAddsNoTimeOffset() async throws {
+        for name in ["a", "b"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1)]
+        let built = try await builder().build(request(clips))
+        let levels = PreviewAudioLevels(clipVolumes: [clips[0].id: 100, clips[1].id: 100])
+        let rig = try XCTUnwrap(LiveAudioRig(layout: built.audio, levels: levels))
+        let reference = try await render(built, mix: nil)
+        let tapped = try await render(built, mix: rig.mix)
+        // Left channel around 1 s; best lag in ±200 samples.
+        let centre = 48_000, window = 4_800
+        var best = (lag: 0, error: Double.infinity)
+        for lag in -200...200 {
+            var error = 0.0
+            for i in stride(from: centre - window, to: centre + window, by: 1) {
+                let d = Double(tapped[(i + lag) * 2]) - Double(reference[i * 2])
+                error += d * d
+            }
+            if error < best.error { best = (lag, error) }
+        }
+        print("tap lag samples: \(best.lag)")
+        XCTAssertEqual(best.lag, 0, "no offset introduced by the tap")
+    }
+
+    private func tone(seconds: Double, amplitude: Float, frequency: Double) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tone-\(UUID().uuidString).caf")
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000.0, AVNumberOfChannelsKey: 2,
+                                       AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]
+        let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let frames = AVAudioFrameCount(seconds * 48_000)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
+        buffer.frameLength = frames
+        for channel in 0..<2 {
+            let samples = buffer.floatChannelData![channel]
+            for i in 0..<Int(frames) { samples[i] = amplitude * Float(sin(2 * Double.pi * frequency * Double(i) / 48_000)) }
+        }
+        try file.write(from: buffer)
+        return url
+    }
+}
+#endif
