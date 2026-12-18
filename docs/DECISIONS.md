@@ -5525,6 +5525,8 @@ ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고
 - Photos 원본은 바꾸지 않는다; PhotosPicker가 전송한 전체 파일의 임시 복사본은 기존과 같이 Operation 동안만 존재하는 Transient이며(ADR-042 Clarification, ADR-050) 구간 단계가 끝나면 Workspace와 함께 정리된다.
 - Reserve, Preflight, Retry, Orphan 정리는 그대로다; Storage Estimate는 구간 길이를 기준으로 한다.
 - Filmstrip 이미지는 보이는 칸만 작게 비동기로 만들고 칸이 사라지면 취소하며 최대 80장만 유지한다(수 분짜리 4K 원본도 전체를 Decode하지 않는다).
+- 2026-12-18 보완(iPhone 12 C3에서 발견된 결함, 소유자 승인): Filmstrip 요청과 결과는 원본 ID와 칸 번호로 묶고 다른 원본의 늦은 결과는 버린다; 선택 구간 안 칸부터 동시에 최대 2개만 만들고(재생 중 1개, 끄는 중 0개) 실패는 제한된 횟수만 다시 시도한다; 칸의 시간 범위 안 Frame만 받아들이고 Keyframe만으로 부족하면 정확한 Frame을 뽑는다; 빈 칸은 성공으로 세지 않는다.
+- 끄는 동안의 미리보기는 구간 안쪽으로만 허용 오차가 있는 빠른 Seek이고 손을 떼면 정확한 Frame으로 맞춘다; 이 최적화는 미리보기와 Thumbnail에만 적용되며 구간 자르기 · 품질 · Normalization · 소리 동기는 바뀌지 않는다.
 - 고른 구간만 Working Media로 만든다: 긴 Source는 언제나 `segment` Normalization 이유(항상 마지막)를 갖고 Re-encode로 자르며 Fast-path 복사는 없다; 전체 영상을 Normalize하지 않고 원본 경로는 저장하지 않는다; 기존 Preparation Pipeline을 그대로 쓴다.
 - Keyframe이 아닌 위치에서도 정확히 자른다: Video는 구간 시작 1초 전부터 읽어 구간 시작에 화면에 보이던 Frame부터 원본 Frame 시각(가변 Frame Rate 포함)을 따라 그리고, Audio는 구간만 Decode한 뒤 AAC-LC로 다시 Encode한다(AAC 원본도 Passthrough하지 않으므로 Priming / Packet 경계 문제가 없다).
 - Track Offset, 짧은 마지막 Frame, Rotation은 기존 Normalizer 규칙을 그대로 따른다.
@@ -5549,6 +5551,7 @@ ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고
 ## Pending
 
 - iPhone 12 실기기 검증(실제 긴 여행 영상, 4K / HDR / 가변 Frame Rate 원본, Filmstrip 반응, 저장 공간)은 아직 하지 않았다.
+- 2026-12-18: 깨끗한 설치 뒤 소유자 여행 영상(HEVC Main 10 HLG, 가변 Frame Rate)으로 시작한 C3에서 Filmstrip 빈 칸과 재생 반응 지연이 발견되어 C3를 멈췄다; 원인 수정과 DEBUG 측정은 구현되었고 기기 측정 · 확인이 남았다(ROADMAP).
 
 # ADR-059 — Three-Stage Video Editing, Sound Editing and Final Review Workflow
 
