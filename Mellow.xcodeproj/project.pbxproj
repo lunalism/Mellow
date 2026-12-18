@@ -163,6 +163,7 @@
 		000000000000000000000297 /* PreviewComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000197 /* PreviewComposition.swift */; };
 		000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000198 /* VideoCompositionBuilder.swift */; };
 		000000000000000000002913 /* ProjectAudioComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001913 /* ProjectAudioComposition.swift */; };
+		0000000000000000000029a0 /* LiveAudioExperiment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000019a0 /* LiveAudioExperiment.swift */; };
 		000000000000000000002912 /* ProjectAudioMixPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001912 /* ProjectAudioMixPlan.swift */; };
 		000000000000000000002911 /* BundledMusicCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001911 /* BundledMusicCatalog.swift */; };
 		000000000000000000002905 /* ClipCaptionLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001905 /* ClipCaptionLayout.swift */; };
@@ -184,6 +185,7 @@
 		00000000000000000000290B /* ClipCaptionFontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190B /* ClipCaptionFontTests.swift */; };
 		00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190C /* ClipCaptionOpacityTests.swift */; };
 		000000000000000000002916 /* ProjectAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001916 /* ProjectAudioTests.swift */; };
+		0000000000000000000029a1 /* LiveAudioExperimentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000019a1 /* LiveAudioExperimentTests.swift */; };
 		000000000000000000002917 /* ImportRangeSegmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001917 /* ImportRangeSegmentTests.swift */; };
 		00000000000000000000291e /* EditorStageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191e /* EditorStageTests.swift */; };
 		000000000000000000002921 /* RangePreviewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001921 /* RangePreviewControllerTests.swift */; };
@@ -373,6 +375,7 @@
 		000000000000000000000197 /* PreviewComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewComposition.swift; sourceTree = "<group>"; };
 		000000000000000000000198 /* VideoCompositionBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCompositionBuilder.swift; sourceTree = "<group>"; };
 		000000000000000000001913 /* ProjectAudioComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioComposition.swift; sourceTree = "<group>"; };
+		0000000000000000000019a0 /* LiveAudioExperiment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioExperiment.swift; sourceTree = "<group>"; };
 		000000000000000000001912 /* ProjectAudioMixPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioMixPlan.swift; sourceTree = "<group>"; };
 		000000000000000000001911 /* BundledMusicCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledMusicCatalog.swift; sourceTree = "<group>"; };
 		000000000000000000001905 /* ClipCaptionLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionLayout.swift; sourceTree = "<group>"; };
@@ -394,6 +397,7 @@
 		00000000000000000000190B /* ClipCaptionFontTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionFontTests.swift; sourceTree = "<group>"; };
 		00000000000000000000190C /* ClipCaptionOpacityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionOpacityTests.swift; sourceTree = "<group>"; };
 		000000000000000000001916 /* ProjectAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioTests.swift; sourceTree = "<group>"; };
+		0000000000000000000019a1 /* LiveAudioExperimentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioExperimentTests.swift; sourceTree = "<group>"; };
 		000000000000000000001917 /* ImportRangeSegmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRangeSegmentTests.swift; sourceTree = "<group>"; };
 		00000000000000000000191e /* EditorStageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorStageTests.swift; sourceTree = "<group>"; };
 		000000000000000000001921 /* RangePreviewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RangePreviewControllerTests.swift; sourceTree = "<group>"; };
@@ -479,6 +483,7 @@
 				00000000000000000000190B /* ClipCaptionFontTests.swift */,
 				00000000000000000000190C /* ClipCaptionOpacityTests.swift */,
 				000000000000000000001916 /* ProjectAudioTests.swift */,
+				0000000000000000000019a1 /* LiveAudioExperimentTests.swift */,
 				000000000000000000001917 /* ImportRangeSegmentTests.swift */,
 				00000000000000000000191e /* EditorStageTests.swift */,
 				000000000000000000001921 /* RangePreviewControllerTests.swift */,
@@ -884,6 +889,7 @@
 				000000000000000000000199 /* PreviewMediaUsageRegistry.swift */,
 				000000000000000000000198 /* VideoCompositionBuilder.swift */,
 				000000000000000000001913 /* ProjectAudioComposition.swift */,
+				0000000000000000000019a0 /* LiveAudioExperiment.swift */,
 				000000000000000000001912 /* ProjectAudioMixPlan.swift */,
 				000000000000000000001911 /* BundledMusicCatalog.swift */,
 				000000000000000000001905 /* ClipCaptionLayout.swift */,
@@ -1047,6 +1053,7 @@
 				000000000000000000000299 /* PreviewMediaUsageRegistry.swift in Sources */,
 				000000000000000000000298 /* VideoCompositionBuilder.swift in Sources */,
 				000000000000000000002913 /* ProjectAudioComposition.swift in Sources */,
+				0000000000000000000029a0 /* LiveAudioExperiment.swift in Sources */,
 				000000000000000000002912 /* ProjectAudioMixPlan.swift in Sources */,
 				000000000000000000002911 /* BundledMusicCatalog.swift in Sources */,
 				000000000000000000002905 /* ClipCaptionLayout.swift in Sources */,
@@ -1164,6 +1171,7 @@
 				00000000000000000000290B /* ClipCaptionFontTests.swift in Sources */,
 				00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */,
 				000000000000000000002916 /* ProjectAudioTests.swift in Sources */,
+				0000000000000000000029a1 /* LiveAudioExperimentTests.swift in Sources */,
 				000000000000000000002917 /* ImportRangeSegmentTests.swift in Sources */,
 				00000000000000000000291e /* EditorStageTests.swift in Sources */,
 				000000000000000000002921 /* RangePreviewControllerTests.swift in Sources */,

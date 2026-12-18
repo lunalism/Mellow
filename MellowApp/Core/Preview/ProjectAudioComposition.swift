@@ -50,12 +50,17 @@ struct PreviewAudioLayout: Sendable {
     func audioMix(levels: PreviewAudioLevels) -> AVAudioMix? {
         let plan = plan(levels: levels)
         guard !(plan.isUnity && musicTrackIDs.isEmpty) else { return nil }
+        return makeMix(clipSteps: plan.clipSteps, musicRamps: plan.musicRamps)
+    }
+
+    /// The `AVAudioMix` of given Clip steps and per-layer music ramps.
+    func makeMix(clipSteps: [ProjectAudioMixPlan.ClipStep], musicRamps: [[AudioGainRamp]]) -> AVAudioMix? {
         var parameters: [AVAudioMixInputParameters] = []
         if let clipTrackID {
             let clip = AVMutableAudioMixInputParameters()
             clip.trackID = clipTrackID
             // Constant ramps, never `setVolume(_:at:)` steps (see `ProjectAudioMixPlan.ClipStep`).
-            for step in plan.clipSteps {
+            for step in clipSteps {
                 let start = Self.time(step.time), end = Self.time(step.end)
                 guard CMTimeCompare(end, start) > 0 else { continue }
                 clip.setVolumeRamp(fromStartVolume: step.gain, toEndVolume: step.gain, timeRange: CMTimeRange(start: start, end: end))
@@ -65,7 +70,7 @@ struct PreviewAudioLayout: Sendable {
         for (layer, trackID) in musicTrackIDs.enumerated() {
             let music = AVMutableAudioMixInputParameters()
             music.trackID = trackID
-            let ramps = layer < plan.musicRamps.count ? plan.musicRamps[layer] : []
+            let ramps = layer < musicRamps.count ? musicRamps[layer] : []
             if ramps.isEmpty { music.setVolume(0, at: .zero) }
             for ramp in ramps {
                 let start = Self.time(ramp.start), end = Self.time(ramp.end)

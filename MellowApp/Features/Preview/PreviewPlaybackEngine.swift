@@ -208,6 +208,9 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
 
     func setAudioMix(_ mix: AVAudioMix?) {
         avPlayer.currentItem?.audioMix = mix
+        #if DEBUG
+        LiveAudioTrace.mixReplacements += 1
+        #endif
     }
 
     private func startPlayer() {

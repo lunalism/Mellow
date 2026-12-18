@@ -80,6 +80,12 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     #if DEBUG
     /// Test observation: how many audio mixes were handed to the engine.
     @ObservationIgnored private(set) var appliedMixCount = 0
+    /// EXPERIMENT (`-audioLiveMode`): Option A rig, the levels the composition loaded with (`identicalMix`), the
+    /// auto-gain driver and the trace sampler.
+    @ObservationIgnored private(set) var liveRig: LiveAudioRig?
+    @ObservationIgnored private var loadedLevels: PreviewAudioLevels?
+    @ObservationIgnored private var autoTask: Task<Void, Never>?
+    @ObservationIgnored private var sampler: LiveAudioSampler?
     #endif
 
     init(builder: any PreviewCompositionBuilding, usage: PreviewMediaUsageRegistry, engine: (any PreviewPlaybackEngine)? = nil) {
@@ -87,6 +93,11 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         self.usage = usage
         self.engine = engine ?? AVPreviewPlaybackEngine()
         self.engine.delegate = self
+        #if DEBUG
+        if LiveAudioMode.isTracing {
+            sampler = LiveAudioSampler(player: self.engine.player) { [weak self] in self?.liveRig }
+        }
+        #endif
     }
 
     // MARK: Derived presentation
@@ -138,6 +149,20 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     func setAudioLevels(_ levels: PreviewAudioLevels) {
         guard levels != audioLevels else { return }
         audioLevels = levels
+        #if DEBUG
+        LiveAudioTrace.levelChanges += 1
+        switch LiveAudioMode.current {
+        case .uiOnly, .steppedAuto, .smoothAuto:
+            return
+        case .tap:
+            if let liveRig {
+                liveRig.apply(levels)
+                return
+            }
+        case .baseline, .identicalMix:
+            break
+        }
+        #endif
         guard pendingMixTask == nil else { return }
         let now = ContinuousClock.now
         if let last = lastMixApplied, now - last < Self.mixInterval {
@@ -156,11 +181,49 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     private func applyAudioMix() {
         lastMixApplied = .now
         guard let loaded else { return }
+        #if DEBUG
+        if LiveAudioMode.current == .identicalMix, let loadedLevels {
+            engine.setAudioMix(loaded.audioMix(levels: loadedLevels))
+            appliedMixCount += 1
+            return
+        }
+        #endif
         engine.setAudioMix(loaded.audioMix(levels: audioLevels))
         #if DEBUG
         appliedMixCount += 1
         #endif
     }
+
+    #if DEBUG
+    /// EXPERIMENT `steppedAuto` / `smoothAuto`: while the engine runs, the music volume follows a triangle and is
+    /// applied by replacing the mix every 40 ms (stepped, or with a short ramp from the previous level).
+    private func startAutoDriver() {
+        autoTask?.cancel()
+        let mode = LiveAudioMode.current
+        guard mode == .steppedAuto || mode == .smoothAuto else { return }
+        autoTask = Task { @MainActor [weak self] in
+            var elapsed = 0.0
+            var previous: PreviewAudioLevels?
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.mixInterval)
+                guard let self, let loaded = self.loaded else { return }
+                guard self.isEngineRunning else { continue }
+                elapsed += 0.04
+                var levels = self.audioLevels
+                levels.musicVolume = LiveAudioMode.autoMusicVolume(elapsed: elapsed)
+                guard levels != previous else { continue }
+                if mode == .smoothAuto, let previous {
+                    self.engine.setAudioMix(LiveAudioSplice.mix(layout: loaded.audio, old: previous, new: levels,
+                                                                at: self.engine.currentTime.seconds))
+                } else {
+                    self.engine.setAudioMix(loaded.audioMix(levels: levels))
+                }
+                self.appliedMixCount += 1
+                previous = levels
+            }
+        }
+    }
+    #endif
 
     /// `현재 클립 반복`: playback repeats `clipID`'s span (the matching part of the Project music with it); nil plays on
     /// through the Project. A position outside the span moves to its start (keeping play / pause).
@@ -434,6 +497,11 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         loaded = nil
         pendingMixTask?.cancel()
         pendingMixTask = nil
+        #if DEBUG
+        liveRig = nil
+        autoTask?.cancel()
+        autoTask = nil
+        #endif
         if let token = loadedUsageToken {
             loadedUsageToken = nil
             let usage = self.usage
@@ -500,7 +568,20 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
             loaded = built
             clipsWithoutAudio = built.audio.clipsWithoutAudio
             isMusicUnavailable = built.audio.isMusicUnavailable
+            #if DEBUG
+            loadedLevels = audioLevels
+            if LiveAudioMode.current == .tap, let rig = LiveAudioRig(layout: built.audio, levels: audioLevels) {
+                liveRig = rig
+                lastMixApplied = .now
+                engine.setAudioMix(rig.mix)
+                LiveAudioTrace.record("rigInstalled", ["clipSegments": rig.clipProcessor?.segmentCount ?? 0, "musicLayers": rig.musicProcessors.count])
+            } else {
+                applyAudioMix()
+            }
+            startAutoDriver()
+            #else
             applyAudioMix()
+            #endif
             phase = .ready
             applyLoop()
             if currentTime > .zero { requestSeek(to: currentTime) }
