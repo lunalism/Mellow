@@ -73,7 +73,9 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     @ObservationIgnored private var frameDuration = VideoCompositionBuilder.frameDuration
     /// The composition loaded into the engine (its audio layout makes the live audio mix).
     @ObservationIgnored private var loaded: BuiltPreviewComposition?
-    /// Live level changes are coalesced: at most one new audio mix per interval while a slider moves.
+    /// The loaded composition's persistent-tap audio (ADR-057): live levels go to its taps, never as a new mix.
+    @ObservationIgnored private(set) var liveAudio: PreviewLiveAudio?
+    /// Fallback only (no tap available): live level changes are coalesced to at most one new mix per interval.
     @ObservationIgnored private var lastMixApplied: ContinuousClock.Instant?
     @ObservationIgnored private var pendingMixTask: Task<Void, Never>?
     static let mixInterval: Duration = .milliseconds(40)
@@ -133,11 +135,16 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
 
     // MARK: Audio (ADR-057)
 
-    /// New live levels: applied to the playing composition as a new audio mix (coalesced while a slider moves); no
-    /// rebuild, no seek, no playback change.
+    /// New live levels: sent to the loaded composition's audio taps (the item's mix is never replaced while a slider
+    /// moves — measured on iPhone 12, replacing it with changed levels crackles); no rebuild, no seek, no playback
+    /// change. Without taps the levels fall back to a new mix, coalesced while a slider moves.
     func setAudioLevels(_ levels: PreviewAudioLevels) {
         guard levels != audioLevels else { return }
         audioLevels = levels
+        if let liveAudio {
+            liveAudio.apply(levels)
+            return
+        }
         guard pendingMixTask == nil else { return }
         let now = ContinuousClock.now
         if let last = lastMixApplied, now - last < Self.mixInterval {
@@ -432,6 +439,7 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
         isEngineRunning = false
         engine.unload()
         loaded = nil
+        liveAudio = nil
         pendingMixTask?.cancel()
         pendingMixTask = nil
         if let token = loadedUsageToken {
@@ -500,7 +508,17 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
             loaded = built
             clipsWithoutAudio = built.audio.clipsWithoutAudio
             isMusicUnavailable = built.audio.isMusicUnavailable
-            applyAudioMix()
+            if let live = PreviewLiveAudio(layout: built.audio, levels: audioLevels) {
+                // The one mix of this composition: envelopes + persistent taps.
+                liveAudio = live
+                lastMixApplied = .now
+                engine.setAudioMix(live.mix)
+                #if DEBUG
+                appliedMixCount += 1
+                #endif
+            } else {
+                applyAudioMix()
+            }
             phase = .ready
             applyLoop()
             if currentTime > .zero { requestSeek(to: currentTime) }
