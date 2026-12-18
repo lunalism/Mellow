@@ -2570,7 +2570,11 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - iPhone 12 Release 검증(`bfb787a`, 앱 삭제 없이 덮어 설치, 소유자 청취 · 조작): 설치 전후 Project · 미디어 5개 동일; 재생만 할 때 깨끗함, 배경음악 · 원본 Slider를 15초씩 빠르게 왕복해도 지직거림 · 먹먹함 · 끊김 없음, 소리가 바로 따라옴(PASS); 저장값 0 %인 Clip 원본을 0 → 100 → 0 %로 움직이면 0 %에서 사라지고 100 %에서 잘 들림 — 배경음악 100 %에서도 들림을 소유자가 확인(PASS); 음악 Fade-in · Clip 전환 · Seek 직후 · Fade-out에서 Slider를 움직여도 깨짐 · 튐 · 끊김 · 급변 없음(PASS); 실행 취소 · 다시 실행이 각각 저장 1회, 앱 재실행 후 저장값 유지(PASS); 마지막에 설치 전 내용으로 복원.
   - 직접 측정(Release, Instruments Time Profiler, 앱 Process만 — 시스템 오디오 Process 제외): 탭 Callback이 오디오 처리 Thread에서 72번 Sample되어 탭 경로가 동작함을 확인, 음량 계산 자체는 Core 하나의 약 0.01 %; Mix 교체 함수는 Sample되지 않음(Inline 가능성이 있어 간접 증거); 재생 · Slider 조작 중 CPU 5초 구간 중간값 약 21 %, 상위 5 % 약 35 %, 최대 36 %(대부분 화면 갱신). 이전 Debug 수치는 참고값이며 비교하지 않는다.
   - 남은 기기 확인: 음악 반복 · Crossfade 구간(더 긴 별도 Project 필요 — 현재 여행 Project는 바꾸지 않음). 소유자 관찰: 소리 Slider 손잡이가 손가락보다 약 3 % 늦게 따라옴(iOS 기본 Slider, 이번 변경과 무관, 별도 관찰 항목).
-- 2026-12-18 별도 추적(이번 수정과 무관, 해결되지 않음): 소리 편집에서 `현재 클립 반복`을 켰는데 재생이 다음 Clip으로 넘어가는 현상(소유자 관찰, 실험 Build Trace에서 처음으로 되돌아간 반복과 끝까지 재생이 함께 보임). 원인 조사 전이다.
+- 2026-12-18 별도 추적(ADR-057 Revision 2와 무관): 소리 편집에서 `현재 클립 반복`을 켰는데 재생이 다음 Clip으로 넘어가는 현상(소유자 관찰, 실험 Build Trace에서 처음으로 되돌아간 반복과 끝까지 재생이 함께 보임). 상태 Needs Device Test(수정 `db77834`, Test `02dc384`).
+  - 원인(재현으로 확인): Editor는 재생 중 활성 Clip을 선택으로 따라가고(`onActiveClipChange` → `select`), 반복 대상은 선택한 Clip이다(`soundLoopClipID` → `setLoopClip`). 반복 Clip의 끝 시각에서 Player가 보고하는 위치(끝 시각에서 멈춘 시간 보고, 화면 갱신의 표시 시각 예측)는 다음 Clip의 시작과 같은 시각이라 다음 Clip이 활성이 되었고, 선택과 반복 대상이 그 Clip으로 옮겨져 재생이 그 Clip으로 Seek했다. 실제 재생이 끝을 넘은 것이 아니라 선택이 잘못 바뀐 것이 재생 이동을 일으켰다(둘 다 일어남). 끝 알림보다 이런 보고가 먼저 오는지에 따라 간헐적이다.
+  - 재현: Controller Test(화면 연결을 그대로 흉내 냄)에서 7개 모두 실패; Simulator 실제 재생 UI Test(`testSoundRepeatStaysOnTheSelectedClipDuringPlayback`)가 수정 전 3회 모두 "클립 1 → 클립 2"로 실패, 수정 후 통과.
+  - 수정: 반복 중에는 반복 Clip 구간 밖의 재생 보고가 활성 Clip을 바꾸지 않는다; 끝 알림이 Clip 시작으로 되돌리고 재생을 이어 간다. 사용자 이동(Clip 화살표 · Thumbnail · Scrub)은 그대로 반복 대상을 바꾼다; 반복 끄기는 연속 재생으로 돌아간다. 유지형 Tap · 음량 · 음악 정의 · 화면은 바뀌지 않는다.
+  - 기기에서 아직 확인하지 않은 것: iPhone 12에서 여러 번의 반복 주기, 첫 · 마지막 Clip, 반복 중 Slider와 Clip 이동.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
