@@ -71,22 +71,81 @@ enum ImportPreparationPath: Hashable, Sendable {
     }
 }
 
+/// ADR-058: the user-chosen range of a source longer than 5.0 s, in the source's own media time (rational, from
+/// time zero of the source timeline). Only this range becomes working media; its duration is the new Clip's.
+struct ImportSourceSegment: Hashable, Sendable {
+    let start: MediaTime
+    let duration: MediaTime
+    var end: MediaTime { start + duration }
+
+    enum Problem: Error, Hashable, Sendable {
+        case negativeStart
+        case durationOutsideClipBounds
+        case beyondSource
+        /// Only a long source (`.segment` reason) takes a range.
+        case notARangeSource
+    }
+
+    /// `0 ≤ start`, `1.0 s ≤ duration ≤ 5.0 s` (exact, the clip bounds), `start + duration ≤ sourceDuration`.
+    init(start: MediaTime, duration: MediaTime, within sourceDuration: MediaTime) throws(Problem) {
+        guard !(start < .zero) else { throw .negativeStart }
+        guard !(duration < ImportPreflightPolicy.minimumDuration), !(ImportPreflightPolicy.maximumDuration < duration) else {
+            throw .durationOutsideClipBounds
+        }
+        guard !(sourceDuration < start + duration) else { throw .beyondSource }
+        self.start = start
+        self.duration = duration
+    }
+
+    /// The default draft: the first `min(5 s, sourceDuration)` (ADR-058).
+    static func initial(for sourceDuration: MediaTime) -> ImportSourceSegment? {
+        let duration = ImportPreflightPolicy.maximumDuration < sourceDuration ? ImportPreflightPolicy.maximumDuration : sourceDuration
+        return try? ImportSourceSegment(start: .zero, duration: duration, within: sourceDuration)
+    }
+}
+
 /// An accepted candidate with everything preparation needs without re-inspecting.
 struct ImportAcceptedItem: Hashable, Sendable {
     let candidate: ImportCandidate
     let facts: ImportSourceFacts
     let verdict: ImportPreflightVerdict
+    /// The accepted source duration: the whole source, or — once a range was chosen (ADR-058) — the range's duration,
+    /// which is what the new Clip plays.
     let sourceDuration: MediaTime
     let preparationPath: ImportPreparationPath
+    /// ADR-058: the chosen range of a long source; nil for a whole-video import and for a long source still waiting
+    /// for its range (`requiresRangeSelection`).
+    let segment: ImportSourceSegment?
+    /// The whole source as inspected (equal to `sourceDuration` without a segment).
+    var fullSourceDuration: MediaTime { segment == nil ? sourceDuration : wholeDuration }
+    private let wholeDuration: MediaTime
+
+    /// A long source (`.segment` reason) that has no range yet. Such an item never reaches a plan or an attempt.
+    var requiresRangeSelection: Bool { segment == nil && (preparationPath.normalization?.reasons.contains(.segment) ?? false) }
+
+    /// The same accepted source restricted to `segment` (ADR-058). Only a long source can take a range; the range must
+    /// lie inside the inspected source and keep the clip bounds.
+    func selecting(_ segment: ImportSourceSegment) throws -> ImportAcceptedItem {
+        guard let normalization = preparationPath.normalization, normalization.reasons.contains(.segment) else {
+            throw ImportSourceSegment.Problem.notARangeSource
+        }
+        let whole = fullSourceDuration
+        let checked = try ImportSourceSegment(start: segment.start, duration: segment.duration, within: whole)
+        return ImportAcceptedItem(candidate: candidate, facts: facts, sourceDuration: checked.duration, preparationPath: preparationPath,
+                                  segment: checked, wholeDuration: whole)
+    }
 
     /// Only the preflight in this file builds accepted items, and only from a non-rejected verdict:
     /// the stored verdict is re-derived from the path + duration so the two can never disagree, and
     /// no constructor exists through which a rejection could become an accepted item.
-    fileprivate init(candidate: ImportCandidate, facts: ImportSourceFacts, sourceDuration: MediaTime, preparationPath: ImportPreparationPath) {
+    fileprivate init(candidate: ImportCandidate, facts: ImportSourceFacts, sourceDuration: MediaTime, preparationPath: ImportPreparationPath,
+                     segment: ImportSourceSegment? = nil, wholeDuration: MediaTime? = nil) {
         self.candidate = candidate
         self.facts = facts
         self.sourceDuration = sourceDuration
         self.preparationPath = preparationPath
+        self.segment = segment
+        self.wholeDuration = wholeDuration ?? sourceDuration
         if let normalization = preparationPath.normalization {
             verdict = .normalizationRequired(reasons: normalization.reasons, renderPath: normalization.renderPath, sourceDuration: sourceDuration)
         } else {
@@ -184,6 +243,9 @@ struct ImportSelectionPreflightOutcome: Hashable, Sendable {
     var requiresNormalization: Bool {
         accepted.contains { $0.preparationPath.normalization != nil }
     }
+
+    /// ADR-058: accepted long sources that still need a range, in selection order.
+    var rangeSelectionItems: [ImportAcceptedItem] { accepted.filter(\.requiresRangeSelection) }
 }
 
 /// Why the operation as a whole could not complete. None of these is a per-item exclusion and

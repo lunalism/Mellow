@@ -1032,8 +1032,12 @@ final class AppEnvironment {
         case "ready2":
             if let a = await fixture("ready-a", seconds: 2), let b = await fixture("ready-b", seconds: 3) { return .fixtures([a, b]) }
             return .fail
-        case "tooLong":
+        case "tooLong":      // ADR-058: one 7 s item — longer than 5 s, so the range step opens
             return await fixture("too-long", seconds: 7).map { .fixtures([$0]) } ?? .fail
+        case "longMixed":    // ADR-058 mixed batch in picker order: 30 s (range) + 4 s (whole) + 126 s (range)
+            if let a = await fixture("long-30", seconds: 30), let b = await fixture("ready-4", seconds: 4),
+               let c = await fixture("long-126", seconds: 126, fps: 10) { return .fixtures([a, b, c]) }
+            return .fail
         case "corrupt":
             let url = directory.appendingPathComponent("corrupt").appendingPathExtension("mov")
             return (try? FixtureVideoWriter.writeCorrupt(to: url)) != nil ? .fixtures([url]) : .fail

@@ -2,7 +2,7 @@ import Foundation
 
 // Phase 6 Photos-import preflight decision core (ADR-042 R1–R4, ADR-043 R1, ADR-044 R1, ADR-045,
 // ADR-046 §8, ADR-048, ADR-049). Pure and deterministic: no I/O, no AVFoundation, no file URL.
-// Verdict precedence is exactly duration → readable / video / protected → container → codec family
+// Verdict precedence is exactly duration (minimum only since ADR-058) → readable / video / protected → container → codec family
 // → orientation → working-raster feasibility → audio facts → normalization reasons → aperture /
 // tone-map path; an earlier rejection always wins and none of the gates is a normalization reason.
 
@@ -10,6 +10,8 @@ import Foundation
 /// mapped elsewhere (ADR-042 R2–R4, ADR-043 R1, ADR-044 R1); this layer carries no strings.
 enum ImportPreflightRejection: Error, Hashable, Sendable {
     case durationBelowMinimum
+    /// Historical (ADR-042): no longer produced. Since ADR-058 a longer source is eligible and asks for a
+    /// 1.0–5.0 s range instead; the case stays so existing notice mapping and history keep compiling.
     case durationAboveMaximum
     case invalidDuration
     case unreadable
@@ -147,6 +149,9 @@ enum ImportNormalizationReason: Hashable, Sendable {
     /// Reliably identified audio whose format ID is not `aac `. May be the only reason; the output
     /// still satisfies the full working-media video contract (no audio-only remux path).
     case audioTranscode
+    /// ADR-058: the source is longer than 5.0 s; only a user-chosen 1.0–5.0 s range of it becomes working media,
+    /// cut precisely by re-encoding (never a fast-path copy of the whole file). Always last in canonical order.
+    case segment
 }
 
 enum ImportPreflightVerdict: Hashable, Sendable {
@@ -159,8 +164,8 @@ enum ImportPreflightVerdict: Hashable, Sendable {
     case rejected(ImportPreflightRejection)
 }
 
-/// Approved constants. Duration bounds are product boundaries (ADR-042: exact, inclusive, no
-/// frame tolerance). The frame-rate threshold is the ADR-045 technical boundary that tolerates
+/// Approved constants. Duration bounds are product boundaries (exact, inclusive, no frame tolerance): below
+/// 1.0 s is rejected (ADR-042), above 5.0 s asks for a range (ADR-058, which replaced ADR-042's upper bound). The frame-rate threshold is the ADR-045 technical boundary that tolerates
 /// nominal-rate metadata noise around 30 fps (29.97 / 29.987 / 30.0 stay ready; 59.94 / 60 normalize).
 enum ImportPreflightPolicy {
     static let minimumDuration = MediaTime.seconds(1)
@@ -170,11 +175,15 @@ enum ImportPreflightPolicy {
     static let maximumShortEdge = 1080
     /// ADR-048: the only audio format ID that passes through; exact, case-sensitive.
     static let passthroughAudioFormatID = "aac "
+
+    /// ADR-058: a source strictly longer than the 5.0 s clip ceiling needs a user-chosen range. Exact rational
+    /// comparison on the measured media time; 5.0 s itself stays a whole-video import.
+    static func requiresSegment(_ duration: MediaTime) -> Bool { maximumDuration < duration }
 }
 
 enum ImportPreflightClassifier {
     static func classify(_ facts: ImportSourceFacts) -> ImportPreflightVerdict {
-        // 1. Duration (ADR-042): exact rational comparison against the inclusive 1.0–5.0 s bounds.
+        // 1. Duration: exact rational comparison; below 1.0 s is rejected (ADR-042).
         let sourceDuration: MediaTime
         switch facts.duration {
         case .invalid:
@@ -182,7 +191,7 @@ enum ImportPreflightClassifier {
         case .exact(let duration):
             guard duration.value > 0 else { return .rejected(.invalidDuration) }
             if duration < ImportPreflightPolicy.minimumDuration { return .rejected(.durationBelowMinimum) }
-            if ImportPreflightPolicy.maximumDuration < duration { return .rejected(.durationAboveMaximum) }
+            // ADR-058: above 5.0 s the source is not rejected; it needs a range (the `.segment` reason below).
             sourceDuration = duration
         }
 
@@ -228,6 +237,7 @@ enum ImportPreflightClassifier {
             reasons.append(.raster(presentationWidth: size.width, presentationHeight: size.height))
         }
         if case .transcode = audio { reasons.append(.audioTranscode) }
+        if ImportPreflightPolicy.requiresSegment(sourceDuration) { reasons.append(.segment) }
 
         // 9. Aperture / tone-map path (ADR-049 step 8). No reason → fast path whatever the aperture
         //    (the aperture is never a reason). With reasons, the path follows from the aperture and

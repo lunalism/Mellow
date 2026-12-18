@@ -25,6 +25,9 @@ protocol PreviewPlaybackEngine: AnyObject {
     /// The player a video layer renders, or nil for engines that have none.
     var player: AVPlayer? { get }
     func load(_ composition: BuiltPreviewComposition)
+    /// ADR-058 range step: plays a source file as it is (its own tracks, preferred transform and audio; no
+    /// composition, no music).
+    func loadSource(_ url: URL)
     /// Drops the current item; the engine holds no reference to its media afterwards.
     func unload()
     func play()
@@ -42,6 +45,7 @@ protocol PreviewPlaybackEngine: AnyObject {
 
 extension PreviewPlaybackEngine {
     func setAudioMix(_ mix: AVAudioMix?) {}
+    func loadSource(_ url: URL) {}
 }
 
 /// AVPlayer-backed engine. Owns the player, its item observation and the audio-session category for
@@ -110,9 +114,32 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
     }
 
     func load(_ composition: BuiltPreviewComposition) {
-        unload()
         let item = AVPlayerItem(asset: composition.asset)
         item.videoComposition = composition.videoComposition
+        install(item)
+        // Clip starts after the first: the Editor highlight switches on the boundary itself instead of up to
+        // one periodic interval later.
+        clipStarts = composition.timeline.segments.map(\.start)
+        frameDuration = composition.videoComposition.frameDuration
+        // Sync trace only: when the player itself crosses each Clip start.
+        let starts = composition.timeline.segments.dropFirst().map { NSValue(time: $0.start) }
+        if PreviewSyncTrace.isEnabled, !starts.isEmpty {
+            boundaryObserver = avPlayer.addBoundaryTimeObserver(forTimes: starts, queue: .main) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.traceBoundary(at: self.avPlayer.currentTime())
+                }
+            }
+        }
+    }
+
+    func loadSource(_ url: URL) {
+        install(AVPlayerItem(asset: AVURLAsset(url: url)))
+        clipStarts = [.zero]
+    }
+
+    private func install(_ item: AVPlayerItem) {
+        unload()
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
             Task { @MainActor in self?.itemFailed(item) }
@@ -130,20 +157,6 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
         })
         item.forwardPlaybackEndTime = playbackEnd ?? .invalid
         avPlayer.replaceCurrentItem(with: item)
-        // Clip starts after the first: the Editor highlight switches on the boundary itself instead of up to
-        // one periodic interval later.
-        clipStarts = composition.timeline.segments.map(\.start)
-        frameDuration = composition.videoComposition.frameDuration
-        // Sync trace only: when the player itself crosses each Clip start.
-        let starts = composition.timeline.segments.dropFirst().map { NSValue(time: $0.start) }
-        if PreviewSyncTrace.isEnabled, !starts.isEmpty {
-            boundaryObserver = avPlayer.addBoundaryTimeObserver(forTimes: starts, queue: .main) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.traceBoundary(at: self.avPlayer.currentTime())
-                }
-            }
-        }
     }
 
     func unload() {

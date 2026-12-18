@@ -27,6 +27,8 @@ enum WorkingMediaPlanError: Error, Hashable, Sendable {
     /// The path's reasons, render path or duration disagree with the preflight verdict for the same
     /// facts, or a derived value contradicts that verdict.
     case preflightMismatch
+    /// ADR-058: a long source has no chosen range yet, or a range was given for a source that takes none.
+    case segmentMismatch
 }
 
 /// Immutable facts the normalizer needs. Only `WorkingMediaPlanBuilder` constructs one, so every
@@ -41,7 +43,12 @@ struct WorkingMediaNormalizationPlan: Hashable, Sendable {
     let renderPath: WorkingMediaRenderPath
     /// The source's encoded raster, clean aperture and pixel aspect ratio, as preflight judged them.
     let aperture: ImportApertureGeometry
+    /// The duration the output covers: the whole source, or the chosen range's duration (ADR-058). It is the session
+    /// end, the cadence end and the basis of the accepted output window.
     let sourceDuration: MediaTime
+    /// ADR-058: where the chosen range starts in the source timeline; nil for a whole-source plan. The output timeline
+    /// starts at zero at this source time.
+    let segmentStart: MediaTime?
     let acceptedOutputDuration: ClosedRange<MediaTime>
     /// The transform the presentation raster was derived from; it is baked into pixels and the
     /// output carries `contract.outputTransform` (identity).
@@ -54,7 +61,7 @@ struct WorkingMediaNormalizationPlan: Hashable, Sendable {
 
     fileprivate init(
         reasons: [ImportNormalizationReason], renderPath: WorkingMediaRenderPath, aperture: ImportApertureGeometry,
-        sourceDuration: MediaTime, sourcePresentationTransform: ImportAffineTransform,
+        sourceDuration: MediaTime, segmentStart: MediaTime?, sourcePresentationTransform: ImportAffineTransform,
         raster: WorkingMediaRasterPlan, outputFrameDuration: MediaTime, audio: WorkingMediaAudioStrategy
     ) {
         contract = .canonical
@@ -62,6 +69,7 @@ struct WorkingMediaNormalizationPlan: Hashable, Sendable {
         self.renderPath = renderPath
         self.aperture = aperture
         self.sourceDuration = sourceDuration
+        self.segmentStart = segmentStart
         acceptedOutputDuration = contract.acceptedOutputDuration(forSource: sourceDuration)
         self.sourcePresentationTransform = sourcePresentationTransform
         self.raster = raster
@@ -73,13 +81,18 @@ struct WorkingMediaNormalizationPlan: Hashable, Sendable {
 enum WorkingMediaPlanBuilder {
     /// The production entry point: a Step 3 accepted item, whose path is authoritative.
     static func plan(for item: ImportAcceptedItem) throws -> WorkingMediaNormalizationPlan {
-        try plan(preparationPath: item.preparationPath, facts: item.facts, sourceDuration: item.sourceDuration)
+        if item.requiresRangeSelection { throw WorkingMediaPlanError.segmentMismatch }
+        return try plan(preparationPath: item.preparationPath, facts: item.facts, sourceDuration: item.fullSourceDuration, segment: item.segment)
     }
 
     /// The same validation over the item's parts. Every input is re-checked against the preflight
     /// verdict for `facts`, so no combination a caller can assemble yields a plan that Step 3 would
     /// not have produced.
-    static func plan(preparationPath: ImportPreparationPath, facts: ImportSourceFacts, sourceDuration: MediaTime) throws -> WorkingMediaNormalizationPlan {
+    ///
+    /// `sourceDuration` is always the whole inspected source. A source with the `.segment` reason needs `segment`
+    /// (ADR-058) and every other source must not have one; the plan then covers only the range.
+    static func plan(preparationPath: ImportPreparationPath, facts: ImportSourceFacts, sourceDuration: MediaTime,
+                     segment: ImportSourceSegment? = nil) throws -> WorkingMediaNormalizationPlan {
         guard let (reasons, renderPath) = preparationPath.normalization else { throw WorkingMediaPlanError.fastPathItem }
         guard !reasons.isEmpty else { throw WorkingMediaPlanError.emptyNormalizationReasons }
 
@@ -103,11 +116,27 @@ enum WorkingMediaPlanBuilder {
               raster.isFeasible
         else { throw WorkingMediaPlanError.preflightMismatch }
 
+        // ADR-058: the range exists exactly when the source is long, and lies inside it with the clip bounds.
+        let isLong = reasons.contains(.segment)
+        guard isLong == (segment != nil) else { throw WorkingMediaPlanError.segmentMismatch }
+        if let segment {
+            guard (try? ImportSourceSegment(start: segment.start, duration: segment.duration, within: sourceDuration)) != nil else {
+                throw WorkingMediaPlanError.segmentMismatch
+            }
+        }
+
         let contract = SDRWorkingMediaContract.canonical
         let audio: WorkingMediaAudioStrategy
         switch ImportPreflightClassifier.assessAudio(facts) {
         case .noAudio:
             audio = .none
+        case .passthroughAAC where segment != nil:
+            // ADR-058: a cut range is decoded and re-encoded with the ADR-048 transcode settings, so the cut is
+            // sample-accurate (no whole-packet passthrough, priming or trim attachments at the range edges).
+            guard let channels = facts.audio?.channelCount, let settings = contract.audioTranscodeSettings(sourceChannelCount: channels) else {
+                throw WorkingMediaPlanError.preflightMismatch
+            }
+            audio = .transcode(settings)
         case .passthroughAAC:
             audio = .passthroughAAC
         case .transcode(let channelCount):
@@ -119,7 +148,8 @@ enum WorkingMediaPlanBuilder {
 
         return WorkingMediaNormalizationPlan(
             reasons: reasons, renderPath: renderPath, aperture: aperture,
-            sourceDuration: sourceDuration, sourcePresentationTransform: facts.preferredTransform,
+            sourceDuration: segment?.duration ?? sourceDuration, segmentStart: segment?.start,
+            sourcePresentationTransform: facts.preferredTransform,
             raster: raster,
             outputFrameDuration: contract.outputFrameDuration(sourceMinimumFrameDuration: facts.minimumFrameDuration, nominalFrameRate: facts.nominalFrameRate),
             audio: audio

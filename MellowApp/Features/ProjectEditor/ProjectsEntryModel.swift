@@ -132,6 +132,8 @@ final class ProjectsEntryModel {
     /// explicit Retry). Back is hidden meanwhile (D7b §4).
     var isComposing: Bool { isSelecting || isDeletingProject || importPresenter.isActive }
     private var isSelecting = false
+    /// ADR-058: the range step of the running Select Clips operation (presented full screen while non-nil).
+    private(set) var rangeSelection: ImportRangeSelectionSession?
     /// True while a confirmed Project deletion runs (ADR-036 Revision 1): the same operation lock as an import.
     private(set) var isDeletingProject = false
     /// The Project the deletion confirmation on screen is for — captured when the menu action was chosen, so the
@@ -385,9 +387,31 @@ final class ProjectsEntryModel {
             if let notice = preflight.notice { present(.selectionNotice(notice), isRouteLive) }
             return
         }
+        // ADR-058: sources longer than 5.0 s need a chosen range before anything is prepared. `취소` drops the whole
+        // batch with no change and no notice; skipped sources leave with their workspace copies.
+        var accepted = preflight.accepted
+        if !preflight.rangeSelectionItems.isEmpty {
+            let session = ImportRangeSelectionSession(items: preflight.rangeSelectionItems, allowsSkip: candidates.count > 1)
+            rangeSelection = session
+            let outcome = await session.result()
+            rangeSelection = nil
+            guard isRouteLive(), let resolved = ImportRangeResolution.apply(outcome, to: preflight.accepted) else {
+                await services.store.discard(workspace)
+                return
+            }
+            for dropped in resolved.dropped where await !services.store.removeWorkspaceFile(dropped.candidate.url, in: workspace) {
+                MellowLog.app.error("Select Clips skipped source could not be removed; it stays with the workspace")
+            }
+            accepted = resolved.kept
+            guard !accepted.isEmpty else {
+                await services.store.discard(workspace)
+                if let notice = preflight.notice { present(.selectionNotice(notice), isRouteLive) }
+                return
+            }
+        }
         var plans: [ImportCandidateID: WorkingMediaNormalizationPlan] = [:]
         do {
-            for item in preflight.accepted where item.preparationPath.normalization != nil { plans[item.candidate.id] = try WorkingMediaPlanBuilder.plan(for: item) }
+            for item in accepted where item.preparationPath.normalization != nil { plans[item.candidate.id] = try WorkingMediaPlanBuilder.plan(for: item) }
         } catch {
             await services.store.discard(workspace)
             present(.preparationFailed, isRouteLive)
@@ -398,8 +422,8 @@ final class ProjectsEntryModel {
         case .fresh: target = .newProject
         case .replacingSaved(let id): target = .replacingSaved(previousID: id)
         }
-        let request = ImportAttemptRequest(accepted: preflight.accepted, plans: plans, workspace: workspace, target: target)
-        let normalizationIDs = preflight.accepted.filter { $0.preparationPath.normalization != nil }.map(\.candidate.id)
+        let request = ImportAttemptRequest(accepted: accepted, plans: plans, workspace: workspace, target: target)
+        let normalizationIDs = accepted.filter { $0.preparationPath.normalization != nil }.map(\.candidate.id)
         let notice = preflight.notice, replacing = target != .newProject
         isSelecting = false
         // Ownership of the workspace passes to the controller here.
@@ -416,7 +440,13 @@ final class ProjectsEntryModel {
     func cancelPreparation() { importPresenter.cancel() }
 
     /// The router reports that a Projects route left the path (D7b §4 clarification; the presenter checks identity).
-    func originatingRouteRemoved() { importPresenter.originatingRouteRemoved() }
+    func originatingRouteRemoved() {
+        rangeSelection?.cancel()
+        importPresenter.originatingRouteRemoved()
+    }
+
+    /// The range step's cover was dismissed by the system (never by its own buttons, which finish the session first).
+    func rangeSelectionDismissed() { rangeSelection?.cancel() }
 
     /// Select Clips copy for a terminal settlement. Late presentation on a removed route is suppressed (D7b §4);
     /// classification and cleanup already happened.

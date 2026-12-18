@@ -449,6 +449,8 @@ struct ProjectEditorView: View {
         // ADR-057: the committed levels (or the Sound draft) play live; `현재 클립 반복` loops the selected Clip.
         .onChange(of: audioLevels, initial: true) { _, levels in preview?.setAudioLevels(levels) }
         .onChange(of: soundLoopClipID, initial: true) { _, clipID in preview?.setLoopClip(clipID) }
+        // ADR-058 range step of Add / Replace.
+        .modifier(ImportRangeSelectionCover(session: model.rangeSelection, dismissed: model.rangeSelectionDismissed))
         .sheet(isPresented: $musicPickerShown, onDismiss: musicPickerDismissed) {
             MusicPickerSheet(selectedTrackID: model.soundSession?.musicTrackID, audition: audition,
                              choose: chooseMusic, close: { musicPickerShown = false })

@@ -498,6 +498,11 @@ final class ProjectEditorModel {
     /// The open Sound screen (`소리`, ADR-057), or nil. While set, every other Editor mutation, drag, acquisition and
     /// the edit mode are refused; selection still moves (clip navigation and playback follow).
     private(set) var soundSession: SoundEditSession?
+    /// ADR-058: the range step of the running Add / Replace operation (presented full screen while non-nil).
+    private(set) var rangeSelection: ImportRangeSelectionSession?
+
+    /// The range step's cover was dismissed by the system (never by its own buttons, which finish the session first).
+    func rangeSelectionDismissed() { rangeSelection?.cancel() }
     /// Filmstrip frames of the open session (presentation only), in time order.
     private(set) var trimFilmstrip: [CGImage] = []
     /// The whole oriented frame under the crop while the Framing tool is shown paused (presentation only).
@@ -835,8 +840,11 @@ final class ProjectEditorModel {
         // A route removed while the picker is still up cancels that untransferred session (its host view is gone and may
         // never report dismissal), so the operation — and the Editor-exit cleanup waiting for it — cannot stall.
         let selector = acquisition.mediaSelector
-        let token = activity?.begin(projectID: projectID, presenter: importPresenter, onRouteRemoved: { [weak selector] in
-            if !isRouteLive() { selector?.cancelPendingSelection() }
+        let token = activity?.begin(projectID: projectID, presenter: importPresenter, onRouteRemoved: { [weak selector, weak self] in
+            if !isRouteLive() {
+                selector?.cancelPendingSelection()
+                self?.rangeSelection?.cancel()
+            }
         })
         func finish(_ workspace: ProjectMediaWorkspace?, _ message: ProjectEditorMessage?) async {
             if let workspace { await services.store.discard(workspace) }
@@ -894,9 +902,30 @@ final class ProjectEditorModel {
             await finishEarly(preflight.notice.map(ProjectEditorMessage.selectionNotice))
             return nil
         }
+        // ADR-058: sources longer than 5.0 s need a chosen range first. `취소` drops the whole batch (Replace: the
+        // unavailable Clip stays as it is) with no change and no notice; skipped sources leave with their copies.
+        var accepted = preflight.accepted
+        if !preflight.rangeSelectionItems.isEmpty {
+            let session = ImportRangeSelectionSession(items: preflight.rangeSelectionItems, allowsSkip: targetID == nil && candidates.count > 1)
+            rangeSelection = session
+            let outcome = await session.result()
+            rangeSelection = nil
+            guard isRouteLive(), let resolved = ImportRangeResolution.apply(outcome, to: preflight.accepted) else {
+                await finishEarly(nil)
+                return nil
+            }
+            for dropped in resolved.dropped where await !services.store.removeWorkspaceFile(dropped.candidate.url, in: workspace) {
+                MellowLog.app.error("Project editor skipped source could not be removed; it stays with the workspace")
+            }
+            accepted = resolved.kept
+            guard !accepted.isEmpty else {
+                await finishEarly(targetID == nil ? preflight.notice.map(ProjectEditorMessage.selectionNotice) : nil)
+                return nil
+            }
+        }
         var plans: [ImportCandidateID: WorkingMediaNormalizationPlan] = [:]
         do {
-            for item in preflight.accepted where item.preparationPath.normalization != nil { plans[item.candidate.id] = try WorkingMediaPlanBuilder.plan(for: item) }
+            for item in accepted where item.preparationPath.normalization != nil { plans[item.candidate.id] = try WorkingMediaPlanBuilder.plan(for: item) }
         } catch {
             await finishEarly(failure)
             return nil
@@ -909,8 +938,8 @@ final class ProjectEditorModel {
         }
         let base = project, baseSelection = selectedClipID
         let target: ImportAttemptTarget = targetID.map { .replaceClip(base: base, clipID: $0) } ?? .add(base: base)
-        let request = ImportAttemptRequest(accepted: preflight.accepted, plans: plans, workspace: workspace, target: target)
-        let normalizationIDs = preflight.accepted.filter { $0.preparationPath.normalization != nil }.map(\.candidate.id)
+        let request = ImportAttemptRequest(accepted: accepted, plans: plans, workspace: workspace, target: target)
+        let normalizationIDs = accepted.filter { $0.preparationPath.normalization != nil }.map(\.candidate.id)
         let notice = targetID == nil ? preflight.notice : nil
         var committed: [VlogClip]?
         var firstAttemptReturned = false

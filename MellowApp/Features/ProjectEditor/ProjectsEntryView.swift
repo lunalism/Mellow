@@ -110,6 +110,8 @@ struct ProjectsEntryView: View {
                 }
             }
         }
+        // ADR-058 range step of Select Clips.
+        .modifier(ImportRangeSelectionCover(session: model.rangeSelection, dismissed: model.rangeSelectionDismissed))
         .alert(ProjectsEntryModel.DeletionCopy.title, isPresented: Binding(
             get: { model.isDeletionConfirmationPresented },
             set: { if !$0 { model.cancelProjectDeletion() } }

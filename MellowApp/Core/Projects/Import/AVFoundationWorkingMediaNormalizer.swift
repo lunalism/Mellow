@@ -277,8 +277,19 @@ struct AVFoundationWorkingMediaNormalizer: WorkingMediaNormalizing {
         try Task.checkCancellation()
         // The plan must be exactly what Step 4A builds for these facts: a fast-path source, a
         // rejected source or a stale plan all fail here, before any media work.
+        // ADR-058: a range plan is rebuilt against the whole inspected source and the same range.
+        let whole: MediaTime, segment: ImportSourceSegment?
+        if let start = plan.segmentStart {
+            guard case .exact(let measured) = sourceFacts.duration,
+                  let range = try? ImportSourceSegment(start: start, duration: plan.sourceDuration, within: measured)
+            else { throw WorkingMediaNormalizationError.planDoesNotMatchSource }
+            (whole, segment) = (measured, range)
+        } else {
+            (whole, segment) = (plan.sourceDuration, nil)
+        }
         let rebuilt = try? WorkingMediaPlanBuilder.plan(
-            preparationPath: ImportPreparationPath(reasons: plan.reasons, renderPath: plan.renderPath), facts: sourceFacts, sourceDuration: plan.sourceDuration)
+            preparationPath: ImportPreparationPath(reasons: plan.reasons, renderPath: plan.renderPath), facts: sourceFacts, sourceDuration: whole,
+            segment: segment)
         guard rebuilt == plan else { throw WorkingMediaNormalizationError.planDoesNotMatchSource }
 
         let run = NormalizationRun(source: sourceURL, destination: destinationURL, plan: plan, hooks: hooks)
@@ -538,6 +549,32 @@ struct AVFoundationWorkingMediaNormalizer: WorkingMediaNormalizing {
     /// the composed buffer, and the H.264 writer then records the ambient viewing environment in the
     /// SDR output's format description — which the validator correctly rejects. The colour tags,
     /// chroma siting, clean aperture and every other attachment are left as rendered.
+    /// ADR-058: how far before a range start the video reader begins, so the frame on screen at the start is
+    /// rendered even for sparse variable-cadence sources. Frames before the start only compete for target zero.
+    static let segmentVideoLead = CMTime(value: 1, timescale: 1)
+
+    /// `sample` with every presentation / decode time moved earlier by `offset` (same data, durations kept);
+    /// `sample` itself when `offset` is zero; nil when the copy cannot be made.
+    static func shifted(_ sample: CMSampleBuffer, by offset: CMTime) -> CMSampleBuffer? {
+        guard offset != .zero else { return sample }
+        var count: CMItemCount = 0
+        guard CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: 0, arrayToFill: nil, entriesNeededOut: &count) == noErr else { return nil }
+        var timing = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: count)
+        if count > 0 {
+            guard CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: count, arrayToFill: &timing, entriesNeededOut: &count) == noErr else { return nil }
+        }
+        for index in timing.indices {
+            if timing[index].presentationTimeStamp.isValid { timing[index].presentationTimeStamp = CMTimeSubtract(timing[index].presentationTimeStamp, offset) }
+            if timing[index].decodeTimeStamp.isValid { timing[index].decodeTimeStamp = CMTimeSubtract(timing[index].decodeTimeStamp, offset) }
+        }
+        var copy: CMSampleBuffer?
+        let status = timing.withUnsafeBufferPointer { entries in
+            CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault, sampleBuffer: sample, sampleTimingEntryCount: count,
+                                                  sampleTimingArray: count == 0 ? nil : entries.baseAddress, sampleBufferOut: &copy)
+        }
+        return status == noErr ? copy : nil
+    }
+
     static func removeSourceHDRDescriptionAttachments(from sample: CMSampleBuffer) {
         guard let image = CMSampleBufferGetImageBuffer(sample) else { return }
         for key in sourceHDRDescriptionAttachmentKeys { CVBufferRemoveAttachment(image, key) }
@@ -937,8 +974,20 @@ private final class NormalizationRun: @unchecked Sendable {
         // the composition instruction covers exactly; the audio reader reads the whole asset, so
         // audio that runs past the video (the asset duration) is neither cut nor padded with
         // composited frames.
+        //
+        // ADR-058 range plan: only [S, S + D] is read. Video starts up to `segmentVideoLead` earlier so the frame
+        // shown at S is among the rendered frames (the cadence grid keeps the latest frame at or before each
+        // target); every rendered time is offered as `pts − S`, so the output timeline starts at zero. Audio reads
+        // exactly [S, S + D], decoded, and is retimed by −S.
+        let segment = plan.segmentStart.map { CMTimeRange(start: $0.asCMTime, duration: plan.sourceDuration.asCMTime) }
+        let timeOffset = segment?.start ?? .zero
         let reader = try Self.makeReader(asset)
-        reader.timeRange = CMTimeRange(start: .zero, end: timeRange.end)
+        if let segment {
+            let lead = CMTimeMinimum(segment.start, AVFoundationWorkingMediaNormalizer.segmentVideoLead)
+            reader.timeRange = CMTimeRange(start: CMTimeSubtract(segment.start, lead), end: CMTimeMinimum(segment.end, timeRange.end))
+        } else {
+            reader.timeRange = CMTimeRange(start: .zero, end: timeRange.end)
+        }
         var audioReader: AVAssetReader?
         let writer: AVAssetWriter
         do { writer = try AVAssetWriter(outputURL: destination, fileType: .mov) } catch {
@@ -956,6 +1005,10 @@ private final class NormalizationRun: @unchecked Sendable {
         composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
         composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+        // ADR-058: a range follows the source's own frame times (variable cadence included), so the frame selected
+        // for each output target is the source frame actually on screen at `S + target`, whatever grid the
+        // composition would otherwise use.
+        if segment != nil { composition.sourceTrackIDForFrameTiming = videoTrack.trackID }
         let instructionRange = CMTimeRange(start: .zero, end: timeRange.end)
         switch plan.renderPath {
         case .builtInToneMap:
@@ -1001,13 +1054,16 @@ private final class NormalizationRun: @unchecked Sendable {
         } catch let error as WorkingMediaCadenceError {
             throw WorkingMediaNormalizationError.videoTimingFailed(.cadence(error))
         }
-        var streams = [SamplePump(stream: .video, output: videoOutput, input: videoInput, hooks: hooks, cadence: cadence, sourceReader: reader)]
+        var streams = [SamplePump(stream: .video, output: videoOutput, input: videoInput, hooks: hooks, cadence: cadence, sourceReader: reader,
+                                  timeOffset: timeOffset)]
 
         // Audio, exactly as planned.
         switch plan.audio {
         case .none:
             break
         case .passthroughAAC:
+            // Never a range plan (the plan builder transcodes a range); refuse rather than copy whole packets.
+            guard segment == nil else { throw WorkingMediaNormalizationError.planDoesNotMatchSource }
             guard let audioTrack, let audioFormatHint else { throw WorkingMediaNormalizationError.missingSourceTrack(.audio) }
             let output = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
             output.alwaysCopiesSampleData = false
@@ -1026,6 +1082,7 @@ private final class NormalizationRun: @unchecked Sendable {
             let output = AVAssetReaderAudioMixOutput(audioTracks: [audioTrack], audioSettings: configuration.reader)
             output.alwaysCopiesSampleData = false
             let streamReader = try Self.makeReader(asset)
+            if let segment { streamReader.timeRange = segment }
             guard streamReader.canAdd(output) else { throw WorkingMediaNormalizationError.cannotAddReaderOutput(.audio) }
             streamReader.add(output)
             audioReader = streamReader
@@ -1033,7 +1090,7 @@ private final class NormalizationRun: @unchecked Sendable {
             input.expectsMediaDataInRealTime = false
             guard writer.canAdd(input) else { throw WorkingMediaNormalizationError.cannotAddWriterInput(.audio) }
             writer.add(input)
-            streams.append(SamplePump(stream: .audio, output: output, input: input, hooks: hooks))
+            streams.append(SamplePump(stream: .audio, output: output, input: input, hooks: hooks, timeOffset: timeOffset))
         }
 
         let readers = [reader] + (audioReader.map { [$0] } ?? [])
@@ -1221,10 +1278,13 @@ private final class SamplePump: @unchecked Sendable {
     /// Video only: the reader behind `output`, whose thread-safe `status` tells an exhausted
     /// composition apart from a failed one before the grid treats the input as finished.
     private let sourceReader: AVAssetReader?
+    /// ADR-058: the range start subtracted from every source time (zero for a whole-source plan).
+    private let timeOffset: CMTime
 
     init(stream: WorkingMediaStream, output: AVAssetReaderOutput, input: AVAssetWriterInput, hooks: WorkingMediaNormalizerHooks,
-         cadence: WorkingMediaCadenceScheduler<CMSampleBuffer>? = nil, sourceReader: AVAssetReader? = nil) {
+         cadence: WorkingMediaCadenceScheduler<CMSampleBuffer>? = nil, sourceReader: AVAssetReader? = nil, timeOffset: CMTime = .zero) {
         self.stream = stream
+        self.timeOffset = timeOffset
         self.output = output
         self.input = input
         self.hooks = hooks
@@ -1256,12 +1316,16 @@ private final class SamplePump: @unchecked Sendable {
     private func drain(onFailure: @Sendable (WorkingMediaRunTermination) -> Void) {
         if cadence != nil { drainOnCadenceGrid(onFailure: onFailure); return }
         while !isResolved && input.isReadyForMoreMediaData {
-            guard let sample = output.copyNextSampleBuffer() else {
+            guard let read = output.copyNextSampleBuffer() else {
                 finishInput()
                 resolve(.exhausted)
                 return
             }
             if isResolved { return }
+            guard let sample = AVFoundationWorkingMediaNormalizer.shifted(read, by: timeOffset) else {
+                fail(.appendFailed(stream), onFailure)
+                return
+            }
             if hooks.fault(.append(stream)) || !input.append(sample) {
                 // Record the run's terminal state before releasing the waiter, so the owner
                 // can never observe this stream finished without knowing why.
@@ -1315,7 +1379,7 @@ private final class SamplePump: @unchecked Sendable {
                 // Once per rendered frame, before the grid: a held frame is a retimed copy sharing
                 // this image buffer, so it is already clean when appended again.
                 AVFoundationWorkingMediaNormalizer.removeSourceHDRDescriptionAttachments(from: sample)
-                do { try cadence?.offer(sample, at: CMSampleBufferGetPresentationTimeStamp(sample)) } catch {
+                do { try cadence?.offer(sample, at: CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(sample), timeOffset)) } catch {
                     fail(.videoTimingFailed(Self.timingFailure(error)), onFailure)
                     return
                 }
