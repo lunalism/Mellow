@@ -2754,6 +2754,14 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 - Asset: 원본 WAV는 Repository 밖; `Tools/prepare-bundled-music.sh`가 Git 제외 `LocalAssets/BundledMusic/`에 변환하고 Build Phase `Embed Local Bundled Music`이 App에 복사한다(없으면 경고와 함께 음악 없이 Build).
 - 검증: Offline Render(`AVAssetReaderAudioMixOutput`)로 Clip 구간 음량, 무음, Fade · Crossfade · Seek 수준, Peak ≤ 0 dBFS를 수치 확인한다(`ProjectAudioTests`). Preview와 Export의 PCM 비교는 Phase 9에서 한다.
 
+### Three-Stage Editor Workflow (ADR-059 — Implemented, Needs Device Test)
+
+- 같은 `ProjectEditorView` / `ProjectEditorModel` / `EditorPreviewController` 안의 단계 상태다 — 새 Navigation Destination, 새 Player, 새 Persistence 경계를 만들지 않는다.
+- `ProjectEditorModel.stage`(`video` · `sound` · `review`)는 화면 상태일 뿐 저장되지 않는다. `video`가 아닌 단계에서는 모든 Project 변경(추가, 삭제, Reorder, Edit Mode, Undo / Redo)이 막힌다.
+- `advanceToSound()`는 기존 `SoundEditSession`을 연다; `leaveSound(to:)`는 기존 `applySound()`를 호출해(변경이 있을 때만 저장 한 번 · History `.sound` 하나) 성공했을 때만 단계를 바꾸며, 실패하면 단계와 초안을 유지한다; `returnFromReview()`는 새 Session을 연다. View의 onDisappear 같은 Lifecycle에서는 저장하지 않는다.
+- `ClipOrderDraft`(`beginOrdering` / `setOrderDestination` / `moveOrderDraft` / `commitOrdering` / `cancelOrdering`)는 기존 Reorder 경로(`runEdit` + History `.reorder`)로 한 번 저장한다; 변경 없는 초안은 쓰지 않는다.
+- `최종 확인`은 기존 공유 Preview Composition(순서, Trim, 구도, 자막, Clip 음량, 음악 Mix)을 그대로 재생하며 0초로 Seek하고 Edit 전용 Overlay를 그리지 않는다. Export는 Phase 9이며 이 단계는 Export 경로를 호출하지 않는다.
+
 ### Capture
 
 - Camera Session Preset의 세부 설정

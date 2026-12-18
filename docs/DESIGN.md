@@ -714,6 +714,8 @@ Unavailable Clip의 Delete도 기존 Clip Delete / Undo 의미를 변경하지 �
 
 ADR-053(2026-12-15): Delete는 Dock의 `편집`으로 여는 Edit Mode의 도구 줄 `삭제`에 있으며 Trim 초안에 변경이 있는 동안에는 비활성이다; 확인 없이 지우고 Undo로 되돌리는 의미는 같다(16절).
 
+2026-12-18 ADR-059: `영상 편집` Dock의 도구 줄에 `삭제`가 다시 생겼고 확인 Alert 뒤에 지운다(23b절); Edit Mode 안의 `클립 삭제`는 그대로다.
+
 ---
 
 ## 22. Delete Project
@@ -792,6 +794,8 @@ Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는
 
 2026-12-17 이전 판의 제안 배치(Clip Edit Mode의 `소리` 도구 + Dock의 별도 `음악` 화면)는 ADR-057 Revision 1의 통합 `소리` 화면으로 대체되었다.
 
+2026-12-18 ADR-059: 아래 진입(Dock `소리`), Navigation Bar의 `취소` / `적용`, `현재 클립 반복` 기본 켜짐은 23b절의 `소리 편집` 단계로 대체되었다(기록으로 남김).
+
 **진입:** Editor Dock 오른쪽 열의 `편집` 옆에 `소리`(세 Slider 기호 + `소리`, 44pt 이상, 주황) 하나만 둔다. Clip이 있고 다른 편집 · 저장이 진행 중이 아닐 때 사용할 수 있다.
 
 **`소리` 화면 (Editor 안의 Mode, 별도 Navigation 없음)**
@@ -817,6 +821,40 @@ Dock 우측 열의 `Total` Duration Metadata(Phase 5 STEP 8 / STEP 10 기록)는
 - 음악 처음 선택 40 %, 곡 변경 시 음량 유지, 스피커 버튼은 마지막 0 아닌 값으로 복원.
 - 접근성: Slider가 이름(`클립 n 원본 소리`, `전체 영상 배경음악`)과 값(`n%` / `음악 없음`)을 읽고, 보조 기술 조절은 10 % 단위; 반복 Toggle은 `켬` / `끔`; 적용 · 취소 · 반복 전환은 음성 안내(Announcement). 터치 영역 44pt 이상, 한국어 · 영어, 자동 접근성 검사(대비 · 터치 영역 · 설명) 통과; 수동 VoiceOver 확인은 ADR-054에 따라 Excluded.
 - Prototype 전용 데모(외부 참고 Gallery, 합성음, Sample 장면, 초기화 데모, 로컬 파일 Import)와 Toast는 넣지 않았다; Toast 문구는 접근성 Announcement로만 전달한다.
+
+## 23b. Three-Stage Editing Workflow — ADR-059 (2026-12-18 승인 · 구현, Needs Device Test)
+
+2026-12-18 ADR-059: Editor는 `영상 편집` → `소리 편집` → `최종 확인` 세 단계로 나뉜다(소유자 승인 Prototype `Mellow-Flow-V3`). 23a의 진입(Dock `소리`), `취소` / `적용`과 반복 기본 켜짐은 아래로 대체되었고, `소리` Panel · 음악 목록 · 접근성 규칙은 23a 그대로다.
+
+**1단계 `영상 편집`**
+
+- Navigation Bar: 시스템 뒤로 가기(Projects), Undo / Redo(Leading), 가운데 제목 `영상 편집`과 그 아래 `클립 n / N`(보조 색, VoiceOver는 `n개 중 m번째`), 오른쪽 주황 Capsule `다음`(Clip이 없거나 다른 편집 · 저장이 진행 중이면 비활성).
+- Preview Canvas와 재생 줄(재생 · Scrubber · `현재 / 길이`)은 그대로다.
+- Dock(어두운 둥근 20 표면, 높이 약 160pt): 위에 Thumbnail Strip과 오른쪽 끝 `+`(클립 추가, Strip 밖에 고정), 가는 구분선, 아래 도구 줄 `길이 · 구도 · 자막 · 순서 · 삭제`(기호 위 이름, 같은 폭, 44pt 이상). 이전의 Dock 오른쪽 열(`편집` · `소리` · 위치 표시)은 없앴다.
+- `길이` · `구도` · `자막`은 건강한 Clip이 선택됐을 때 Clip Edit Mode를 그 도구로 연다(16절의 Edit Mode, 한 번의 `완료`); `순서`는 Clip이 둘 이상일 때; `삭제`는 선택한 Clip(사용할 수 없는 Clip 포함)에 대해 확인 Alert `클립을 삭제할까요?` / `이 클립을 빼고 남은 클립을 이어 붙여요. 실행 취소로 복구할 수 있어요.` / `취소` · `삭제`(Destructive) 뒤에 지운다.
+
+**`순서` Panel**
+
+- Navigation Bar: `취소` / 가운데 `순서 변경`과 `클립 n / N` / 주황 `완료`.
+- Preview 아래 Panel: `n / N번째 위치`, 초안 순서의 작은 Thumbnail 칸(48×84, 아래 번호 배지; 옮길 Clip은 주황 테두리 · 주황 배지), `앞으로` / `뒤로`(끝에서는 비활성). 칸을 누르면 그 자리로 옮긴다; `완료` = Reorder 한 번, `취소` = 변경 없음. Long Press Drag Reorder는 Strip에서 그대로 쓸 수 있다.
+
+**2단계 `소리 편집`**
+
+- Navigation Bar: `‹ 이전` / 가운데 `소리 편집`과 `클립 n / N` / 주황 `다음`. 뒤로 가기와 Undo / Redo는 없다.
+- 23a의 Panel 그대로이되 `현재 클립 반복`은 기본 꺼짐(전체 Project 연속 재생)이며 저장하지 않는다. 음악 없이도 `다음`으로 갈 수 있다.
+- `이전` / `다음`은 방문 중 모든 변경을 한 번에 저장한다(변경이 없으면 저장 없음); 저장 실패 시 화면에 머물고 `변경사항을 저장하지 못했어요` 안내를 보인다.
+
+**3단계 `최종 확인`**
+
+- Navigation Bar: `‹ 이전`(`소리 편집`으로) / 가운데 `최종 확인` / 원형 크게 보기 버튼(`크게 보기` ↔ `원래 크기로`).
+- 큰 Preview와 재생 줄만 두며 Clip Timeline, 도구, 선택 테두리, 정렬 Guide는 없다. 들어올 때 0초에서 시작한다.
+- 아래 동작: `영상 저장`(`square.and.arrow.down`) · `공유`(`square.and.arrow.up`) Capsule은 Phase 9 전까지 비활성이며(읽을 수 있는 보조 색 글자, 테두리만) 아래에 `영상 저장과 공유는 아직 준비 중이에요.`를 표시한다.
+- 크게 보기: Navigation Bar, 상태 막대, 아래 동작을 숨기고 영상과 재생 줄만 남기며 왼쪽 위 원형 버튼으로 돌아온다.
+
+**공통**
+
+- 단계를 바꿀 때 재생과 미리 듣기를 멈추고 Player는 하나뿐이다; 선택한 Clip은 유지되며 `최종 확인`에서 돌아오면 들어가기 전 선택을 되살린다.
+- 한국어 · 영어(`Video Editing` / `Sound Editing` / `Final Review` / `Next` / `Back` / `Length · Framing · Captions · Order · Delete` / `Save Video` / `Share`), 자동 접근성 검사(대비 · 터치 영역 · 설명) 통과; 시스템 삭제 확인 Alert는 UIKit 표면이라 Screenshot 증거만 남긴다. 수동 VoiceOver는 ADR-054에 따라 제외한다.
 
 ## 24. Export
 

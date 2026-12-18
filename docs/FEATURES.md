@@ -1190,6 +1190,8 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 
 2026-12-17 ADR-057 Revision 1: 두 기능은 Editor Dock의 `소리` 하나로 들어가는 통합 화면(Mellow Audio V2 Prototype)으로 승인 · 구현되었다(Needs Device Test); 화면은 DESIGN 23a, 수치 규칙은 ADR-057 Revision 1을 따른다.
 
+2026-12-18 ADR-059: 진입은 `영상 편집`의 `다음` → `소리 편집` 단계이며 `취소` / `적용` 대신 `이전` / `다음`이 방문 한 번을 저장 한 번 · Undo 한 단계로 기록하고 `현재 클립 반복`은 기본 꺼짐이다(아래 F-MVP-046).
+
 ## F-MVP-044 — Clip Original Audio Volume
 
 - Clip마다 원본 소리 음량을 0–100 %로 따로 정하며 기본은 100 %, 0 %는 그 Clip을 무음으로 만든다.
@@ -1209,6 +1211,16 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 - 자동 Fade 1초 in / 2초 out(6초 미만 Project는 길이 ÷ 6 / ÷ 3), 곡보다 긴 Project는 2초 Crossfade로 반복한다; 사용자 설정은 없다.
 - 원본 소리와 배경음악 음량은 한 화면에 동시에 보이며 재생 중 즉시 들리게 바뀐다; `현재 클립 반복`(기본 켜짐, 저장 안 됨)으로 한 Clip을 반복해 균형을 맞춘다.
 - 한 번의 `적용`은 저장 한 번 · Undo 한 단계이고, `취소`는 모든 변경을 버리며, 변경 없는 `적용`은 저장하지 않는다.
+
+## F-MVP-046 — Three-Stage Editing Workflow (ADR-059)
+
+2026-12-18 ADR-059(소유자 승인 Prototype `Mellow-Flow-V3`, Level 3 변경): 구현됨, Needs Device Test.
+
+- Editor는 `영상 편집` → `소리 편집` → `최종 확인` 세 단계이며 `다음` / `이전`으로 자유롭게 오가고 편집 결정은 유지된다.
+- `영상 편집`: Undo / Redo, 제목과 `클립 n / N`, `다음`; Preview, 재생 줄, Thumbnail Strip과 `+`, 도구 `길이 · 구도 · 자막 · 순서 · 삭제`. 기존 Trim · 구도 · 자막 · Reorder · 교체 · 구간 선택 · 삭제 확인 · Undo / Redo 기능은 모두 유지된다.
+- `소리 편집`: ADR-057 기능(Clip 원본 소리, 배경음악, 미리 듣기, 즉시 반영) 그대로; 전체 연속 재생 기본, `현재 클립 반복`은 기본 꺼짐 · 저장 안 됨; 음악은 선택 사항이다.
+- 방문 한 번 = 바뀌었을 때만 저장 한 번 · Undo 한 단계; 이동만으로는 저장하지 않으며 저장 실패 시 초안을 유지하고 다시 시도할 수 있다.
+- `최종 확인`: 처음부터 재생, 편집 도구 없이 전체 결과(순서, Trim, 구도, 자막, 음량, 음악, Fade, 반복)를 보여 주며 크게 보기를 제공한다; `영상 저장` / `공유`는 Phase 9까지 비활성으로 표시한다.
 
 ## F-POST-006 — Background Music (이전 분류)
 

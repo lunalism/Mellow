@@ -5358,6 +5358,7 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 **Date:** 2026-12-17
 **Status:** Accepted for the product direction (소유자 승인); 기술 Parameter와 UI 배치는 Proposed이며 구현 전에 소유자 승인이 필요하다.
 **Revision 1 (2026-12-17):** 통합 `소리` 화면(Mellow Audio V2 Prototype)과 아래 기술 Parameter가 소유자 승인으로 Accepted 되었고 구현되었다 — 상태 Needs Device Test(이 ADR 끝의 Revision 1 참고).
+**ADR-059 (2026-12-18):** `소리` 진입점(Dock), `취소` / `적용`과 `현재 클립 반복` 기본 켜짐은 ADR-059의 세 단계 Workflow(`소리 편집`: `이전` / `다음`, 반복 기본 꺼짐)로 대체되었다; Audio 기술 규칙은 그대로다.
 
 ## Context
 
@@ -5548,3 +5549,58 @@ ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고
 ## Pending
 
 - iPhone 12 실기기 검증(실제 긴 여행 영상, 4K / HDR / 가변 Frame Rate 원본, Filmstrip 반응, 저장 공간)은 아직 하지 않았다.
+
+# ADR-059 — Three-Stage Video Editing, Sound Editing and Final Review Workflow
+
+**Date:** 2026-12-18
+**Status:** Accepted (소유자 승인, Level 3 Product / UX Change) — 구현됨, Needs Device Test.
+**Supersedes in part:** ADR-057 Revision 1의 진입점(Dock `편집` 옆 `소리`), `소리` 화면의 `취소` / `적용`과 `현재 클립 반복` 기본 켜짐; ADR-053 / DESIGN 16절의 Dock `편집` 단일 진입점(Clip Edit Mode는 유지된다). ADR-057의 Audio 기술 규칙(Gain Mapping, Fade, Crossfade, Clipping 방지, 저장 형식)은 바뀌지 않는다.
+
+## Context
+
+V1 Editor는 한 화면에서 영상 편집 도구, `소리` 화면, Preview를 모두 다뤘고 최종 결과를 차분히 확인하는 자리가 없었다.
+
+소유자는 2026-12-18에 대화형 Prototype `Mellow-Flow-V3`를 승인하고 편집을 세 단계로 나누는 V1 제품 방향 변경을 지시했다: 먼저 영상의 이야기를 정리하고, 그다음 소리를 맞추고, 마지막으로 완성된 영상을 본다.
+
+이는 ROADMAP 4.4절의 Level 3 변경이며 Replanning Trigger는 "사용자가 Product 또는 UX 방향 변경을 명시적으로 승인한 경우"다.
+
+## Decision — 세 단계
+
+- **1단계 `영상 편집` (Video Editing):** Navigation Bar는 (시스템 뒤로 가기) · Undo / Redo · 가운데 제목과 `클립 n / N` · 주황 `다음`이다. 내용은 9:16 Preview, 재생 · Scrubber · 시간, Thumbnail Strip과 `+`(클립 추가), 도구 줄 `길이 · 구도 · 자막 · 순서 · 삭제`다. Dock의 `소리` 진입점은 없앤다.
+- **2단계 `소리 편집` (Sound Editing):** `이전` · 가운데 제목과 `클립 n / N` · `다음`이며, ADR-057 `소리` Panel(원본 소리 · 배경음악 · 음악 목록 · Clip 화살표 · 반복)을 그대로 쓴다. 전체 Project 연속 재생이 기본이고 `현재 클립 반복`은 기본 꺼짐이며 저장되지 않는 임시 재생 설정이다. 음악은 선택 사항이며 고르지 않고도 `다음`으로 갈 수 있다; 음악이 없으면 `음악 없음`으로 표시하고 처음 고른 곡은 40 %로 시작한다.
+- **3단계 `최종 확인` (Final Review):** `이전` · 가운데 제목 · 크게 보기 버튼이다. 더 큰 9:16 Preview와 재생 · Scrubber · 시간만 두고 편집 도구, 선택 테두리, 정렬 Guide, Clip Timeline은 보이지 않는다. 들어올 때 Project 처음(0초)에서 시작하며 순서, Trim, 구도, 자막(스타일 · 크기 · 불투명도), Clip 음량, 배경음악, Fade, 반복 · Crossfade를 모두 같은 공유 Composition으로 보여 준다. 크게 보기는 Navigation Bar와 하단 동작을 숨기고 영상과 재생 줄만 남긴다.
+- **`영상 저장` / `공유`:** Phase 9(Export) 작업이다. 그때까지 `최종 확인`에 비활성으로 보이고 "영상 저장과 공유는 아직 준비 중이에요."를 함께 표시한다; 성공을 흉내 내거나 임시 Export Pipeline을 만들지 않는다.
+
+## Decision — 이동과 상태 보존
+
+- 세 단계 사이를 자유롭게 오가며 편집 결정은 사라지지 않는다. `이전`은 앞 단계로 돌아가며 변경을 지키고, 편집 도구 안의 명시적 `취소`(길이 · 구도 · 자막 · 순서)는 기존처럼 그 도구의 초안을 버린다.
+- `소리 편집` 한 번의 방문은 하나의 Transaction이다: 바뀐 초안은 `이전` 또는 `다음`으로 떠날 때 저장 한 번과 Undo 한 단계가 되고, 바뀌지 않았거나 원래 값으로 되돌린 초안은 아무것도 쓰지 않는다. 이동 자체(`다음`, `최종 확인`의 `이전`)는 쓰지 않는다; onDisappear 같은 Lifecycle Callback에서는 저장하지 않는다.
+- 저장이 실패하면 그 단계에 머물고 초안을 유지하며 기존의 복구 가능한 안내(`변경사항을 저장하지 못했어요`)를 보여 준다; 다시 `이전` / `다음`을 누르면 재시도한다.
+- 선택한 Clip은 단계 사이에서 유지된다; `최종 확인`은 처음에서 시작하고 돌아오면 들어가기 전의 Clip 선택을 되살린다. 단계를 바꿀 때 재생과 미리 듣기를 멈추며 Player는 하나뿐이라 소리가 겹치지 않는다.
+- Undo / Redo는 `영상 편집`에만 있고 하나의 이력을 쓴다: `소리 편집` 방문 한 번은 그 이력의 한 단계이며 이후의 영상 편집과 순서대로 되돌린다.
+- Clip 음량은 Clip Identity를 따라가고(Reorder · Trim · 삭제 Undo), Project 음악은 Clip 추가 · Trim · 삭제 · 교체 · Reorder 후에도 선택된 채 남으며 반복 · Fade는 바뀐 Project 길이로 다시 계산된다(ADR-057과 같음). Schema 변경은 없다.
+
+## Decision — `영상 편집` 도구
+
+- `길이` · `구도` · `자막`은 기존 Clip Edit Mode를 해당 도구로 바로 연다. Edit Mode의 도구 전환과 한 번의 `완료` = 여러 시각 변경을 한 Undo 단계로 저장하는 의미, 그리고 Edit Mode 안의 `클립 삭제`는 그대로 둔다.
+- `순서`는 Preview 아래 순서 Panel을 연다: Thumbnail 칸을 누르거나 `앞으로` / `뒤로`로 선택한 Clip의 자리를 정하고 `완료`는 Reorder 한 번(Undo 한 단계), `취소` 또는 변경 없는 `완료`는 쓰지 않는다. Thumbnail Long Press + Drag Reorder도 그대로 쓸 수 있다.
+- `삭제`는 확인 Alert(`클립을 삭제할까요?`)를 거친 뒤 지우며 Undo로 되돌릴 수 있다. 사용할 수 없는 Clip도 선택해서 지울 수 있다.
+- `클립 교체`(사용할 수 없는 Clip)와 긴 영상 `구간 선택`(ADR-058)은 그대로다.
+
+## Prototype과 다른 점 (의도한 차이)
+
+- 시스템 뒤로 가기(Projects)는 Undo / Redo 앞에 남긴다(Projects로 돌아가는 접근 가능한 경로).
+- `+`는 Strip 안에서 함께 Scroll되지 않고 Strip 오른쪽 끝에 고정된다.
+- Prototype의 단순화된 편집 Control 대신 기존 Native 기능(Frame 단위 Trim, Pinch / Drag 구도, 다섯 글꼴 · 색 · 윤곽선 · 연속 크기 · 불투명도 · 정렬 Guide · 이전 자막 복사)을 그대로 쓴다.
+- 데스크톱 배치, 세 화면 비교, 예시 사진, 브라우저 생성 소리 · 녹화, 로컬 음악 파일 연결, Reset / Help는 구현하지 않는다.
+
+## 바뀌지 않은 것
+
+- Portrait 9:16 전용 V1(ADR-032), 하나의 저장 Project(ADR-033), Audio 기술 규칙(ADR-057), Import · 구간 선택(ADR-042 / ADR-058), Export 범위(Phase 9).
+
+## Pending
+
+- iPhone 12 실기기 검증(세 단계 이동, 상태 보존, Undo / Redo, `최종 확인` 재생 · 크게 보기, 실제 여행 영상과 소리 청취).
+- `영상 저장` / `공유`의 실제 동작(Phase 9).
+
+**상태:** Implemented · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.

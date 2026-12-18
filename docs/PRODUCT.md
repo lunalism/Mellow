@@ -245,6 +245,8 @@ Mellow의 대표적인 사용자 흐름은 다음과 같다.
 
 **전체 Vlog Preview**
 
+(2026-12-18 ADR-059: Editor 안에서는 `영상 편집` → `소리 편집` → `최종 확인` 순서로 진행한다.)
+
 ↓
 
 **Video Export**
@@ -319,6 +321,8 @@ Long Press + Drag로 순서를 바꾸고 Move Earlier / Move Later와 같은 Non
 Trim / Text / Delete는 명시적인 Clip Action이다. Add Clip은 ADR-037에 따라 System PhotosPicker를 열어 가져올 수 있는 영상을(필요하면 준비를 거쳐) 현재 Project 끝에 추가하며 Camera를 열지 않는다(Camera로 촬영한 Clip은 Photos 저장 후 같은 경로로 추가한다). 각 기능은 기존 Owning Phase에서 구현한다.
 
 Final Output의 정확한 Label과 동작은 Export Phase에서 결정하며 Toolbar Geometry를 이 결정에서 고정하지 않는다.
+
+2026-12-18 ADR-059: V1 Editor는 세 단계로 진행한다 — `영상 편집`(Clip 정리 · 길이 · 구도 · 자막 · 순서 · 삭제) → `소리 편집`(Clip 원본 소리와 배경음악) → `최종 확인`(완성된 영상을 처음부터 보기). 단계 사이를 오가도 편집 결정은 유지되며 `최종 확인`의 `영상 저장` / `공유`는 Export Phase(Phase 9)에서 동작한다; 그때까지는 사용할 수 없음으로 표시한다.
 
 짧은 순간의 단순한 배열, 명시적 Control과 Capture에서 Composition으로 빠르게 이동하는 낮은 복잡도의 Mini Vlog Editor를 지향하며 Multi-track Timeline, Keyframe, Layer Stack과 복잡한 Effect System을 도입하지 않는다.
 

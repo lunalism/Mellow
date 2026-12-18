@@ -2538,6 +2538,14 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - Release 크기: 이전 Build(06798ed) 대비 약 +0.9 MB(Code만).
   - 기기에서 검증하지 않은 항목: 실제 긴 여행 영상(4K · HDR · 가변 Frame Rate · 수 분 길이), Filmstrip 반응 속도, 구간 재생 소리, 저장 공간 사용, iPhone 12 성능.
   - iPhone 12 계획(설치 전 소유자 승인 필요): 최신 증거는 T77이다 → T78 Snapshot을 T77과 비교 → 앱 데이터 전체 백업 B78 확인 → 삭제 · 초기화 없는 설치 → 첫 실행 전 T79, 일반 실행 뒤 T80에서 기존 Project · Clip · 자막 · 구도 · Trim · editableEnd · 미디어 36개가 그대로인지 확인(Schema 변경 없음) → 소유자가 자기 여행 영상으로 새 Project를 직접 만든다(기존 36.9초 Project가 대체된다는 소유자 결정, 새 Project는 자동 삭제 · 복원하지 않음) → 구간 선택 기기 확인 → 그 Project를 Sound Part A 기준 Snapshot으로 삼아 Sound 검증을 이어간다.
+- 2026-12-18 세 단계 편집 Workflow(ADR-059, 소유자 승인 Prototype `Mellow-Flow-V3`; ADR-057 Revision 1의 진입 · `취소` / `적용` · 반복 기본값을 대체하는 Level 3 변경 — PRODUCT · FEATURES(F-MVP-046) · DESIGN 23b · ARCHITECTURE · DECISIONS · AGENTS · ROADMAP 갱신): 상태 Needs Device Test.
+  - 구현: `영상 편집`(Undo / Redo · 제목과 `클립 n / N` · `다음`, 도구 줄 `길이 · 구도 · 자막 · 순서 · 삭제`, Strip 오른쪽 `+`, Dock `소리` 제거) → `소리 편집`(`이전` / `다음`, ADR-057 Panel, 반복 기본 꺼짐, 음악 선택 사항) → `최종 확인`(처음부터 재생, 도구 · Timeline 없음, 크게 보기, `영상 저장` / `공유` 비활성 + 준비 중 안내). `순서` Panel(칸 선택 · `앞으로` / `뒤로` · `완료` = Reorder 한 번), Dock `삭제` 확인 Alert.
+  - 저장 규칙: 이동만으로는 쓰지 않음; `소리 편집` 방문 한 번 = 바뀌었을 때만 저장 한 번 · Undo 한 단계; 저장 실패 시 단계와 초안 유지; Schema 변경 없음.
+  - Phase 9로 미룸: 실제 Encoding, Photos 저장, 공유 Sheet — `최종 확인`의 두 버튼은 그때까지 비활성이다.
+  - Simulator 자동 검증: Unit 전체 1,394개(1개 Skip) 실패 0(새 `EditorStageTests` 7개 포함). 402pt UI 전체 123개 중 116개 통과 · 7개 실패 → 원인 수정(준비 Sheet 아래에서 제목 옆 Clip 번호가 접근성으로 노출되던 문제, 사용할 수 없는 Clip 도구 Test를 새 Dock 기준으로, 삭제 확인 Helper, 한국어 시간 표기 기대값, 비활성 `뒤로` 대비) 뒤 7개 재실행 모두 통과. 390pt 관련 UI 59개 중 55개 통과 · 4개 실패 → 자막 Test 2개는 기존 Simulator 멈춤(5분 초과)으로 단독 재실행 통과, 제목 가운데 허용치(390pt에서 Back + Undo / Redo 때문에 24.5pt 오른쪽)와 Timeline 따라가기 기대값(아래 참고)을 고친 뒤 통과. 한국어 · 영어 배치와 자동 접근성 검사(대비 · 터치 영역 · 설명) 통과; 시스템 삭제 확인 Alert는 Screenshot만 남긴다. 기기용 Debug / Release Build 성공(새 경고 없음); Release 크기 d19a003 대비 약 +0.4 MB.
+  - 동작 변화(기기 확인 필요): `+`가 Strip 밖 오른쪽에 고정되어 Strip이 약 50pt 좁아졌다; 390pt(iPhone 12)에서 9개 Clip Fixture의 Clip 7은 이제 가운데 대신 오른쪽 끝에 맞춰진다(가운데 맞춤 규칙은 그대로, Clip 4–6은 가운데).
+  - 기기에서 검증하지 않은 항목: 세 단계 이동과 상태 보존, Undo / Redo, `최종 확인` 재생과 크게 보기, 단계 전환 시 소리 겹침 없음, 실제 여행 영상과 소리 균형(ADR-057 청취), 남은 ADR-058 항목.
+  - iPhone 12 계획(설치 전 소유자 승인 필요): 최신 증거 T80 → T81 Snapshot 비교 → 전체 백업 B81 → 삭제 · 초기화 없는 설치 → T82(실행 전) / T83(일반 실행) → 기존 36.9초 Project에서 저장 없는 세 단계 확인 → 남은 ADR-058 확인 → 소유자가 Project 대체를 확인한 뒤 직접 여행 Project 생성 → 새 기준 Snapshot → 세 단계 · 소리 · 저장 / Undo · `최종 확인` 확인.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -3973,6 +3981,8 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 2026-12-17: 위 화면 배치와 기술 Parameter는 ADR-057 Revision 1(통합 `소리` 화면)로 승인 · 구현되었다(Needs Device Test); 40 % 기본값의 청취 적합성, 번들 음악 Binary의 공개 배포 여부, Export Audio 형식은 Pending이다.
 2026-12-17: 연속 글자 크기 Slider와 `최대` 맞춤은 ADR-056 Revision 4로 결정 · 구현되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); Landscape 구현, 화면 안전 여백 Guide, Trim Frame 경계 오차 검토는 Pending이다.
 2026-12-18: 5초를 넘는 Photos 영상에서 1.0–5.0초 구간을 골라 가져오는 `구간 선택`은 ADR-058(ADR-042의 상한 대체)로 결정 · 구현되었다(Needs Device Test).
+
+2026-12-18: Editor를 `영상 편집` → `소리 편집` → `최종 확인` 세 단계로 나누는 Workflow는 ADR-059로 결정 · 구현되었다(Needs Device Test); `영상 저장` / `공유`는 Phase 9다.
 
 ## Before Phase 8
 
