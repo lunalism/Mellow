@@ -185,6 +185,7 @@
 		00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190C /* ClipCaptionOpacityTests.swift */; };
 		000000000000000000002916 /* ProjectAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001916 /* ProjectAudioTests.swift */; };
 		000000000000000000002917 /* ImportRangeSegmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001917 /* ImportRangeSegmentTests.swift */; };
+		00000000000000000000291e /* EditorStageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191e /* EditorStageTests.swift */; };
 		00000000000000000000291c /* ImportRangeSelectionSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191c /* ImportRangeSelectionSessionTests.swift */; };
 		00000000000000000000290D /* ClipCaptionSizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000190D /* ClipCaptionSizeTests.swift */; };
 		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
@@ -391,6 +392,7 @@
 		00000000000000000000190C /* ClipCaptionOpacityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionOpacityTests.swift; sourceTree = "<group>"; };
 		000000000000000000001916 /* ProjectAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectAudioTests.swift; sourceTree = "<group>"; };
 		000000000000000000001917 /* ImportRangeSegmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRangeSegmentTests.swift; sourceTree = "<group>"; };
+		00000000000000000000191e /* EditorStageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorStageTests.swift; sourceTree = "<group>"; };
 		00000000000000000000191c /* ImportRangeSelectionSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRangeSelectionSessionTests.swift; sourceTree = "<group>"; };
 		00000000000000000000190D /* ClipCaptionSizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipCaptionSizeTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
@@ -472,6 +474,7 @@
 				00000000000000000000190C /* ClipCaptionOpacityTests.swift */,
 				000000000000000000001916 /* ProjectAudioTests.swift */,
 				000000000000000000001917 /* ImportRangeSegmentTests.swift */,
+				00000000000000000000191e /* EditorStageTests.swift */,
 				00000000000000000000191c /* ImportRangeSelectionSessionTests.swift */,
 				00000000000000000000190D /* ClipCaptionSizeTests.swift */,
 				0000000000000000000001A3 /* ClipTrimDomainTests.swift */,
@@ -1152,6 +1155,7 @@
 				00000000000000000000290C /* ClipCaptionOpacityTests.swift in Sources */,
 				000000000000000000002916 /* ProjectAudioTests.swift in Sources */,
 				000000000000000000002917 /* ImportRangeSegmentTests.swift in Sources */,
+				00000000000000000000291e /* EditorStageTests.swift in Sources */,
 				00000000000000000000291c /* ImportRangeSelectionSessionTests.swift in Sources */,
 				00000000000000000000290D /* ClipCaptionSizeTests.swift in Sources */,
 				0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */,

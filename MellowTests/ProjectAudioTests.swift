@@ -360,13 +360,13 @@ final class SoundEditModelTests: XCTestCase {
         let session = try XCTUnwrap(model.soundSession)
         XCTAssertNil(session.musicTrackID, "No Music by default")
         XCTAssertTrue(project.clips.allSatisfy { session.volume(of: $0.id) == 100 })
-        XCTAssertTrue(session.repeatsCurrentClip, "repeat is on when the screen opens")
+        XCTAssertFalse(session.repeatsCurrentClip, "whole-project playback is the default (ADR-059)")
         XCTAssertFalse(session.hasChanges)
         XCTAssertFalse(model.canUndo, "Undo waits for 적용")
         XCTAssertFalse(model.canBeginEditing, "one draft at a time")
         XCTAssertFalse(model.holdsPreviewPlayback, "the Sound screen plays the preview")
-        model.setSoundRepeats(false)
-        XCTAssertFalse(model.soundSession?.hasChanges ?? true, "repeat is an editing aid, never saved")
+        model.setSoundRepeats(true)
+        XCTAssertFalse(model.soundSession?.hasChanges ?? true, "repeat is a temporary playback preference, never saved")
         XCTAssertEqual(repository.updateCount, 0)
     }
 
