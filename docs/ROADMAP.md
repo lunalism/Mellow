@@ -2566,6 +2566,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 수정: Composition마다 Mix를 한 번만 설치하고(고정 곡선 + 유지형 Tap) Slider 값은 절대 Gain으로 Tap에 보낸다; 15 ms 선형 Glide, Clip 경계 · Seek에서는 바로 그 값; 구간 단위 vDSP 처리, 실시간 Thread에서 할당 · 대기 Lock 없음; Trim Preview는 그대로(Build 때 한 번 적용).
   - 바뀌지 않은 것: 화면과 조작, 음량 곡선, Clip별 음량 · 0 % 음소거 · 복원, Fade · 반복 · Crossfade, Headroom, Undo · Redo · 저장, Export 계약(값이 자리 잡으면 저장 Mix와 같음 — Test로 확인).
   - 기기에서 아직 확인하지 않은 것: Release Build CPU, 실제 체감 반응 지연, 빠른 왕복의 연속성, 저장값 0 % 원본을 올렸을 때 들리는지(시제품 Trace에서 Gain은 0.98까지 올랐으나 소유자에게는 들리지 않았다 — 그 Clip의 원본은 평균 −32.5 dB, 음악 100 %는 −17.3 dB라 가려졌을 가능성, 미확인).
+  - 자동 검증(`1479fcb` · `fd6f9c8`): 전체 Unit 1,426개 통과(1개 기존 Skip); 전체 UI(402pt) 125개 중 124개 통과, `testCaptionCancelLevelsAndRowDeleteConfirmation` 1개가 "앱 애니메이션 완료 알림"을 60초씩 기다리다 시간 초과 — 단독 재실행 3회 모두 통과(약 57초, 이전 실행과 같음), 일시적 현상으로 기록; 기기용 Debug · Release Build 성공(새 경고 없음), Release 70,224 KB, Release에 시험 전용 문자열 없음. Tap 처리 비용은 Simulator Debug에서 4,096 Frame Stereo Buffer당 약 6 µs(기기 Release 측정 전).
 - 2026-12-18 별도 추적(이번 수정과 무관, 해결되지 않음): 소리 편집에서 `현재 클립 반복`을 켰는데 재생이 다음 Clip으로 넘어가는 현상(소유자 관찰, 실험 Build Trace에서 처음으로 되돌아간 반복과 끝까지 재생이 함께 보임). 원인 조사 전이다.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
