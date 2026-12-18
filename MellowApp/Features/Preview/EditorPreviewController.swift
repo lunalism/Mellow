@@ -316,9 +316,18 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
             // The display-refresh path already switched at the frame that becomes visible; this later,
             // current-time reading may only catch up, never step back.
             advanceActiveClip(toFrameAt: clamped)
-        } else {
+        } else if isInsideLoop(visibleFrame(at: clamped)) {
             updateActiveClip(for: visibleFrame(at: clamped))
         }
+    }
+
+    /// `현재 클립 반복`: a position the player reports at (or past) the repeated Clip's end — the player stopping at
+    /// its forward end time, or a display-refresh prediction beyond it — is the end of THIS Clip, never the next
+    /// Clip's start. Playback reports outside the span never change the active Clip (and so never the selection,
+    /// which is the repeat target); the end notification returns to the start. Only the user moves the target.
+    private func isInsideLoop(_ frame: CMTime) -> Bool {
+        guard let loopClipID, let span = span(of: loopClipID) else { return true }
+        return CMTimeCompare(frame, span.start) >= 0 && CMTimeCompare(frame, CMTimeAdd(span.start, span.duration)) < 0
     }
 
     /// Playing: switch the highlight (and everything following it) in the refresh where the player shows the
@@ -415,7 +424,7 @@ final class EditorPreviewController: PreviewPlaybackEngineDelegate {
     private func visibleFrame(at time: CMTime) -> CMTime { Self.visibleFrame(at: time, frameDuration: frameDuration) }
 
     private func advanceActiveClip(toFrameAt time: CMTime) {
-        guard let timeline, let id = timeline.clipID(at: visibleFrame(at: time)) else { return }
+        guard isInsideLoop(visibleFrame(at: time)), let timeline, let id = timeline.clipID(at: visibleFrame(at: time)) else { return }
         let index = { (clipID: UUID?) in timeline.segments.firstIndex { $0.clipID == clipID } }
         if let current = index(activeClipID), let next = index(id), next <= current { return }
         updateActiveClip(for: visibleFrame(at: time))
