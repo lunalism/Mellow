@@ -17,10 +17,12 @@ struct ImportRangeSelectionView: View {
     /// Filmstrip centre (source seconds); follows the range except while a handle is dragged.
     @State private var camera: Double = 2.5
     @State private var drag: FilmstripDrag?
+    /// The overview bar is being dragged (thumbnail work waits, the preview gets the decoder).
+    @State private var isScrubbingOverview = false
     @Environment(\.scenePhase) private var scenePhase
 
     static let pointsPerSecond: Double = 43
-    static let slotsPerSecond: Double = 1.4
+    static var slotsPerSecond: Double { RangeThumbnailStore.slotsPerSecond }
 
     private struct FilmstripDrag {
         enum Action { case film, start, end }
@@ -50,6 +52,7 @@ struct ImportRangeSelectionView: View {
         .onAppear(perform: loadCurrent)
         .onChange(of: session.index) { _, _ in loadCurrent() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { preview.pause() } }
+        .onChange(of: thumbnailActivity, initial: true) { _, activity in thumbnails.setActivity(activity) }
         .onDisappear {
             preview.suspend()
             thumbnails.reset()
@@ -237,6 +240,7 @@ struct ImportRangeSelectionView: View {
             let left = x(draft.start, width), right = x(draft.end, width)
             ZStack(alignment: .topLeading) {
                 thumbnailRow(width: width)
+                    .onChange(of: thumbnailDemand(width: width), initial: true) { _, demand in thumbnails.update(demand) }
                     .frame(width: width, height: 62)
                     .background(Color(white: 0.07))
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -279,6 +283,7 @@ struct ImportRangeSelectionView: View {
             }
             .accessibilityIdentifier("rangeFilmstrip")
             .overlay(alignment: .topLeading) { handleAccessibility(width: width, left: left, right: right) }
+            .overlay(alignment: .bottomTrailing) { filmstripDiagnostics }
         }
     }
 
@@ -321,16 +326,35 @@ struct ImportRangeSelectionView: View {
         .allowsHitTesting(false)
     }
 
-    private func thumbnailRow(width: Double) -> some View {
+    /// The slots the filmstrip draws at the current camera (one extra on each side).
+    private func visibleSlots(width: Double) -> ClosedRange<Int> {
         let slotWidth = Self.pointsPerSecond / Self.slotsPerSecond
         let first = Int(((camera - width / 2 / Self.pointsPerSecond) * Self.slotsPerSecond).rounded(.down))
         let count = Int((width / slotWidth).rounded(.up)) + 2
+        return first...(first + count - 1)
+    }
+
+    /// What the filmstrip shows: the source it belongs to travels with the slots, so a request never runs against
+    /// another source (owner iPhone 12 report 2026-12-18).
+    private func thumbnailDemand(width: Double) -> RangeThumbnailStore.Demand {
+        RangeThumbnailStore.Demand(source: session.current.candidate.id, url: session.current.candidate.url,
+                                   duration: session.sourceSeconds, visibleSlots: visibleSlots(width: width),
+                                   selected: session.draft.start...session.draft.end)
+    }
+
+    private var thumbnailActivity: RangeThumbnailStore.Activity {
+        drag != nil || isScrubbingOverview ? .interacting : preview.isPlaying ? .playing : .idle
+    }
+
+    private func thumbnailRow(width: Double) -> some View {
+        let slotWidth = Self.pointsPerSecond / Self.slotsPerSecond
         let duration = session.sourceSeconds
+        let source = session.current.candidate.id
         return ZStack(alignment: .topLeading) {
-            ForEach(first..<(first + count), id: \.self) { slot in
+            ForEach(visibleSlots(width: width), id: \.self) { slot in
                 let t = Double(slot) / Self.slotsPerSecond
                 if t >= 0, t < duration {
-                    thumbnail(slot: slot, at: min(duration - 0.001, t + 0.33))
+                    thumbnail(RangeThumbnailKey(source: source, slot: slot))
                         .frame(width: min(slotWidth + 0.3, (duration - t) * Self.pointsPerSecond), height: 62)
                         .clipped()
                         .offset(x: x(t, width))
@@ -340,16 +364,29 @@ struct ImportRangeSelectionView: View {
         .frame(width: width, height: 62, alignment: .topLeading)
     }
 
-    private func thumbnail(slot: Int, at seconds: Double) -> some View {
+    /// A cell shows its own source's frame or the neutral placeholder (a failed cell is retried; never another
+    /// source's image).
+    private func thumbnail(_ key: RangeThumbnailKey) -> some View {
         ZStack {
             Color(white: 0.1)
-            if let image = thumbnails.images[slot] {
+            if let image = thumbnails.image(key) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             }
         }
-        .task(id: RangeThumbnailKey(source: session.current.candidate.id, slot: slot)) {
-            await thumbnails.load(slot: slot, at: seconds)
+    }
+
+    /// UI tests only (DEBUG + `-uiTestCamera`): how many visible cells show a real frame.
+    @ViewBuilder private var filmstripDiagnostics: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTestCamera") {
+            let progress = thumbnails.visibleProgress
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel("filmstrip \(session.index + 1) loaded \(progress.loaded) of \(progress.visible) failed \(progress.failed)")
+                .accessibilityIdentifier("rangeFilmstripDiagnostics")
         }
+        #endif
     }
 
     private func x(_ time: Double, _ width: Double) -> Double { width / 2 + Self.pointsPerSecond * (time - camera) }
@@ -376,12 +413,13 @@ struct ImportRangeSelectionView: View {
                 case .end:
                     session.stretch(.end, to: drag.end + moved / Self.pointsPerSecond)
                 }
-                showDraft()
+                showDraft(precision: .interactive)
             }
             .onEnded { _ in
                 RangePerfTrace.record("release")
                 drag = nil
                 followRange(animated: true)
+                preview.settle()
             }
     }
 
@@ -401,9 +439,14 @@ struct ImportRangeSelectionView: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                     if drag == nil { preview.pause() }
+                    isScrubbingOverview = true
                     session.center(at: duration * min(max(value.location.x / max(width, 1), 0), 1))
                     followRange(animated: false)
-                    showDraft()
+                    showDraft(precision: .interactive)
+                }.onEnded { _ in
+                    RangePerfTrace.record("release")
+                    isScrubbingOverview = false
+                    preview.settle()
                 })
                 .accessibilityElement()
                 .accessibilityLabel(L("원본 전체 위치"))
@@ -447,14 +490,13 @@ struct ImportRangeSelectionView: View {
         drag = nil
         RangePerfTrace.record("source", ["index": session.index, "count": session.count, "seconds": session.sourceSeconds,
                                          "start": draft.start, "end": draft.end])
-        thumbnails.use(session.current.candidate.url)
         preview.onTime = { [session] seconds in session.setPlayhead(seconds) }
         preview.load(session.current.candidate.url, range: draft.start...draft.end, playhead: draft.playhead)
     }
 
-    private func showDraft() {
+    private func showDraft(precision: RangePreviewController.Precision = .exact) {
         let draft = session.draft
-        preview.show(range: draft.start...draft.end, playhead: draft.playhead)
+        preview.show(range: draft.start...draft.end, playhead: draft.playhead, precision: precision)
     }
 
     private func followRange(animated: Bool) {
@@ -503,9 +545,4 @@ struct ImportRangeSelectionCover: ViewModifier {
             ImportRangeSelectionView(session: session)
         }
     }
-}
-
-private struct RangeThumbnailKey: Hashable {
-    let source: ImportCandidateID
-    let slot: Int
 }

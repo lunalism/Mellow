@@ -12,7 +12,7 @@ import QuartzCore
 @MainActor
 enum RangePerfTrace {
     /// Which implementation produced the trace (compared on the same device and footage).
-    static let variant = "baseline"
+    static let variant = "optimized"
 
     #if DEBUG
     nonisolated static let isEnabled = ProcessInfo.processInfo.arguments.contains("-rangePerfTrace")

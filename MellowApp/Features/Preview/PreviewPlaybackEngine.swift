@@ -36,6 +36,10 @@ protocol PreviewPlaybackEngine: AnyObject {
     var currentTime: CMTime { get }
     /// Exact seek (zero tolerance). `completion` runs once on the Main Actor; `false` = superseded / not finished.
     func seek(to time: CMTime, completion: @escaping @MainActor (Bool) -> Void)
+    /// ADR-058 range step drags: a seek that may land anywhere in `time - before ... time + after`.
+    func seek(to time: CMTime, toleranceBefore before: CMTime, toleranceAfter after: CMTime, completion: @escaping @MainActor (Bool) -> Void)
+    /// `AVPlayer.automaticallyWaitsToMinimizeStalling` (DEBUG measurement runs of the range step only).
+    func setWaitsToMinimizeStalling(_ value: Bool)
     /// Forward playback stops at `time` (and reports `engineDidPlayToEnd`); nil = the item's end. Applies to the
     /// loaded item and to any item loaded later (Trim range playback, Phase 7).
     func setPlaybackEnd(_ time: CMTime?)
@@ -46,6 +50,11 @@ protocol PreviewPlaybackEngine: AnyObject {
 extension PreviewPlaybackEngine {
     func setAudioMix(_ mix: AVAudioMix?) {}
     func loadSource(_ url: URL) {}
+    func setWaitsToMinimizeStalling(_ value: Bool) {}
+    /// Engines without tolerant seeking seek exactly.
+    func seek(to time: CMTime, toleranceBefore before: CMTime, toleranceAfter after: CMTime, completion: @escaping @MainActor (Bool) -> Void) {
+        seek(to: time, completion: completion)
+    }
 }
 
 /// AVPlayer-backed engine. Owns the player, its item observation and the audio-session category for
@@ -267,6 +276,20 @@ final class AVPreviewPlaybackEngine: PreviewPlaybackEngine {
         avPlayer.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { finished in
             Task { @MainActor in completion(finished) }
         }
+    }
+
+    func seek(to time: CMTime, toleranceBefore before: CMTime, toleranceAfter after: CMTime, completion: @escaping @MainActor (Bool) -> Void) {
+        guard avPlayer.currentItem != nil else {
+            completion(false)
+            return
+        }
+        avPlayer.seek(to: time, toleranceBefore: before, toleranceAfter: after) { finished in
+            Task { @MainActor in completion(finished) }
+        }
+    }
+
+    func setWaitsToMinimizeStalling(_ value: Bool) {
+        avPlayer.automaticallyWaitsToMinimizeStalling = value
     }
 
     /// Sync trace: when the boundary callback ran, and when the new Clip's first composed frame was due on
