@@ -191,6 +191,7 @@
 		0000000000000000000002A3 /* ClipTrimDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A3 /* ClipTrimDomainTests.swift */; };
 		0000000000000000000002A1 /* UITestDestructiveSetupGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */; };
 		0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001A0 /* PreviewSyncTrace.swift */; };
+		00000000000000000000291f /* RangePerfTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000191f /* RangePerfTrace.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -398,6 +399,7 @@
 		0000000000000000000001A3 /* ClipTrimDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTrimDomainTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A1 /* UITestDestructiveSetupGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDestructiveSetupGateTests.swift; sourceTree = "<group>"; };
 		0000000000000000000001A0 /* PreviewSyncTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSyncTrace.swift; sourceTree = "<group>"; };
+		00000000000000000000191f /* RangePerfTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RangePerfTrace.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -681,6 +683,7 @@
 			isa = PBXGroup;
 			children = (
 				0000000000000000000001A0 /* PreviewSyncTrace.swift */,
+				00000000000000000000191f /* RangePerfTrace.swift */,
 				00000000000000000000019D /* EditorPreviewViews.swift */,
 				000000000000000000001914 /* MusicAuditionPlayer.swift */,
 				00000000000000000000019C /* EditorPreviewController.swift */,
@@ -1027,6 +1030,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0000000000000000000002A0 /* PreviewSyncTrace.swift in Sources */,
+				00000000000000000000291f /* RangePerfTrace.swift in Sources */,
 				00000000000000000000029D /* EditorPreviewViews.swift in Sources */,
 				000000000000000000002914 /* MusicAuditionPlayer.swift in Sources */,
 				00000000000000000000029C /* EditorPreviewController.swift in Sources */,

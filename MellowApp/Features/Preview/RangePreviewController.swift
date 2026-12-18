@@ -27,9 +27,30 @@ final class RangePreviewController: PreviewPlaybackEngineDelegate {
     /// Called with the playback position while playing (the session's playhead follows it).
     @ObservationIgnored var onTime: ((Double) -> Void)?
 
+    #if DEBUG
+    @ObservationIgnored private var probe: RangeFrameProbe?
+    @ObservationIgnored private var traceSeq = 0
+    @ObservationIgnored private var traceStart: CFTimeInterval = 0
+    #endif
+
     init(engine: (any PreviewPlaybackEngine)? = nil) {
         self.engine = engine ?? AVPreviewPlaybackEngine()
         self.engine.delegate = self
+        #if DEBUG
+        probe = RangeFrameProbe(player: self.engine.player)
+        #endif
+    }
+
+    /// DEBUG trace: one user intent (drag change, navigation, play tap) starts a numbered measurement.
+    private func traceIntent(_ event: String, _ fields: [String: Any] = [:]) {
+        #if DEBUG
+        guard RangePerfTrace.isEnabled else { return }
+        traceSeq += 1
+        traceStart = CACurrentMediaTime()
+        var fields = fields
+        fields["seq"] = traceSeq
+        RangePerfTrace.record(event, fields)
+        #endif
     }
 
     /// Loads `url` (a different source drops the previous item first) and shows `playhead` of `range`.
@@ -46,6 +67,7 @@ final class RangePreviewController: PreviewPlaybackEngineDelegate {
 
     /// The draft changed (drag, overview, navigation): pause and show `playhead`.
     func show(range: ClosedRange<Double>, playhead: Double) {
+        traceIntent("show", ["playhead": playhead])
         self.range = range
         engine.setPlaybackEnd(Self.cm(range.upperBound))
         pause()
@@ -57,6 +79,10 @@ final class RangePreviewController: PreviewPlaybackEngineDelegate {
 
     func play() {
         guard isLoaded, !didFail, range.upperBound > range.lowerBound else { return }
+        traceIntent("playTap", ["playhead": time])
+        #if DEBUG
+        probe?.expectFrame("play", seq: traceSeq, start: traceStart)
+        #endif
         isPlaying = true
         engine.setPlaybackEnd(Self.cm(range.upperBound))
         // From the range start unless the playhead is inside it (and not on its last frame).
@@ -142,8 +168,19 @@ final class RangePreviewController: PreviewPlaybackEngineDelegate {
         guard let target = seekTarget else { return }
         isSeekInFlight = true
         let generation = self.generation
-        engine.seek(to: target) { [weak self] _ in
+        #if DEBUG
+        let seq = traceSeq, start = traceStart, issued = CACurrentMediaTime()
+        RangePerfTrace.record("seekIssued", ["seq": seq, "target": target.seconds, "exact": true])
+        #endif
+        engine.seek(to: target) { [weak self] finished in
+            #if DEBUG
+            RangePerfTrace.record("seekDone", ["seq": seq, "finished": finished, "ms": (CACurrentMediaTime() - issued) * 1000,
+                                               "stale": generation != self?.generation])
+            #endif
             guard let self, generation == self.generation, self.isSeekInFlight else { return }
+            #if DEBUG
+            if finished, !self.isPlaying, self.seekTarget == target { self.probe?.expectFrame("seek", seq: seq, start: start) }
+            #endif
             self.isSeekInFlight = false
             if let next = self.seekTarget, next != target {
                 self.issueNextSeek()

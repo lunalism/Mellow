@@ -379,6 +379,7 @@ struct ImportRangeSelectionView: View {
                 showDraft()
             }
             .onEnded { _ in
+                RangePerfTrace.record("release")
                 drag = nil
                 followRange(animated: true)
             }
@@ -444,6 +445,8 @@ struct ImportRangeSelectionView: View {
         let draft = session.draft
         camera = (draft.start + draft.end) / 2
         drag = nil
+        RangePerfTrace.record("source", ["index": session.index, "count": session.count, "seconds": session.sourceSeconds,
+                                         "start": draft.start, "end": draft.end])
         thumbnails.use(session.current.candidate.url)
         preview.onTime = { [session] seconds in session.setPlayhead(seconds) }
         preview.load(session.current.candidate.url, range: draft.start...draft.end, playhead: draft.playhead)

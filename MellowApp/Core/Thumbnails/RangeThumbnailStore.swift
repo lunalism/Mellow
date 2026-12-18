@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import Foundation
 import Observation
+import QuartzCore
 
 /// ADR-058 range step filmstrip images: small frames of the current source, generated asynchronously only for the slots
 /// the filmstrip shows (each request belongs to a visible cell and is cancelled with it), never the whole source at
@@ -39,15 +40,30 @@ final class RangeThumbnailStore {
     /// Loads slot `slot` (shown at `seconds`) unless it is cached. Cancelled with the calling task.
     func load(slot: Int, at seconds: Double) async {
         if images[slot] != nil {
+            RangePerfTrace.record("thumbCacheHit", ["slot": slot])
             touch(slot)
             return
         }
-        guard let asset else { return }
+        guard let asset else {
+            RangePerfTrace.record("thumbNoSource", ["slot": slot])
+            return
+        }
         let generation = self.generation
         // A short pause first: a fast swipe cancels cells that only flashed by before any decoding starts.
         try? await Task.sleep(for: .milliseconds(60))
-        guard !Task.isCancelled, generation == self.generation else { return }
-        guard let image = await Self.generate(asset, at: seconds), !Task.isCancelled, generation == self.generation else { return }
+        guard !Task.isCancelled, generation == self.generation else {
+            RangePerfTrace.record(Task.isCancelled ? "thumbCancel" : "thumbStale", ["slot": slot])
+            return
+        }
+        let started = CACurrentMediaTime()
+        RangePerfTrace.record("thumbStart", ["slot": slot])
+        let image = await Self.generate(asset, at: seconds)
+        guard let image, !Task.isCancelled, generation == self.generation else {
+            RangePerfTrace.record(image == nil ? "thumbFail" : (Task.isCancelled ? "thumbCancel" : "thumbStale"),
+                                  ["slot": slot, "ms": (CACurrentMediaTime() - started) * 1000])
+            return
+        }
+        RangePerfTrace.record("thumbDone", ["slot": slot, "ms": (CACurrentMediaTime() - started) * 1000, "cached": images.count + 1])
         images[slot] = image
         touch(slot)
         while order.count > Self.capacity {
