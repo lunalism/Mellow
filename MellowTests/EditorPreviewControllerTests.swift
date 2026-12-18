@@ -30,6 +30,14 @@ final class ScriptedPreviewEngine: PreviewPlaybackEngine {
         seeks.append(time)
         pendingSeeks.append(completion)
     }
+    /// ADR-058 range step: the tolerance of each seek issued through the tolerant API (exact = zero / zero).
+    private(set) var tolerances: [(before: CMTime, after: CMTime)] = []
+    func seek(to time: CMTime, toleranceBefore before: CMTime, toleranceAfter after: CMTime, completion: @escaping @MainActor (Bool) -> Void) {
+        tolerances.append((before, after))
+        seek(to: time, completion: completion)
+    }
+    private(set) var loadedSources: [URL] = []
+    func loadSource(_ url: URL) { loadedSources.append(url); isLoaded = true }
 
     var pendingSeekCount: Int { pendingSeeks.count }
 

@@ -1011,9 +1011,10 @@ final class AppEnvironment {
         let mode = arguments.first { $0.hasPrefix(key) }?
             .replacingOccurrences(of: key, with: "") ?? "cancel"
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("UITestFixtures", isDirectory: true)
-        func fixture(_ name: String, seconds: Double, fps: Int32 = 30) async -> URL? {
+        func fixture(_ name: String, seconds: Double, fps: Int32 = 30, pattern: FixtureVideoWriter.Pattern = .alternatingGray) async -> URL? {
             let url = directory.appendingPathComponent(name).appendingPathExtension("mov")
-            do { try await FixtureVideoWriter.write(to: url, seconds: seconds, fps: fps); return url } catch { return nil }
+            let size = pattern == .timeColors ? CGSize(width: 270, height: 480) : CGSize(width: 540, height: 960)
+            do { try await FixtureVideoWriter.write(to: url, size: size, seconds: seconds, fps: fps, pattern: pattern); return url } catch { return nil }
         }
         switch mode {
         case "normalized":   // one 60 fps item: normalization-required (Phase 6 preparation)
@@ -1038,6 +1039,13 @@ final class AppEnvironment {
             if let a = await fixture("long-30", seconds: 30), let b = await fixture("ready-4", seconds: 4),
                let c = await fixture("long-126", seconds: 126, fps: 10) { return .fixtures([a, b, c]) }
             return .fail
+        case "long5":        // ADR-058 filmstrip regression: five long videos with time-varying colour frames, in picker order
+            var urls: [URL] = []
+            for (index, seconds) in [9.0, 12, 30, 8, 15].enumerated() {
+                guard let url = await fixture("long5-\(index + 1)", seconds: seconds, pattern: .timeColors) else { return .fail }
+                urls.append(url)
+            }
+            return .fixtures(urls)
         case "corrupt":
             let url = directory.appendingPathComponent("corrupt").appendingPathExtension("mov")
             return (try? FixtureVideoWriter.writeCorrupt(to: url)) != nil ? .fixtures([url]) : .fail

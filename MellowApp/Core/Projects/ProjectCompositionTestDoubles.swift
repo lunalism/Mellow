@@ -8,9 +8,18 @@ import Foundation
 
 /// Writes tiny real H.264 QuickTime files so validation / materialization run against actual media.
 enum FixtureVideoWriter {
+    enum Pattern {
+        /// Alternating mid / dark grey frames.
+        case alternatingGray
+        /// A different saturated colour every second, brighter towards the end of each second: neighbouring filmstrip
+        /// cells differ visibly and none looks like the empty-cell placeholder (ADR-058 filmstrip regression tests).
+        case timeColors
+    }
+
     /// Solid-colour frames at `size` for `seconds` at `fps` (default 30), no audio. Portrait when height > width.
     /// 60 fps makes a normalization-required (frame-rate) source for Phase 6 tests.
-    static func write(to url: URL, size: CGSize = CGSize(width: 540, height: 960), seconds: Double = 2, fps: Int32 = 30) async throws {
+    static func write(to url: URL, size: CGSize = CGSize(width: 540, height: 960), seconds: Double = 2, fps: Int32 = 30,
+                      pattern: Pattern = .alternatingGray) async throws {
         try? FileManager.default.removeItem(at: url)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -37,7 +46,12 @@ enum FixtureVideoWriter {
             guard let buffer else { throw CocoaError(.fileWriteUnknown) }
             CVPixelBufferLockBaseAddress(buffer, [])
             if let base = CVPixelBufferGetBaseAddress(buffer) {
-                memset(base, frame % 2 == 0 ? 0x80 : 0x40, CVPixelBufferGetDataSize(buffer))
+                switch pattern {
+                case .alternatingGray:
+                    memset(base, frame % 2 == 0 ? 0x80 : 0x40, CVPixelBufferGetDataSize(buffer))
+                case .timeColors:
+                    fillTimeColor(base, buffer: buffer, frame: frame, fps: Int(fps))
+                }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: fps))
@@ -45,6 +59,27 @@ enum FixtureVideoWriter {
         input.markAsFinished()
         await writer.finishWriting()
         if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    }
+
+    /// BGRA: the colour of second `frame / fps` from a six-colour wheel, 60 % → 100 % bright within the second.
+    static func timeColor(frame: Int, fps: Int) -> (r: UInt8, g: UInt8, b: UInt8) {
+        let wheel: [(Double, Double, Double)] = [(1, 0.25, 0.2), (0.2, 0.85, 0.3), (0.25, 0.45, 1), (1, 0.85, 0.2), (0.85, 0.3, 1), (0.2, 0.9, 0.95)]
+        let base = wheel[(frame / max(fps, 1)) % wheel.count]
+        let light = 0.6 + 0.4 * Double(frame % max(fps, 1)) / Double(max(fps, 1))
+        return (UInt8(base.0 * light * 255), UInt8(base.1 * light * 255), UInt8(base.2 * light * 255))
+    }
+
+    private static func fillTimeColor(_ base: UnsafeMutableRawPointer, buffer: CVPixelBuffer, frame: Int, fps: Int) {
+        let color = timeColor(frame: frame, fps: fps)
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), stride = CVPixelBufferGetBytesPerRow(buffer)
+        let row = base.assumingMemoryBound(to: UInt8.self)
+        for x in 0..<width {
+            row[x * 4] = color.b
+            row[x * 4 + 1] = color.g
+            row[x * 4 + 2] = color.r
+            row[x * 4 + 3] = 255
+        }
+        for y in 1..<height { memcpy(base + y * stride, base, width * 4) }
     }
 
     /// Bytes that are not a media container at all.

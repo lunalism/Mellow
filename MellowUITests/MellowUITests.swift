@@ -4563,6 +4563,110 @@ final class MellowUITests: XCTestCase {
         assertProjectTotal(app, "6.0s")
     }
 
+    /// Owner iPhone 12 report 2026-12-18: after `다음` the next long video's filmstrip stayed blank (same initial 0–5 s
+    /// range, so the same cell slots). Five long videos with time-varying colour frames, forward, back and rapid
+    /// navigation: every visible cell shows a real frame (diagnostics count) and the screen shows it (pixels).
+    @MainActor
+    func testRangeFilmstripFillsAcrossFiveLongVideosAndBack() throws {
+        let app = legacyRecentApp(addArguments("long5"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        for index in 1...5 {
+            XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 \(index) / 5"))
+            XCTAssertEqual(app.staticTexts["rangeTimes"].label, "0:00.0 – 0:05.0", "the same initial range on every video")
+            assertFilmstripFilled(app, video: index)
+            // Captured, not audited: over these saturated test colours the contrast audit flags the glass toolbar's
+            // 다음 / 완료 button (its own colours are 5.6:1), an open finding of 2026-12-18. The range step is audited
+            // by testRangeStepMixedBatchKeepsOrderAndDrafts and testRangeStepInEnglish.
+            if index == 1 { capture(app, name: "Range filmstrip 1 of 5") }
+            if index < 5 { app.buttons["rangeConfirm"].tap() }
+        }
+        capture(app, name: "Range filmstrip 5 of 5")
+        for index in [4, 3] {
+            app.buttons["rangeBack"].tap()
+            XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 \(index) / 5"))
+            assertFilmstripFilled(app, video: index)
+        }
+        // Rapid forward / back / forward without waiting for anything.
+        app.buttons["rangeConfirm"].tap()
+        app.buttons["rangeBack"].tap()
+        app.buttons["rangeConfirm"].tap()
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 5 / 5"))
+        assertFilmstripFilled(app, video: 5)
+        app.buttons["rangeCancel"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorClip-4"].exists, "cancel imports nothing")
+    }
+
+    /// Moving and resizing the selection keeps the filmstrip filled; Play right after a drag starts and stops at the
+    /// range end (owner report: late response after changing the range).
+    @MainActor
+    func testRangeFilmstripAfterMovingResizingAndPlayingImmediately() throws {
+        let app = legacyRecentApp(addArguments("long5"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        app.buttons["rangeConfirm"].tap()
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("긴 영상 3 / 5"))   // the 30 s video
+        let overview = app.descendants(matching: .any)["rangeOverview"]
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["rangeTimes"].label.hasPrefix("0:1"), app.staticTexts["rangeTimes"].label)
+        assertFilmstripFilled(app, video: 3)
+
+        // Resize from the end handle (about one second shorter), then Play at once.
+        let strip = app.descendants(matching: .any)["rangeFilmstrip"]
+        let endHandle = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 5 * 43 / 2 + 7, dy: 0))
+        endHandle.press(forDuration: 0.05, thenDragTo: endHandle.withOffset(CGVector(dx: -43, dy: 0)))
+        let length = app.staticTexts["rangeLength"].label
+        XCTAssertNotEqual(length, "선택 5.0초", "the end handle shortened the range")
+        app.buttons["rangePlay"].tap()
+        XCTAssertTrue(app.buttons["rangePlay"].waitForLabel("일시정지", timeout: 3), "playback starts right after the drag")
+        XCTAssertTrue(app.buttons["rangePlay"].waitForLabel("재생", timeout: 10), "and stops at the range end")
+        XCTAssertEqual(app.staticTexts["rangeLength"].label, length, "playing never changes the selection")
+        assertFilmstripFilled(app, video: 3)
+        app.buttons["rangeCancel"].tap()
+    }
+
+    /// Every visible cell shows a real frame: the DEBUG diagnostics count (placeholders excluded) and, on screen, the
+    /// cells inside the selection are not the empty-cell grey and show more than one source colour.
+    private func assertFilmstripFilled(_ app: XCUIApplication, video: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let diagnostics = app.descendants(matching: .any)["rangeFilmstripDiagnostics"]
+        let filled = NSPredicate { object, _ in
+            guard let label = (object as? XCUIElement)?.label else { return false }
+            let parts = label.split(separator: " ")
+            // "filmstrip <video> loaded <n> of <visible> failed <f>"
+            guard parts.count == 8, parts[1] == "\(video)", let loaded = Int(parts[3]), let visible = Int(parts[5]) else { return false }
+            return visible > 0 && loaded == visible && parts[7] == "0"
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: filled, object: diagnostics)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed,
+                       "video \(video): \(diagnostics.exists ? diagnostics.label : "no diagnostics")", file: file, line: line)
+
+        let frame = app.descendants(matching: .any)["rangeFilmstrip"].frame
+        let shot = XCUIScreen.main.screenshot().image
+        guard let image = shot.cgImage else { return XCTFail("no screenshot", file: file, line: line) }
+        let scale = Double(image.width) / shot.size.width
+        var bitmap = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = CGContext(data: &bitmap, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        var colours = Set<String>()
+        for dx in stride(from: -72.0, through: 72, by: 12) {
+            let x = Int((frame.midX + dx) * scale), y = Int((frame.minY + 35) * scale)
+            let index = (y * image.width + x) * 4
+            let (r, g, b) = (Int(bitmap[index]), Int(bitmap[index + 1]), Int(bitmap[index + 2]))
+            XCTAssertGreaterThan(max(r, g, b), 60, "video \(video): cell at \(dx) pt looks empty (\(r),\(g),\(b))", file: file, line: line)
+            colours.insert("\(r / 40)-\(g / 40)-\(b / 40)")
+        }
+        XCTAssertGreaterThan(colours.count, 1, "video \(video): neighbouring cells show different moments", file: file, line: line)
+    }
+
     /// ADR-058 range step in English (real catalog lookup): copy, no Korean leak, screenshot.
     @MainActor
     func testRangeStepInEnglish() throws {
