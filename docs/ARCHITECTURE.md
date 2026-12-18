@@ -116,7 +116,7 @@ Mellow MVP에서는 4K Export를 제공하지 않는다.
 
 Photos에서 4K를 포함한 고해상도 Video를 Import할 수 있다.
 
-Imported Video는 ADR-042에 따라 전체 길이가 5초 이하인 Source 전체를 기준으로 1080p-class / 30 fps / SDR Working Media로 정규화한다.
+Imported Video는 전체 길이가 5초 이하인 Source 전체(ADR-042) 또는 더 긴 Source에서 사용자가 고른 1.0–5.0초 구간(ADR-058)을 기준으로 1080p-class / 30 fps / SDR Working Media로 정규화한다.
 
 1080p-class는 고해상도 Source를 제한·정규화하는 Working Target이며 저해상도 Source를 무조건 Upscale하라는 요구사항은 아니다.
 
@@ -664,7 +664,7 @@ Staged Media와 Final Working Media의 Validation은 최소한 다음 성질을 
 - 필요한 Audio / Video Track Metadata에 접근할 수 있다.
 - 불완전한 Write 또는 Partial Output을 Final Media로 취급하지 않는다.
 
-ADR-042에 따라 Import Source 전체 Duration에 `1.0s <= duration <= 5.0s` Eligibility를 적용하며(1.0초 미만 / 5.0초 초과 Source는 Validation 단계에서 거부, Normalization 미시작; Validation 결과는 Below-minimum / Above-maximum / Normalization 필요 / Invalid Media를 구분) Project Clip에는 확정된 Clip Duration Policy를 적용한다.
+ADR-042에 따라 Import Source 전체 Duration에 1.0초 최소를 적용하고 5.0초 초과 Source는 ADR-058에 따라 `구간 선택`을 거치며(1.0초 미만 Source는 Validation 단계에서 거부, Normalization 미시작; ADR-058 이전에는 5.0초 초과도 거부; Validation 결과는 Below-minimum / Above-maximum / Normalization 필요 / Invalid Media를 구분) Project Clip에는 확정된 Clip Duration Policy를 적용한다.
 
 Normalization을 수행했다면 그 Output을 Final Media로 등록하기 전에 다시 Validation한다.
 
@@ -956,7 +956,7 @@ Import Media는 `Core/Projects/Import`의 `ImportSelectionPreflight` · `ImportA
 
 ADR-042에 따라 Photos에서 Import하는 원본 Video는 **전체 Duration**이 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)일 때만 받아들인다.
 
-1.0초 미만이거나 5.0초를 초과하는 원본 Video는 Import하지 않으며 긴 Source에서 최대 5초 Segment를 선택하는 기능, Segment Selection UI, 원본 Source Reference 유지는 존재하지 않는다.
+1.0초 미만 원본 Video는 Import하지 않는다. 원본 Source Reference 유지는 존재하지 않는다. (ADR-058 이전 기록: 5.0초 초과 원본도 Import하지 않았고 Segment Selection UI가 없었다. ADR-058 이후의 Long-source 구간 계약은 아래 `Long Source Range Import (ADR-058)`을 따른다.)
 
 범위 안의 원본 Video는 전체가 하나의 Clip이 되며 정확히 1.0초 / 5.0초와 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 허용되고 Camera Preset에 맞출 필요가 없다. 0.4초 / 0.8초 같은 1.0초 미만은 Below-minimum 거부, 5.0초 초과는 Above-maximum 거부, 0 이하 / 읽을 수 없음은 Invalid Media다. ~~Product 경계는 정확히 1.0초 / 5.0초이며 현재 구현의 1-frame Quantization 허용치 / 5초 Clamp는 구현 세부사항으로 Phase 6 Technical Gate에서 경계 비교 정책을 검증한다.~~ — **ADR-042 + ADR-045 §1 / §11로 해소:** Source Eligibility는 정확한 Rational(`MediaTime`) 비교로 `1.0 s ≤ source duration ≤ 5.0 s`(양 끝 포함)를 판정하고 Frame 기반 허용치를 적용하지 않는다. 현재 Phase 5 Validator의 1-frame 허용치 / 5초 Clamp는 Phase 6 Preflight로 대체될 기존 구현 동작이며 Product 규칙이 아니다. ADR-045 §7의 출력 Duration 허용 범위는 Normalization 출력 Validation 규칙으로 Source Eligibility와 별개다.
 
@@ -1019,6 +1019,16 @@ Final Working Media 등록 전 SDR 변환 결과, 30 fps 기준, 승인된 1080p
 
 실패 시 ADR-020의 Valid Source / Recovery Candidate 보존 계약을 따르며 Cancellation과 Deleted Target / Active Usage는 ADR-021의 경계를 그대로 적용한다.
 
+### Long Source Range Import (ADR-058, 2026-12-18)
+
+- **Preflight:** `ImportPreflightClassifier`는 5.0초 초과를 거부하지 않고 `segment` Normalization 이유를 항상 마지막에 붙인다(`ImportPreflightPolicy.requiresSegment`). 다른 Gate의 순서와 결과는 그대로이고 길이 비교는 정확한 `MediaTime`이다.
+- **구간 Model:** `ImportSourceSegment`(start, duration; `0 ≤ start`, `1 ≤ duration ≤ 5`, `start + duration ≤ source`)가 확인된 구간이다. `ImportAcceptedItem.selecting(_:)`은 구간을 붙이고 `sourceDuration`을 구간 길이로 바꾸며 원본 길이는 `fullSourceDuration`으로 남긴다. 구간이 없는 긴 항목(`requiresRangeSelection`)으로 계획을 만들면 `segmentMismatch`로 실패한다.
+- **구간 단계:** Select Clips(`ProjectsEntryModel`)와 Add / Replace(`ProjectEditorModel`)가 Preflight 뒤, 계획 · Estimate · Preparation 전에 `ImportRangeSelectionSession`(@MainActor @Observable)을 띄우고 결과를 기다린다. `ImportRangeResolution.apply`가 확인된 구간을 붙이고 건너뛴 항목을 뺀다; 취소나 Route 제거는 Workspace를 버리고 아무것도 바꾸지 않는다. Session의 `segment(start:end:in:)`은 1/600초 단위로 바꾸고 원본 끝에 닿은 구간은 정확히 원본 끝에서 끝나게 한다.
+- **화면 Infrastructure:** `ImportRangeSelectionView`는 View만 가지며 재생은 `RangePreviewController`(기존 `PreviewPlaybackEngine`의 `loadSource`로 원본 하나를 재생, 구간 끝에서 처음으로), Filmstrip 이미지는 `RangeThumbnailStore`(보이는 칸만, 최대 108×192, 60 ms 지연 후 생성, 칸이 사라지면 취소, LRU 80장)가 맡는다. Main Actor에서 Decode하지 않는다.
+- **계획:** `WorkingMediaNormalizationPlan`은 구간 시작(`segmentStart`)과 구간 길이(`sourceDuration`)를 가지며 Fast-path 복사는 없다. 구간이 있으면 AAC Passthrough 대신 ADR-048 AAC-LC Transcode 설정을 쓴다.
+- **Normalizer:** Video Reader는 `[S − min(S, 1 s), S + D]`를 읽고 Cadence Planner가 구간 시작에 보이던 Frame부터 원본 Frame 시각으로 그리며, 모든 Sample Timing을 `−S`만큼 옮겨 Output Timeline이 0에서 시작한다. Audio Reader는 `[S, S + D]`만 Decode해 같은 만큼 옮긴 뒤 Encode한다. 재검증은 원본 Facts와 `segmentStart`로 구간을 다시 만들어 계획과 비교한다.
+- **Metadata:** Clip의 `trimDuration`과 Editable End는 구간 길이, `sourceDuration`은 기존대로 검증된 출력 파일 길이다. 원본 경로와 원본 길이는 저장하지 않는다; Schema 변경은 없다.
+
 ### Import Preparation Operation Lifecycle (ADR-042 Revision 4)
 
 Select Clips / Editor Add / Replace의 Photos Import는 다음 순서를 따른다(2026-10-06 Production 연결 — `f61e66b` · `a38817d`; 정확한 Copy는 ADR-042 Revision 4 / DESIGN 15절).
@@ -1079,7 +1089,7 @@ Photos 원본은 삭제하거나 수정하지 않는다.
 
 ## 40. Imported Clip Re-trim
 
-ADR-042로 확정: Imported Clip의 Re-trim은 받아들여진 Project-owned Working Media(5초 이하 전체 Source) 범위 안에서만 가능하다.
+ADR-042로 확정: Imported Clip의 Re-trim은 받아들여진 Project-owned Working Media(5초 이하 전체 Source, ADR-058 이후에는 가져온 구간) 범위 안에서만 가능하다.
 
 원본 Source Reference를 유지하지 않으므로 원본 Source 범위로 다시 접근하는 Re-trim은 존재하지 않는다. Imported Clip과 Recorded Clip은 같은 Trim Model(41절)을 사용하며 `0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`을 만족한다.
 
@@ -2028,7 +2038,7 @@ Estimate 조정을 이유로 승인된 Media Quality 변경, User Media 자동 C
 
 Recording Estimate는 승인된 최대 5초 Capture Profile이 생성할 Media, Staging / Finalization Overhead, Transactional Commit과 Safety Reserve를 고려한다. — V1 Capture는 이 Estimate 대신 고정 규칙을 쓴다(ADR-024 Clarification 2026-11-24): Recording File 생성 전 Staging Volume의 Available Capacity가 200 MiB 이상이어야 하며 정확히 200 MiB는 통과하고 미만이거나 읽을 수 없으면 차단한다(`RecordingPolicy`); Import의 256 MiB Reserve는 별개 정책이다.
 
-Import Estimate는 5초 이하 전체 Source의 Operation-owned Storage, System PhotosPicker가 Photos Read 권한 없이 전송하는 전체 File의 Transient 복사본, Staging, Normalization Intermediate / Output, Project-owned Working Media, Recovery-safe Overlap과 Safety Reserve를 고려한다(ADR-042).
+Import Estimate는 5초 이하 전체 Source 또는 고른 구간(ADR-058)의 Operation-owned Storage, System PhotosPicker가 Photos Read 권한 없이 전송하는 전체 File의 Transient 복사본, Staging, Normalization Intermediate / Output, Project-owned Working Media, Recovery-safe Overlap과 Safety Reserve를 고려한다(ADR-042).
 
 Picker Transient 복사본은 Operation Lifetime의 Peak에만 포함되고 Commit 이후 보관하지 않으며 Import Estimate는 ADR-022의 Source / Working Media 계약을 따른다. 여기의 "Picker Transient 복사본"의 정의는 ADR-050 050-C "OC-5 Option A"(2026-11-23)를 따른다(Mellow 소유 Transfer 복사본).
 
@@ -2096,7 +2106,7 @@ Operation Semantics만 다르다: CREATE / REPLACE-project가 아니라 **APPEND
 
 All-or-nothing: 선택 항목 중 하나라도 `invalid` 또는 `requiresImportPreparation`이면 Materialize / Persist 없이 현재 Project를 그대로 두고 Workspace를 폐기한다. (**ADR-042 Revision 3, 2026-09-17 — Phase 6 구현 요구:** Duration-ineligible 항목(1.0초 미만 / 5.0초 초과)은 Transaction 전에 Per-item으로 제외되고 통합 안내로 알리며, 남은 Accepted Set(Phase-5-ready + Normalization-required 혼재 가능)에 이 Atomicity가 적용된다 — Accepted Set 안의 실패는 여전히 부분 Append를 남기지 않는다. 현재 Phase 5 코드는 첫 Non-ready 항목에서 전체를 거부한다.) Commit 순서는 Workspace → Validate All → Admission → Materialize → Appended Project State → Persist → Read-back Verify → Cleanup이며, Persist 실패 시 부분 Append된 논리 Project를 노출하지 않고 Materialize된 새 Copy만 정리한다. Photos 원본은 어떤 경로에서도 수정 / 삭제하지 않는다.
 
-Phase 6 소유 준비(4K → 1080p, HDR → SDR, Frame-rate Normalization, Portrait Source의 Transform Bake; Long-source Segment는 ADR-042로, Non-portrait(Landscape / Square) Source는 ADR-043 Revision 1로 제외)는 이 계약에 포함되지 않으며 Camera Recording은 계속 Photos에만 저장되고 어떤 Project에도 자동으로 붙지 않는다.
+Phase 6 소유 준비(4K → 1080p, HDR → SDR, Frame-rate Normalization, Portrait Source의 Transform Bake; Long-source Segment는 ADR-042 당시 제외되었다가 ADR-058로 Phase 6 Import Pipeline에 추가되었고, Non-portrait(Landscape / Square) Source는 ADR-043 Revision 1로 제외)는 이 계약에 포함되지 않으며 Camera Recording은 계속 Photos에만 저장되고 어떤 Project에도 자동으로 붙지 않는다.
 
 Phase 5 STEP 13 Implementation — Replace Transaction (ADR-040): `ProjectEditorModel.replaceSelectedClip()`은 Add와 같은 Acquisition 경로(`acquireClips` — Workspace → Selector Session `selectionLimit: 1` → `prepareClips` Validate / Materialize)를 공유하고 `acquisitionMode = .replace(clipID)`로 Add와 하나의 Transaction State를 쓴다(진행 중 Add / Delete / Reorder / Undo / Redo / 두 번째 Replace 거부, Picker 1개). 반환 Source가 정확히 1개가 아니면 실패다. `VlogProject.replaceClip(id:with:)`(B → `deleteClip` 규칙으로 Pending, D를 B의 Index에 삽입, `sortOrder` 정규화)를 적용해 `commitEdit(.replace)`(Persist 1회 + Read-back, Selection D)로 커밋하며, 실패 시 D 파일만 `discard`한다. (2026-10-02 갱신: Save 시도 뒤의 실패에서는 새 파일을 지우지 않고 보존한다 — ADR-050 050-D D8.0 "Save 뒤 Media 보존 수리"; Save 시도 전 실패만 기존대로 정리한다.) Undo / Redo는 일반 `commitHistory` 경로(D는 Pending 유지, B / D Identity 교대)이고, Media Lifetime은 Pending Retention + STEP 12A(Final: B Metadata Finalize / Undone: D 파일 삭제 + Finalize) + STEP 12B(Commit 전 Crash로 남은 D 파일 회수)로 완결된다 — 새 Cleanup 경로 없음. 하나의 `EditorPhotosPickerHost`가 `PhotosVideoSelector.maxSelectionCount`(Session별, Resolve 시 nil)로 Add / Replace를 구분한다. DEBUG Seam: `-uiTestUnavailableClips=<positions>`(Fake Checker), `-uiTestRemoveActiveClipMedia=<clipUUID>`(Active Clip 하나의 Canonical 파일만 제거하는 실기기 Fixture Primitive, Metadata 불변).
 
@@ -2551,7 +2561,7 @@ Third-party Dependency 도입 전 이유를 `DECISIONS.md`에 기록한다.
 - V1 Photos Import는 `presentationHeight > presentationWidth`인 Portrait Presentation Source만 받아들이며 Landscape / Square(Non-portrait Presentation) Source는 Preflight에서 제외한다(ADR-043 Revision 1).
 - V1 Photos Import는 실제 Container가 QuickTime Movie인 Source만 받아들이며(H.264 / HEVC) MP4 / ISO BMFF / 기타 / Unknown Container는 신뢰성 있는 Container Inspection으로 Preflight에서 제외하고 Remux / Container 변환을 제공하지 않는다(ADR-044).
 - V1 Photos Import는 Video Codec이 H.264(`avc1` / `avc3`) 또는 HEVC(`hvc1` / `hev1`) Family인 Source만 받아들이며 ProRes / ProRes RAW / MJPEG / 기타 / Unknown Codec은 Preflight에서 제외한다(ADR-046; Codec Family는 Normalization 사유가 아님).
-- Photos Video는 전체 Duration이 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 Import하며(ADR-042) 범위 안의 Source 전체를 1080p-class / 30 fps / SDR Working Media로 정규화한다. Segment Selection과 Source Reference는 없다.
+- Photos Video는 1.0초 미만이면 Import하지 않고(ADR-042) `1.0s <= duration <= 5.0s`이면 Source 전체를, 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간만(ADR-058) 1080p-class / 30 fps / SDR Working Media로 정규화한다. Source Reference는 없다.
 - Working Media는 Source Presentation Aspect Ratio와 Framing 가능 영역을 보존하며 Project Fill + Crop을 bake-in하지 않는다.
 - MVP Preview와 Export는 SDR이며 HDR Export는 MVP에서 제공하지 않는다.
 - Individual Clip Preview, Full Vlog Preview와 Export는 Canonical Composition Semantics를 사용하여 Clip Order, effective Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, SDR Interpretation과 Audio Inclusion을 같은 의미로 적용한다.
@@ -2637,7 +2647,7 @@ MediaStore Actor만으로 Cross-service Lifecycle이 해결된다고 가정하�
 
 Project에서 사용하는 하나의 Clip은 5초를 초과하지 않는다.
 
-Photos에서 가져오는 Source Video는 전체 Duration이 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들이며 1.0초 미만 / 5.0초 초과 Source를 거부하고 긴 Source를 Segment로 잘라 가져오지 않는다(ADR-042).
+Photos에서 가져오는 Source Video는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를, 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간만 가져온다(ADR-058).
 
 ### Project Orientation
 

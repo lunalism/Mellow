@@ -292,7 +292,7 @@ Clip이 0개인 Project도 정상적인 Draft이며 Projects 화면의 `기존 �
 
 Photos Library의 기존 영상을 MVP에서 프로젝트에 추가할 수 있다.
 
-ADR-042에 따라 전체 길이가 1.0초 이상 5.0초 이하(양 끝 포함)인 영상만 받아들이며 1.0초 미만이거나 5.0초를 초과하는 영상은 가져오지 않는다. 긴 영상에서 최대 5초 구간을 골라 가져오는 기능은 제공하지 않는다.
+1.0초 미만 영상은 가져오지 않고(ADR-042) 1.0초 이상 5.0초 이하(양 끝 포함) 영상은 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.0초를 넘는 영상은 거부하지 않고 `구간 선택` 화면에서 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(처음 5초를 말없이 가져오지 않는다).
 
 ### Clip Organizer
 
@@ -468,11 +468,11 @@ Interruption으로 생성된 Valid Partial Clip의 최종 처리와 Minimum Vali
 
 Photos Library의 기존 Video를 프로젝트에 추가할 수 있다.
 
-ADR-042에 따라 Mellow는 **선택한 Photos Video의 전체 길이**가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 그 Video를 받아들인다. 1.0초 미만이거나 5.0초를 초과하는 Source는 프로젝트에 가져오지 않으며 긴 Source에서 최대 5초 Segment를 선택하는 기능은 제공하지 않는다.
+ADR-042에 따라 Mellow는 **선택한 Photos Video의 전체 길이**가 1.0초 미만이면 가져오지 않고 `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져온다. ADR-058(2026-12-18, ADR-042의 상한을 대체)에 따라 5.0초를 초과하는 Source는 길이로 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 Clip이 된다. (2026-12-18 이전 기록: 5.0초 초과 Source는 거부되었고 Segment 선택이 없었다.)
 
-1.0초 이상 5.0초 이하인 Source Video는 전체 구간이 그대로 Clip이 된다. 정확히 1.0초와 5.0초는 허용되고 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 유효하며 Camera Preset은 Photos Import와 무관하다. 0.4초 / 0.8초 같은 1.0초 미만은 거부, 5.0초 초과는 거부, 0 이하 / 읽을 수 없음은 Invalid다. Imported 최소 1.0초는 Direct Capture 최소 1.0초(ADR-033)와 값이 같지만 별개의 규칙이다.
+1.0초 이상 5.0초 이하인 Source Video는 전체 구간이 그대로 Clip이 된다. 정확히 1.0초와 5.0초는 허용되고 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 유효하며 Camera Preset은 Photos Import와 무관하다. 0.4초 / 0.8초 같은 1.0초 미만은 거부, 5.0초 초과는 `구간 선택`(ADR-058), 0 이하 / 읽을 수 없음은 Invalid다. Imported 최소 1.0초는 Direct Capture 최소 1.0초(ADR-033)와 값이 같지만 별개의 규칙이다.
 
-System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 범위 밖 영상을 탭할 수 있다. Mellow는 Metadata 검사 후 해당 항목을 거부하고 Project-owned Media 생성, Clip Metadata Commit, 부분 Project 변경 없이 Photos 원본을 그대로 둔다. 단일 항목 선택과 Replace 후보에서 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 두 안내는 별개). 여러 영상을 고른 경우(Select Clips / Add)에는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지 유효한 영상으로 계속 진행하며 통합 안내를 한 번 보여준다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. Replace는 한 개 후보만 다루므로 후보가 조건에 맞지 않으면 기존 Clip을 그대로 두고 개별 안내로 거부한다. 세 경로가 같은 규칙을 사용한다.
+System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 1.0초 미만 영상을 탭할 수 있다. Mellow는 Metadata 검사 후 해당 항목을 거부하고 Project-owned Media 생성, Clip Metadata Commit, 부분 Project 변경 없이 Photos 원본을 그대로 둔다. 아래 5.0초 초과 거부 안내는 ADR-058 이전의 기록이며 Phase 6 경로에서는 더 이상 표시되지 않는다(5.0초 초과는 `구간 선택`으로 간다). 단일 항목 선택과 Replace 후보에서 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 두 안내는 별개). 여러 영상을 고른 경우(Select Clips / Add)에는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지 유효한 영상으로 계속 진행하며 통합 안내를 한 번 보여준다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. Replace는 한 개 후보만 다루므로 후보가 조건에 맞지 않으면 기존 Clip을 그대로 두고 개별 안내로 거부한다. 세 경로가 같은 규칙을 사용한다.
 
 ADR-043(Revision 1)에 따라 세로 형식이 아닌 영상 — preferredTransform 적용 후 세로가 가로보다 크지 않은 가로 영상과 정사각형 영상 — 은 V1에서 지원하지 않으며 하나의 "세로 형식이 아닌 영상"으로 취급한다(가로 / 정사각형을 구분한 별도 기능이나 안내 없음, 세로 변환 · 잘라내기 · 여백 채우기 · 회전 안내 없음). 여러 영상 선택(Select Clips / Add)에서는 해당 영상만 제외하고 세로 영상으로 계속 진행하며 그것이 유일한 제외 사유면 `일부 영상이 제외되었어요` / `세로 형식이 아닌 영상은 추가할 수 없어요.`를 한 번 보여주고(개수 표시 없음), 모두 세로 형식이 아니면 프로젝트를 만들거나 바꾸지 않는다. 단일 선택이나 Replace 후보가 세로 형식이 아니면 `지원하지 않는 영상이에요` / `세로 영상을 선택해주세요.`로 거부하고 기존 Clip을 그대로 둔다. 제외된 영상에는 어떤 Media 작업도 하지 않는다. 일반 iPhone 세로 촬영본(자연 크기 1920×1080이지만 세로로 표시되는 영상)과 좌우 반전된 세로 영상은 세로 영상이다. 이 동작은 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에서 동작한다(`f61e66b` · `a38817d`; iPhone 12 확인은 Phase 6 Gate에 남아 있다).
 
@@ -492,7 +492,7 @@ Working Media를 만들 때 프로젝트 비율에 맞춘 Fill + Crop을 미리 
 
 Photos 원본은 Import, 편집, Export 또는 프로젝트 삭제 과정에서 수정하거나 삭제하지 않는다.
 
-Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며 원본 Source Reference는 유지하지 않는다(ADR-042). Working Media Codec / Container, SDR Color Profile / Tagging 및 Tone-mapping 구현 방법은 ADR-045(2026-09-18)로 확정되었다: 사용자가 고른 Photos 원본은 변경하지 않고, 지원되는 영상은 필요 시 내부 Working Media(세로 1080p급, 30 fps 이하, SDR QuickTime)로 변환되어 프로젝트에 들어가며, 지원하지 않는 Container나 가로 / 정사각형 영상은 명확히 거절된다. 이 변환은 Production 경로에 구현되어 있으며(`da1f337`, 연결 `f61e66b` · `a38817d`) Phase 6 완료는 iPhone 12 확인을 남겨 두고 있다.
+Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며 원본 Source Reference는 유지하지 않는다(ADR-042); 긴 영상에서 고른 구간을 가져온 Clip도 그 구간 밖을 보여줄 수 없다(ADR-058). Working Media Codec / Container, SDR Color Profile / Tagging 및 Tone-mapping 구현 방법은 ADR-045(2026-09-18)로 확정되었다: 사용자가 고른 Photos 원본은 변경하지 않고, 지원되는 영상은 필요 시 내부 Working Media(세로 1080p급, 30 fps 이하, SDR QuickTime)로 변환되어 프로젝트에 들어가며, 지원하지 않는 Container나 가로 / 정사각형 영상은 명확히 거절된다. 이 변환은 Production 경로에 구현되어 있으며(`da1f337`, 연결 `f61e66b` · `a38817d`) Phase 6 완료는 iPhone 12 확인을 남겨 두고 있다.
 
 1080p-class는 고해상도 Source를 제한·정규화하는 Working Target이며 ADR-047에 따라 저해상도 Source는 절대 확대하지 않는다(1080p급 안의 영상은 원래 크기 그대로, 초과 영상만 비율을 유지하며 축소). 정규화 도중 앱이 종료되면 작업을 재개하지 않고 프로젝트는 변경되지 않으며 사용자는 영상을 다시 선택한다(ADR-047). ADR-048에 따라 AAC가 아닌 소리를 가진 영상도 거절하지 않고 내부 Working Media용 AAC로 변환하며(AAC 소리는 그대로 유지, 소리가 없으면 소리 없이), 1080p급 크기로 맞추고 짝수로 내림하면 세로가 아니게 되는 거의 정사각형 세로 영상과 소리 정보를 신뢰성 있게 읽을 수 없는 영상은 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외한다. 출력 Frame Rate는 30 fps를 넘지 않으며 24 fps 같은 낮은 Frame Rate는 유지한다. 이 정책은 Production 경로에 구현되어 있다(Phase 6 완료는 기기 확인 대기). ADR-049에 따라 파일에 기록된 표시 영역이 저장된 화면 전체와 다른 드문 영상은, 변환이 필요 없으면 그대로 들어가고, 변환이 필요하면 일반 SDR 색일 때만 화면을 자르거나 여백 없이 변환되며, HDR / Dolby Vision처럼 색 변환이 필요하거나 일반 SDR임을 확인할 수 없으면 기존 "읽을 수 없거나 지원하지 않는 영상" 안내로 제외된다. 새 안내 문구는 없으며 이 정책도 Production 경로에 구현되어 있다.
 
@@ -720,11 +720,13 @@ Mellow는 초기 제품에서 사진 앱을 목표로 하지 않는다.
 
 ### Long Photos Video Segment Import
 
-- 5초를 초과하는 Photos 영상의 Import
-- 긴 원본 영상에서 최대 5초 구간을 골라 가져오는 Segment Selection
-- 원본 영상 Reference 유지와 원본 전체 범위 Re-trim
+**V1으로 이동(ADR-058, 2026-12-18):** 5초를 초과하는 Photos 영상의 Import와 긴 원본에서 1.0–5.0초 구간을 골라 가져오는 `구간 선택`은 V1에 포함되었다(아래는 이전 Post-MVP 기록).
 
-ADR-042에 따라 Mellow는 전체 길이가 5초 이하인 Photos 영상만 받아들인다.
+- ~~5초를 초과하는 Photos 영상의 Import~~ (ADR-058로 V1)
+- ~~긴 원본 영상에서 최대 5초 구간을 골라 가져오는 Segment Selection~~ (ADR-058로 V1)
+- 원본 영상 Reference 유지와 원본 전체 범위 Re-trim (여전히 범위 밖)
+
+ADR-042는 전체 길이가 5초 이하인 Photos 영상만 받아들였으며 ADR-058이 그 상한을 대체했다.
 
 ### Video Filters
 
@@ -1198,7 +1200,7 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - Mid-record Device Rotation은 현재 Recording을 자동 Stop / Restart하거나 Project Orientation / Clip Aspect Ratio를 변경하지 않고 Rear Zoom을 회전만으로 Reset하지 않으며 다음 Recording 전에 Orientation을 다시 확인한다.
 - Recording Interruption은 Successful Manual / Auto-stop으로 표시하지 않고 Media Safety 계약을 따르며 Valid Partial Clip의 최종 처리(1.0초 이상 + Finalization 성공 시 저장, 미만 폐기)와 Direct Capture Minimum Valid Clip Duration(1.0초)은 ADR-033으로 확정되었다.
 - Photos Video Import는 MVP 필수 기능이다.
-- Photos Source는 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 가져오며 1.0초 미만 / 5.0초 초과 Source는 거부하고 Segment Selection은 제공하지 않는다(ADR-042).
+- Photos Source는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져오며 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(ADR-058이 ADR-042의 상한을 대체).
 - SDR, HDR / Dolby Vision, 4K / High-resolution 및 30 fps 초과 Source Import를 허용하며 Photos 원본은 수정하거나 삭제하지 않는다.
 - 5초 이하 전체 Source의 Project-owned Working Media는 1080p-class / 30 fps / SDR을 기준으로 한다.
 - Project Fill + Crop을 Working Media에 미리 적용하여 저장하지 않으며 이후 사용자 Framing에 필요한 Source의 유효 화면 영역을 보존한다.

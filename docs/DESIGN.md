@@ -447,11 +447,26 @@ Replace(`클립 교체`)는 영상 하나만 고르므로 기존 단일 선택 �
 
 번호 배지와 순서 표시는 System PhotosPicker가 그리며 Mellow는 별도 선택 UI, 선택 수 제한, 확인 단계를 추가하지 않는다.
 
-ADR-042에 따라 Photos에서 선택한 영상은 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들인다.
+ADR-042에 따라 Photos에서 선택한 영상은 1.0초 미만이면 받아들이지 않고 `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.0초를 초과하는 영상은 거부하지 않고 아래 `구간 선택` 화면을 거친다.
 
-1.0초보다 짧거나 5.0초보다 긴 영상은 가져오지 않으며 Segment Selection 화면을 두지 않는다. System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 범위 밖 영상을 탭할 수 있고, Mellow는 Metadata 검사 후 거부하며 프로젝트와 Photos 원본을 변경하지 않는다. 단일 항목 / Replace 후보의 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 의미상 별개). 다중 선택(Select Clips / Add)에서는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지로 계속 진행하며 항목별 반복 Alert 대신 통합 안내를 한 번 표시한다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`(항목 개수 표현 없음). 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. 읽을 수 없거나 지원하지 않는 영상이 섞인 경우의 안내는 아래 Normalization-required Import Presentation(ADR-042 Revision 4)을 따른다. 안내는 Select Clips / Add / Replace 세 경로에서 동일하다.
+1.0초보다 짧은 영상은 가져오지 않는다. (ADR-058 이전 기록: 5.0초보다 긴 영상도 가져오지 않았고 Segment Selection 화면이 없었다. 아래 5.0초 초과 거부 안내 Copy는 그 기록이며 Phase 6 경로에서는 더 이상 표시되지 않는다.) System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 범위 밖 영상을 탭할 수 있고, Mellow는 Metadata 검사 후 거부하며 프로젝트와 Photos 원본을 변경하지 않는다. 단일 항목 / Replace 후보의 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 의미상 별개). 다중 선택(Select Clips / Add)에서는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지로 계속 진행하며 항목별 반복 Alert 대신 통합 안내를 한 번 표시한다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`(항목 개수 표현 없음). 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. 읽을 수 없거나 지원하지 않는 영상이 섞인 경우의 안내는 아래 Normalization-required Import Presentation(ADR-042 Revision 4)을 따른다. 안내는 Select Clips / Add / Replace 세 경로에서 동일하다.
 
-범위 안의 영상은 전체 영상이 그대로 Clip이 된다.
+1.0–5.0초 영상은 전체 영상이 그대로 Clip이 된다.
+
+### Long Video Range Selection — ADR-058 (2026-12-18 승인, Prototype `Mellow-Range`; 구현됨, Needs Device Test)
+
+5.0초를 넘는 영상이 선택에 있으면 가져오기 준비 전에 전체 화면 `구간 선택`을 띄운다. 5초 이하 영상은 이 화면에 나오지 않고 그대로 가져온다.
+
+- **위쪽 Navigation:** 왼쪽 `취소`, 가운데 `구간 선택`과 그 아래 작은 글자(긴 영상이 둘 이상이면 `긴 영상 k / n`, 하나면 `원본 m:ss.s`), 오른쪽 주황 Capsule `다음`(마지막 영상은 `완료`). 기존 Editor처럼 iOS 기본 Navigation Bar를 사용한다.
+- **미리보기:** 원본 전체를 자르지 않고 9:16 안에 맞춰 보여준다(Framing 미적용). 탭하면 재생 / 일시정지.
+- **아래 Panel:** 재생 Button · `0:12.0 – 0:17.0` · `선택 5.0초`; 구간 가운데를 중심으로 한 Filmstrip(초당 43 pt, 구간 밖은 어둡게, 주황 테두리와 바깥쪽 Handle, 흰 Playhead); 원본 전체 Overview(Track, 주황 구간, 흰 Knob, 아래 `0:00` · `원본 전체` · 전체 길이); 맨 아래 `‹ 이전` · `1초에서 5초까지 선택` · `건너뛰기`.
+- **조작:** Filmstrip을 밀면 같은 길이로 구간이 이동하고 Handle을 끌면 길이가 1–5초 안에서 바뀐다; Overview를 누르거나 끌면 그 위치를 중심으로 구간이 옮겨진다; 끄는 동안 재생이 멈추고 움직인 경계의 Frame이 보인다; Filmstrip은 구간 가운데를 따라 움직인다(Reduce Motion에서는 즉시).
+- **재생:** 구간만 원본 소리와 함께 재생하고(음악 없음) 끝에서 멈추며 다음 재생은 구간 처음부터 시작한다.
+- **여러 영상:** `다음` / `‹ 이전`은 각 영상의 초안을 유지한다. `건너뛰기`는 여러 영상을 고른 경우에만 보이며 그 영상을 가져오지 않는다(하나만 고른 경우와 `클립 교체`에는 없음). `‹ 이전`은 두 번째 긴 영상부터 보인다.
+- **취소:** 선택 전체를 버리고 이전 화면으로 돌아간다(부분 추가 없음, 안내 없음). `클립 교체` 취소는 기존 Clip을 그대로 둔다.
+- 확인하면 기존 Preparation Sheet(`영상을 준비하고 있어요`)로 이어진다; 긴 영상의 구간은 항상 준비(Re-encode)가 필요하다.
+- **접근성:** 시작 / 끝 Handle은 각각 조절 가능한 요소(0.1초 단위), Filmstrip은 구간 이동(0.5초 단위), Overview는 구간 이동(원본 길이의 1/20, 최소 1초); 모든 Button과 Overview는 44 pt 이상의 터치 영역. 수동 VoiceOver 확인은 ADR-054에 따라 제외한다.
+- **Prototype과 다른 점:** Prototype은 긴 영상이 둘 이상일 때만 `건너뛰기`를 보이지만 구현은 여러 영상을 고른 경우(5초 이하 영상이 섞인 경우 포함)에 보인다 — 긴 영상 하나와 짧은 영상을 함께 고른 사용자도 긴 영상만 빼고 계속할 수 있게 하려는 것이며 Brief의 "multi-selection" 규칙을 따른다. 위쪽 Button은 기존 Editor와 같은 iOS 기본 Navigation Bar로 그린다.
 
 ### Normalization-required Import Presentation — ADR-042 Revision 4 (2026-09-17 승인; 2026-10-06 Production 연결, iPhone 12 확인 대기)
 
@@ -489,7 +504,7 @@ Preparation Sheet, 취소, Retry, Storage 부족 안내, Invalid Filtering, 통�
 
 ## 16. Imported Video Trim
 
-ADR-042에 따라 Imported Video에는 원본 전체 영상에서 구간을 고르는 별도 Selection 화면이 없다. Imported Clip의 Trim은 Recorded Clip과 같은 Phase 7 Trim 화면에서 Project-owned Clip Media(5초 이하 전체 Source) 범위 안의 시작점과 종료점을 비파괴적으로 조절하는 역할을 한다.
+5.0초를 넘는 영상의 구간은 가져올 때 15절의 `구간 선택`에서 고른다(ADR-058; ADR-042 시기에는 이 화면이 없었다). Imported Clip의 Trim은 Recorded Clip과 같은 Phase 7 Trim 화면에서 Project-owned Clip Media(5초 이하 전체 Source 또는 가져온 구간) 범위 안의 시작점과 종료점을 비파괴적으로 조절하는 역할을 한다.
 
 Trim 결과는 `0 < trimDuration <= 5 seconds`를 만족하며 1.3초, 2.7초, 4.5초, 5.0초처럼 정수가 아니어도 되고 Camera Preset에 맞출 필요가 없다. 원본 Source 전체 범위로 확장하는 Re-trim은 존재하지 않는다.
 
@@ -1119,7 +1134,7 @@ Landscape 지원을 단순히 Portrait UI를 회전한 형태로 처리하지 �
 - Camera 또는 Photos Add Permission이 없으면 Direct Recording을 시작하지 않고 Microphone이 없으면 무음으로 기록하며(ADR-033) Photos Import는 계속 사용할 수 있다.
 - Project Orientation mismatch, Face Up / Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 quiet Rotate Device Guidance를 제공한다.
 - Mid-record Rotation은 현재 Recording을 자동 Stop / Restart하거나 Project Orientation을 변경하지 않으며 다음 Recording 전에 Orientation을 다시 확인한다.
-- Photos에서 가져온 영상은 원본 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들이며 1.0초 미만 / 5.0초 초과 영상은 거부하고 Segment Selection 화면을 두지 않는다(ADR-042).
+- Photos에서 가져온 영상은 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를, 5.0초 초과이면 `구간 선택`에서 고른 1.0–5.0초 구간을 가져온다(ADR-058).
 - Imported Clip의 Trim은 Project-owned Clip Media 범위 안에서만 가능하다.
 - Project Orientation과 다른 Imported Video는 기본적으로 Fill + Crop 처리한다.
 - 사용자가 Imported Video의 Framing을 조절할 수 있어야 한다.
@@ -1172,7 +1187,7 @@ Phase 3은 Camera Shell과 현재 Phase의 Control 구조만 구현하며 이후
 
 Phase 4 전용 표현이 Phase 3 Layout 구조에 이미 영향을 준다면 필요한 공통 구조 결정만 Phase 3 이전에 해결한다.
 
-ADR-042에 따라 Phase 6은 구간 선택을 구현하지 않으며 Trim / Framing Interaction 구조 전체는 Phase 7 구현 전에 결정한다. Phase 6의 Normalization-required Import Presentation 구조는 Phase 6 구현 전에 결정한다.
+ADR-042 당시 Phase 6은 구간 선택을 구현하지 않았고 ADR-058(2026-12-18)이 `구간 선택`을 추가했으며 Trim / Framing Interaction 구조 전체는 Phase 7 구현 전에 결정한다. Phase 6의 Normalization-required Import Presentation 구조는 Phase 6 구현 전에 결정한다.
 
 이미 확정된 New Vlog의 Primary Action 역할, Project Orientation 고정, Front / Rear Camera, 최대 5초 Recording과 Circular Progress Ring, Drag Framing / Reorder, Share / Done 및 Draft 유지 동작은 다시 Open으로 만들지 않는다.
 

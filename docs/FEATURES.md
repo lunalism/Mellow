@@ -471,31 +471,31 @@ Camera 또는 Microphone Permission 상태와 관계없이 Photos Video Import�
 
 사용자는 iPhone Photos Library의 기존 영상을 현재 Vlog 프로젝트에 추가할 수 있어야 한다.
 
-ADR-042에 따라 Photos에서 가져오는 원본 영상은 **전체 길이가 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)일 때만** 받아들인다. 1.0초 미만이거나 5.0초를 초과하는 영상은 프로젝트에 가져오지 않으며 긴 영상에서 최대 5초 구간을 선택하는 기능은 제공하지 않는다.
+ADR-042에 따라 Photos에서 가져오는 원본 영상은 1.0초 미만이면 받아들이지 않고 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)이면 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.0초를 초과하는 영상은 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 가져온다(F-MVP-019, F-MVP-019A).
 
 4K를 포함한 고해상도 Source Video를 Import할 수 있다.
 
 SDR 및 HDR / Dolby Vision Source Import를 허용하며 30 fps보다 높은 Source도 가져올 수 있다.
 
-HDR / Dolby Vision Source도 5초 이하 전체 Source를 SDR Working Media로 정규화하며 Photos 원본은 변경하지 않는다.
+HDR / Dolby Vision Source도 5초 이하 전체 Source 또는 긴 Source에서 고른 구간을 SDR Working Media로 정규화하며 Photos 원본은 변경하지 않는다.
 
 ---
 
 ## F-MVP-019 — Imported Video Duration Policy
 
-ADR-042에 따라 Photos Source Video는 **전체 길이**가 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)일 때만 가져올 수 있다.
+ADR-042에 따라 Photos Source Video는 **전체 길이**가 1.0초 이상이어야 가져올 수 있고 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)이면 전체를 가져온다; 5.0초 초과 Source는 ADR-058에 따라 F-MVP-019A `구간 선택`을 거친다.
 
-1.0초 미만이거나 5.0초를 초과하는 원본 영상은 Import를 거부하며 원본 영상 안에서 최대 5초 구간을 선택하는 Segment Selection은 제공하지 않는다.
+1.0초 미만 원본 영상은 Import를 거부한다. (ADR-058 이전 기록: 5.0초 초과 원본도 거부되었고 Segment Selection이 없었다.)
 
 ### Required
 
-- 전체 길이가 1.0초 이상 5.0초 이하(양 끝 포함)인 원본 영상만 Import 가능; 정확히 1.0초와 정확히 5.0초는 허용
+- 전체 길이가 1.0초 이상 5.0초 이하(양 끝 포함)인 원본 영상은 전체를 Import; 정확히 1.0초와 정확히 5.0초는 허용; 5.0초 초과 원본은 F-MVP-019A `구간 선택`(ADR-058)
 - 범위 안의 원본 영상은 전체 길이가 그대로 Clip이 된다
 - 1.3초, 2.7초, 4.5초, 5.0초 같은 비정수 길이 허용(정수 불필요), Camera Preset과 무관
-- 0.4초 / 0.8초 등 1.0초 미만 거부, 5.0초 초과 거부, 0 이하 / 읽을 수 없음 Invalid
+- 0.4초 / 0.8초 등 1.0초 미만 거부, 5.0초 초과 `구간 선택`(ADR-058; 이전에는 거부), 0 이하 / 읽을 수 없음 Invalid
 - 범위 밖 영상 거부 시 Materialize / Normalize / Persist / Append / Replace 미수행, Project-owned Media 미생성, Clip Metadata 미Commit, 부분 Project 변경 없음, Photos 원본 불변
-- 단일 항목 / Replace 후보의 5.0초 초과 거부 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`, 1.0초 미만 거부 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`(ADR-042 Revision 2); 단일 항목 / Replace 후보가 Preflight 판별 Unreadable / Unsupported(non-QuickTime Container 포함)이면 `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`(ADR-044 Revision 1); Replace 후보 거부 시 기존 Clip · Media · Metadata · 순서 · Slot 보존
-- 다중 선택(Select Clips / Editor Add)은 ADR-042 Revision 3에 따라 Duration-ineligible 항목만 제외하고 유효 항목으로 계속 진행하며 통합 안내를 한 번 표시: 짧은 항목만 제외 `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.`, 긴 항목만 제외 `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.`, 둘 다 제외 `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`; 전부 Ineligible이면 아무것도 추가하지 않음; Normalization-required 항목은 제외되지 않음; Accepted Set의 Commit은 Atomic
+- 단일 항목 / Replace 후보의 5.0초 초과 거부 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`(ADR-058 이후 Phase 6 경로에서는 표시되지 않음, 기록용), 1.0초 미만 거부 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`(ADR-042 Revision 2); 단일 항목 / Replace 후보가 Preflight 판별 Unreadable / Unsupported(non-QuickTime Container 포함)이면 `영상을 추가할 수 없어요` / `읽을 수 없거나 지원하지 않는 영상이에요. 다른 영상을 선택해주세요.`(ADR-044 Revision 1); Replace 후보 거부 시 기존 Clip · Media · Metadata · 순서 · Slot 보존
+- 다중 선택(Select Clips / Editor Add)은 ADR-042 Revision 3에 따라 Duration-ineligible 항목(ADR-058 이후 1.0초 미만만; 긴 항목 / 둘 다 안내는 기록용)만 제외하고 유효 항목으로 계속 진행하며 통합 안내를 한 번 표시: 짧은 항목만 제외 `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.`, 긴 항목만 제외 `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.`, 둘 다 제외 `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`; 전부 Ineligible이면 아무것도 추가하지 않음; Normalization-required 항목은 제외되지 않음; Accepted Set의 Commit은 Atomic
 - Validation 결과는 최소한 Below-minimum / Above-maximum / Non-portrait Presentation(미지원, 가로 / 정사각형 공용) / Normalization 필요 / Invalid · Unsupported Media(ADR-044의 non-QuickTime Container 포함)를 독립적으로 구분
 - ADR-046: Import 대상 영상의 Video Codec은 H.264(`avc1` / `avc3`) 또는 HEVC(`hvc1` / `hev1`) Family만이다. ProRes / ProRes RAW / Motion JPEG / 기타 / 알 수 없는 Codec은 Preflight에서 제외되어(기존 `일부 영상을 추가할 수 없어요` / 단일 · Replace `영상을 추가할 수 없어요` 안내, Codec별 문구 없음) 복사 / 정규화 / 저장에 들어가지 않으며 Photos 원본과 기존 Clip은 그대로다. Ready 조건을 만족하는 HEVC는 정규화 없이 그대로 사용한다. 승인되었으나 미구현. — 구현 상태(2026-10-02): 판정 구성요소 구현(`efbcff9`, 모든 영상 형식 정보 판정은 `da1f337`), 사용자 흐름 · 안내 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
 - ADR-048: 세로 영상이지만 1080p급 Working 크기로 맞추고 짝수로 내림하면 세로가 아니게 되는 거의 정사각형 영상(예: 1080×1081 → 1080×1080)은 Preflight에서 기존 Invalid / Unsupported 범주로 제외된다(기존 `일부 영상을 추가할 수 없어요` / 단일 · Replace `영상을 추가할 수 없어요` 안내, 새 문구 없음, 자르기 / 여백 / 늘리기 없음, 가로 / 정사각형 안내 아님). 소리(Audio Track)가 있는데 그 형식 / Sample Rate / Channel을 신뢰성 있게 읽을 수 없거나 정보가 모순되는 영상도 같은 범주로 제외된다. Photos 원본과 기존 Clip은 그대로다. 승인되었으나 미구현. — 구현 상태(2026-10-02): 판정 구성요소 구현(`75c2cb9`), 사용자 흐름 · 안내 연결은 미구현. (2026-11-23 문서 대조: 2026-10-06부터 Production의 Select Clips · Editor Add · Editor Replace에 연결되어 동작한다(`f61e66b` · `a38817d`); iPhone 12 확인은 Phase 6 Gate에 남아 있다.)
@@ -521,11 +521,33 @@ System PhotosPicker는 길이로 항목을 미리 숨기거나 비활성화하�
 
 ---
 
+## F-MVP-019A — Long Photos Video Range Selection (ADR-058)
+
+**상태:** 구현됨(2026-12-18) · Needs Device Test.
+
+### Required
+
+- Select Clips · Editor Add · 사용할 수 없는 Clip Replace가 같은 길이 정책을 쓴다: 1.0초 미만 거부, 1.0–5.0초(양 끝 포함) 전체, 5.0초 초과 `구간 선택`.
+- 긴 영상마다 구간 하나, 길이 1.0–5.0초(소수 초 허용), 처음에는 영상의 처음 5초; 명시적으로 확인하기 전에는 아무것도 가져오지 않는다.
+- 화면: `취소` · `구간 선택`(`긴 영상 k / n` 또는 `원본 m:ss.s`) · `다음` / `완료`; 원본 미리보기와 재생 / 일시정지; `시작 – 끝`과 `선택 x.x초`; 구간 중심 Filmstrip(초당 43 pt), 주황 Handle, 바깥 어둡게, Playhead; 원본 전체 Overview(`0:00` · `원본 전체` · 전체 길이); `‹ 이전` · `1초에서 5초까지 선택` · `건너뛰기`.
+- Filmstrip을 밀면 같은 길이로 이동, Handle은 길이 조절(시작 `[끝−5, 끝−1]`, 끝 `[시작+1, min(시작+5, 원본 길이)]`), Overview는 누른 위치를 중심으로 이동.
+- 구간 재생은 원본 소리만(음악 없음), 끝에서 멈추고 다음 재생은 구간 처음부터; 화면을 떠나거나 Background로 가면 멈춘다.
+- 여러 영상: Picker 순서 유지, 긴 영상만 묻고, `다음` / `이전`이 초안을 유지하며 `건너뛰기`는 여러 영상을 고른 경우에만; `취소`는 선택 전체를 버리고(부분 추가 없음, 안내 없음) Replace 취소는 기존 Clip을 그대로 둔다.
+- 고른 구간만 Re-encode하여 Working Media를 만든다(원본 무변경, 원본 경로 미저장, Keyframe이 아닌 위치도 정확히, 가변 Frame Rate · Rotation · 소리 없는 원본 처리, Timeline 0 시작, 구간 밖 내용 없음).
+- 새 Clip의 Editable End는 구간 길이이므로 Trim은 구간 밖을 보여줄 수 없고 Project / 음악 시간은 Clip 길이를 따른다.
+- 다른 Preflight 검사(세로, QuickTime, H.264 / HEVC, Aperture, Audio, HDR)와 Preparation Sheet / 취소 / Retry / Storage 규칙은 그대로다.
+
+### Excluded
+
+- 영상 하나에서 여러 구간 가져오기, 원본 Reference 유지와 원본 전체 범위 Re-trim, 길이 상한, 5초를 넘는 Clip.
+
+---
+
 ## F-MVP-020 — Normalize Clip Duration Rule
 
 Mellow 프로젝트에서 사용하는 하나의 최종 Clip은 촬영 방식과 관계없이 `0 < effectiveClipDuration <= 5 seconds`를 만족한다.
 
-Imported Clip은 전체 Source Duration이 `1.0s <= duration <= 5.0s`인 Photos Video 전체이며 1.3초, 2.7초, 4.5초, 5.0초처럼 정수가 아니어도 되고 Camera Preset에 맞출 필요가 없다(ADR-042).
+Imported Clip은 전체 Source Duration이 `1.0s <= duration <= 5.0s`인 Photos Video 전체(ADR-042) 또는 더 긴 Video에서 고른 1.0–5.0초 구간(ADR-058)이며 1.3초, 2.7초, 4.5초, 5.0초처럼 정수가 아니어도 되고 Camera Preset에 맞출 필요가 없다.
 
 직접 촬영한 Clip과 Photos에서 가져온 Clip은 이후 Clip 관리, Preview, Trim, Export 단계에서 가능한 한 동일한 구조로 취급한다.
 
@@ -631,7 +653,7 @@ Unavailable Clip은 자동으로 삭제하거나 숨기거나 Healthy Clip으로
 
 새로운 Clip은 Mellow Camera로 촬영하거나 Photos Library에서 Import할 수 있다.
 
-ADR-037에 따라 Editor의 Add Clip은 System PhotosPicker로 가져올 수 있는 영상을(필요하면 준비를 거쳐) 현재 Project 끝에 Atomic하게 Append하며 Camera를 열지 않는다. ADR-042 Revision 3에 따라 다중 선택의 Duration-ineligible 항목(1.0초 미만 / 5.0초 초과)은 Transaction 전에 제외되고 통합 안내로 알리며 나머지 Accepted Set이 Atomic하게 Append된다(2026-10-06 Production 연결, `a38817d`). Mellow Camera로 촬영한 Clip은 Photos에 저장된 뒤 같은 경로로 추가한다.
+ADR-037에 따라 Editor의 Add Clip은 System PhotosPicker로 가져올 수 있는 영상을(필요하면 준비를 거쳐) 현재 Project 끝에 Atomic하게 Append하며 Camera를 열지 않는다. ADR-042 Revision 3에 따라 다중 선택의 Duration-ineligible 항목(1.0초 미만; 5.0초 초과는 ADR-058 이후 `구간 선택`)은 Transaction 전에 제외되고 통합 안내로 알리며 나머지 Accepted Set이 Atomic하게 Append된다(2026-10-06 Production 연결, `a38817d`). Mellow Camera로 촬영한 Clip은 Photos에 저장된 뒤 같은 경로로 추가한다.
 
 Unavailable Clip은 사용자가 기존 Media Acquisition Capability를 통해 Replace할 수 있으며 성공한 Replace는 Unrelated Clip Reorder 없이 기존 Logical Slot을 복구한다.
 
@@ -713,7 +735,7 @@ Trim 작업은 원본 Clip을 직접 수정하지 않는 비파괴 방식으로 
 
 사용자는 Photos에서 가져온 Clip(전체 길이 5초 이하, F-MVP-019)의 시작점과 종료점을 Recorded Clip과 같은 방식으로 조정할 수 있어야 한다.
 
-ADR-042에 따라 Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`) 원본 Source 전체 범위로 확장할 수 없고 Source Reference를 유지하지 않는다.
+ADR-042에 따라 Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`) 원본 Source 전체 범위로 확장할 수 없고 Source Reference를 유지하지 않는다. 긴 영상에서 고른 구간을 가져온 Clip의 Editable End는 그 구간 길이이므로 구간 밖 영상을 보여줄 수 없다(ADR-058).
 
 ADR-053(2026-12-15): 받아들여진 범위의 끝은 첫 Trim이 기록한 `editableEnd`이며 Normalization Padding은 편집할 수 없다; Trim UI는 Editor Dock의 `편집`으로 여는 Clip Edit Mode(B안)다(DESIGN 16절).
 
@@ -1283,7 +1305,7 @@ Clip 사이에 간단한 Transition을 적용할 수 있는 기능을 검토한�
 - Clip Duplicate
 - Fit Layout
 - Background Blur
-- 5초 초과 Photos 영상 Import와 긴 원본에서의 최대 5초 Segment Selection, 원본 Source Reference 유지 / 원본 범위 Re-trim(ADR-042)
+- ~~5초 초과 Photos 영상 Import와 긴 원본에서의 최대 5초 Segment Selection~~(ADR-058로 V1 포함, F-MVP-019A), 원본 Source Reference 유지 / 원본 범위 Re-trim(ADR-042, 여전히 제외)
 
 위 기능의 향후 도입 여부와 세부 범위는 별도 결정 대상이다.
 
@@ -1356,7 +1378,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 5. 사용자가 원하는 시점에 녹화를 종료하거나 선택한 최대 Duration에 도달하여 자동 종료된다.
 6. 추가 Clip을 촬영할 수 있다.
 7. Photos Library에서 기존 영상을 가져올 수 있다.
-8. 1.0초 이상 5.0초 이하 Imported Video는 전체가 Clip이 되며 범위 밖 영상은 거부 또는 제외 안내를 받는다(ADR-042).
+8. 1.0초 이상 5.0초 이하 Imported Video는 전체가 Clip이 되고 1.0초 미만 영상은 거부 또는 제외 안내를 받으며(ADR-042) 5.0초를 넘는 영상은 사용자가 고른 1.0–5.0초 구간만 Clip이 된다(ADR-058).
 9. 촬영 또는 Import한 Clip을 확인할 수 있다.
 10. 불필요한 Clip 삭제가 즉시 UI에 반영되고 ADR-038의 Editor Session Undo / Redo History(시간순 LIFO, Process 종료 후 미유지)로 되돌릴 수 있다.
 11. Clip의 순서를 변경할 수 있다.
@@ -1404,7 +1426,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 - Successful Manual Stop과 Successful selected-maximum Auto-stop에는 동일한 Recording 종료 의미의 subtle completion haptic을 제공한다.
 - Recording Haptic은 보조 Feedback이며 기존 Visual Recording State / Circular Progress / Completion State를 대체하지 않는다.
 - Photos Library의 기존 영상을 프로젝트에 Import할 수 있다.
-- Imported Video는 원본 전체 길이가 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 가져오며 1.0초 미만 / 5.0초 초과 원본은 거부하고 Segment Selection은 제공하지 않는다(ADR-042).
+- Imported Video는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를, 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간 하나를 가져온다(ADR-058).
 - SDR, HDR / Dolby Vision, 4K / High-resolution 및 30 fps 초과 Source Import를 허용한다.
 - 5초 이하 전체 Source의 Project-owned Working Media는 1080p-class / 30 fps / SDR을 기준으로 하며 Photos 원본은 변경하지 않는다.
 - Project Fill + Crop을 Working File에 bake-in하지 않고 이후 Framing에 필요한 Source의 유효 화면 영역을 보존한다.

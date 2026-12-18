@@ -149,7 +149,7 @@ MVP에 새 기능을 포함하려면 사용자 승인과 관련 문서 업데이
 - 선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다.
 - 선택한 Maximum에서 Auto Stop하며 Manual Early Stop을 허용하고 정확한 정수 Output 길이를 강제하지 않는다.
 - 모든 Source의 Clip은 `0 < effectiveClipDuration <= 5 seconds`를 만족한다.
-- Photos Video Source는 전체 Duration이 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만 받아들이며 1.0초 미만 / 5.0초 초과 Source는 거부하고 Segment Selection을 제공하지 않는다(ADR-042).
+- Photos Video Source는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져오며, 5.0초를 초과하면 길이로 거부하거나 처음 5초를 말없이 가져오지 않고 사용자가 고른 1.0–5.0초 구간 하나만 Re-encode하여 가져온다; 원본 Reference / 경로 저장과 구간 밖 Re-trim은 없다(ADR-058이 ADR-042의 상한을 대체). Camera 촬영과 모든 Clip의 5초 상한은 그대로다.
 - V1 Photos Import는 실제 Container가 QuickTime Movie인 Source만 받아들이며(H.264 / HEVC 모두) MP4 / ISO BMFF / 기타 / Unknown Container는 신뢰성 있는 Container Inspection(확장자만으로 판정 금지)으로 Preflight에서 제외하고 Remux / Container 변환을 제공하지 않는다(ADR-044).
 - V1 Photos Import는 Video Codec이 H.264(`avc1` / `avc3`) 또는 HEVC(`hvc1` / `hev1`) Family인 Source만 받아들이며 ProRes / ProRes RAW / MJPEG / 기타 / Unknown Codec은 Preflight에서 제외한다(Container 다음 · Orientation 이전; Codec Family는 Normalization 사유가 아님; Codec별 안내 문구 없음)(ADR-046).
 - Mellow 직접 촬영은 QuickTime `.mov` · H.264 · SDR · 1080p 30 fps를 명시 요청하며 H.264를 구성할 수 없으면 안전 실패한다 — HEVC / ProRes / Default Codec으로 Fallback하지 않고 Codec 설정 UI를 만들지 않는다(ADR-046).

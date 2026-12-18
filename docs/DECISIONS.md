@@ -2577,6 +2577,7 @@ Phase 5 STEP 14는 ADR-034 §6 문구대로 Camera 좌하단 Slot을 "저장 Pro
 
 **Date:** 2026-09-17
 **Status:** Accepted
+**Partially superseded (ADR-058, 2026-12-18):** 5.0초 초과 Source 거부와 "Long-source Segment Selection 없음"은 ADR-058로 대체되었다 — 5.0초를 넘는 Source는 사용자가 고른 1.0–5.0초 구간만 가져온다. 1.0초 최소와 아래 Revision 2–4의 Filtering / Preparation / 취소 / Retry / Storage 계약은 그대로 유효하며 아래 본문은 당시 결정의 기록이다.
 
 **Revision (2026-09-17, 사용자 승인):** 최초 초안의 Canonical Invariant `0 < entire Photos source duration <= 5 seconds`는 같은 날 사용자 승인으로 **Imported 최소 길이 1.0초**를 포함한 `1.0s <= entire Photos source duration <= 5.0s`로 확정되었다. 이 ADR의 본문은 확정된 Invariant를 기준으로 기술하며 "Imported Clip 최소 길이" Pending은 해소되었다. 1.0초 최소는 승인된 Product Policy이고 현재 Phase 5 구현(`Phase5ReadyMediaValidator`는 `0 < d`만 검사, `testShortClipsAreAcceptedWithoutCameraMinimum`이 0.4초를 Ready로 고정)은 아직 이를 강제하지 않으므로 Phase 6 구현 요구사항이다.
 
@@ -5463,3 +5464,87 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - 이후 Catalog에서 곡을 빼는 경우의 정책(현재는 식별자를 보존하고 재생 불가로 표시).
 
 **상태:** Revision 1 Implemented · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+
+---
+
+# ADR-058 — Long Photos Video Range Selection (1.0–5.0 s Segment of a Longer Source)
+
+**Date:** 2026-12-18
+**Status:** Accepted (소유자 승인, Level 3 Product / UX Change) — 구현됨, Needs Device Test.
+**Supersedes in part:** ADR-042의 Photos Source 상한(`sourceDuration <= 5.0 s`)과 "Long-source Segment Selection 없음"; ADR-042의 1.0초 최소, Per-item Filtering, Preparation Sheet, 취소 / Retry / 실패 / Storage 계약과 Re-trim 경계는 유지한다.
+
+## Context
+
+ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고 긴 영상은 거부했다.
+
+실제 여행 영상 대부분이 5초보다 길어서 소유자가 직접 촬영한 영상을 Mellow에서 쓰려면 사진 앱에서 미리 잘라야 했다.
+
+소유자는 2026-12-18에 긴 영상에서 1.0–5.0초 구간을 골라 가져오는 기능을 V1에 포함하기로 승인했고 대화형 Prototype `Mellow-Range`를 UI / Interaction 기준으로 지정했다.
+
+## Decision — 길이 정책 (Select Clips · Editor Add · 사용할 수 없는 Clip Replace 공통)
+
+- 1.0초 미만 Source는 기존과 같이 거부한다(ADR-042 Revision 2 / 3 안내 그대로).
+- 1.0초 이상 5.0초 이하(양 끝 포함) Source는 기존과 같이 전체를 가져오며 새 화면이 없다.
+- 5.0초를 초과하는 Source는 거부하지 않고 `구간 선택` 단계를 거친다; 처음 5초를 말없이 가져오는 일은 없다.
+- 길이 비교는 측정된 Media Time의 정확한 유리수 비교이며 반올림 Gate와 Source 길이 상한은 없다.
+- 세로 / QuickTime / H.264 · HEVC / Aperture / Audio / HDR 등 다른 Preflight 검사는 모두 그대로이며 긴 Source도 같은 순서로 검사한다; 길이가 더 이상 거부 사유가 아니므로 긴 Source에서는 다음 Gate가 판정한다.
+- PhotosPicker는 그대로 사용한다.
+
+## Decision — 구간
+
+- 긴 영상마다 구간 하나: 길이 1.0–5.0초, 소수 초 허용, 원본 안에 있어야 한다.
+- 처음 구간은 영상의 처음 5초다.
+- 사용자가 명시적으로 확인(`다음` / 마지막 영상의 `완료`)하기 전에는 아무것도 가져오지 않는다.
+- 확인된 구간은 1/600초 단위의 정확한 Media Time으로 바꾸고 원본 끝에 닿은 구간은 정확히 원본 끝에서 끝난다.
+
+## Decision — 화면 (`Mellow-Range` Prototype)
+
+- 위쪽: `취소` · `구간 선택`(긴 영상이 둘 이상이면 `긴 영상 k / n`, 하나면 `원본 m:ss.s`) · `다음` / `완료`.
+- 원본 전체를 자르지 않은 미리보기(재생 / 일시정지, 원본 소리, 음악 없음).
+- `시작 – 끝` 시간과 `선택 x.x초`.
+- 구간 가운데를 중심으로 한 Local Filmstrip(초당 43 pt), 양쪽 주황 Handle, 바깥 어둡게, Playhead.
+- 원본 전체 Overview: Track, 주황 구간, 흰 Knob, `0:00` · `원본 전체` · 전체 길이.
+- 아래 줄: `‹ 이전` · `1초에서 5초까지 선택` · `건너뛰기`.
+- Filmstrip을 밀면 길이를 유지한 채 구간이 움직이고, Handle을 끌면 길이가 바뀌며(시작은 `[끝−5, 끝−1]`, 끝은 `[시작+1, min(시작+5, 원본 길이)]`), Overview를 누르거나 끌면 그 위치를 중심으로 구간이 옮겨진다.
+- 끄는 동안 재생을 멈추고 움직인 경계의 Frame을 보여준다.
+- 재생은 구간만 원본 소리와 함께 재생하고 끝에서 멈추며 다음 재생은 구간 처음부터 다시 시작한다.
+- 화면을 떠나거나 앱이 Foreground를 벗어나면 소리를 멈추고 늦게 도착한 Callback은 버린다.
+
+## Decision — 여러 영상
+
+- 섞인 선택은 Picker 순서를 유지하며 긴 영상만 묻는다(5초 이하 영상은 화면에 나오지 않는다).
+- `다음` / `이전`은 각 영상의 초안을 유지한다.
+- `건너뛰기`는 여러 영상을 고른 경우(Select Clips / Editor Add)에만 있고 그 영상을 가져오지 않는다; 하나만 고른 경우와 Replace에는 없다.
+- `취소`는 선택 전체를 버린다: 부분 추가가 없고 안내도 없다.
+- 건너뛰어서 남는 영상이 없으면 아무것도 바꾸지 않는다(제외 안내가 있었다면 그 안내만 표시).
+- 기존 제외 안내, 재검증, 복구와 Transaction은 그대로다; 실패하거나 취소한 Replace는 기존 Clip을 그대로 둔다.
+
+## Decision — Media
+
+- Photos 원본은 바꾸지 않는다; PhotosPicker가 전송한 전체 파일의 임시 복사본은 기존과 같이 Operation 동안만 존재하는 Transient이며(ADR-042 Clarification, ADR-050) 구간 단계가 끝나면 Workspace와 함께 정리된다.
+- Reserve, Preflight, Retry, Orphan 정리는 그대로다; Storage Estimate는 구간 길이를 기준으로 한다.
+- Filmstrip 이미지는 보이는 칸만 작게 비동기로 만들고 칸이 사라지면 취소하며 최대 80장만 유지한다(수 분짜리 4K 원본도 전체를 Decode하지 않는다).
+- 고른 구간만 Working Media로 만든다: 긴 Source는 언제나 `segment` Normalization 이유(항상 마지막)를 갖고 Re-encode로 자르며 Fast-path 복사는 없다; 전체 영상을 Normalize하지 않고 원본 경로는 저장하지 않는다; 기존 Preparation Pipeline을 그대로 쓴다.
+- Keyframe이 아닌 위치에서도 정확히 자른다: Video는 구간 시작 1초 전부터 읽어 구간 시작에 화면에 보이던 Frame부터 원본 Frame 시각(가변 Frame Rate 포함)을 따라 그리고, Audio는 구간만 Decode한 뒤 AAC-LC로 다시 Encode한다(AAC 원본도 Passthrough하지 않으므로 Priming / Packet 경계 문제가 없다).
+- Track Offset, 짧은 마지막 Frame, Rotation은 기존 Normalizer 규칙을 그대로 따른다.
+- 새 Clip의 Timeline은 0에서 시작하고 Audio는 Video와 맞으며 소리 없는 원본은 소리 없는 Clip이 되고 구간 밖 내용은 들어가지 않는다.
+- 새 Clip의 `sourceDuration`은 기존 의미(검증된 출력 파일 길이)를 유지하고 `trimDuration`과 Editable End는 고른 구간 길이이므로 Trim / Re-trim은 구간 밖 영상을 보여줄 수 없다(ADR-053).
+- Project 길이와 음악 시간은 Clip 길이를 따르며 Sound UI와 기본값은 바뀌지 않는다(ADR-057).
+
+## Reconciliation
+
+- ADR-042: 1.0초 최소, Revision 2 / 3의 Per-item Filtering과 안내 Copy, Revision 4의 자동 Preparation / Sheet / 취소 / Retry / 실패 / Storage 계약은 유지한다; 상한 거부와 "Segment Selection 없음"만 대체된다; `durationAboveMaximum` 거부와 5초 초과 안내 Copy는 기록과 기존 안내 Mapping을 위해 남지만 Phase 6 경로에서는 더 이상 만들어지지 않는다.
+- ADR-043(세로만), ADR-044(QuickTime만), ADR-046(H.264 / HEVC만), ADR-049(Aperture / Tone-map): 긴 Source에도 그대로 적용된다.
+- ADR-045 / ADR-047 / ADR-048: Working Media 계약(SDR, 1080p-class Raster, 30 fps 이하 Cadence, AAC 규칙)은 그대로이며 구간 길이가 Session 길이다; 구간을 자르는 경우 AAC Passthrough 대신 ADR-048 Transcode 설정을 쓴다.
+- ADR-050: Estimate / Reserve / Check 경계는 그대로이며 Normalized Output Estimate의 기준 길이는 구간 길이다.
+- ADR-053: Editable End는 Import된 구간 길이이며 Re-trim은 그 안에서만 가능하다.
+- ADR-057: 음악 Fade / Crossfade는 편집 후 Project 길이를 따른다.
+- Camera 직접 촬영과 모든 Clip의 5초 상한(`0 < duration <= 5 s`)은 바뀌지 않는다.
+
+## 바뀌지 않은 것
+
+- Camera Preset(1–5초)과 촬영 자동 정지, Project 길이 / Clip 수 무제한, Photos 원본 보존, Landscape / Export 범위, 의존성 없음.
+
+## Pending
+
+- iPhone 12 실기기 검증(실제 긴 여행 영상, 4K / HDR / 가변 Frame Rate 원본, Filmstrip 반응, 저장 공간)은 아직 하지 않았다.

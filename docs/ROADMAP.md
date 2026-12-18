@@ -629,7 +629,7 @@ MVP Feature 구현은 대략 다음 Phase에 연결한다.
 | 1–5-second Maximum Presets / Recording / Audio | Phase 4 |
 | Clip List / Reorder / Delete / Undo | Phase 5 |
 | Photos Video Import | Phase 6 |
-| Imported Video Whole-source 1.0–5.0 s Eligibility (ADR-042) | Phase 5(5.0초 초과 거부 구현 완료) / Phase 6(1.0초 미만 거부 + 다중 선택 Per-item Filtering + Normalization + Preparation Sheet / 취소 / Retry / Storage 부족 / Invalid Filtering Presentation) |
+| Imported Video Whole-source 1.0–5.0 s Eligibility (ADR-042; 상한은 2026-12-18 ADR-058 Long Video Range Selection으로 대체) | Phase 5(5.0초 초과 거부 구현 완료, ADR-058 이후 기록) / Phase 6(1.0초 미만 거부 + 다중 선택 Per-item Filtering + Normalization + Preparation Sheet / 취소 / Retry / Storage 부족 / Invalid Filtering Presentation) |
 | Portrait-only Photos Import (ADR-043 + Revision 1) | Phase 5(Non-portrait = Non-ready, 선택 전체 거부 구현) / Phase 6(Per-item Non-portrait 제외 + Canonical 안내, 미구현) — 구현 상태(2026-10-02): 판정 구성요소 구현(`efbcff9` Classifier, `c570d5b` Selection Preflight), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
 | Phase 6 Working Media Technical Gate (ADR-045) | Resolved / PASS(Spike Evidence `04d83612`) — ~~Production 구현 미완: `ImportPreflightClassifier` / `WorkingMediaNormalizer` / `SDRWorkingMediaContract` Phase 6 구현 대상~~ 구현 상태(2026-10-02): `ImportPreflightClassifier`(`efbcff9`) · `SDRWorkingMediaContract`와 Plan(Step 4A `75c2cb9`) · `AVFoundationWorkingMediaNormalizer`(Step 4B `da1f337`) 구성요소 구현 · 검증, 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
 | Clean-aperture Normalization / Tone-map Eligibility Boundary (ADR-049) | Phase 6 — Accepted(2026-10-01); Revision 1(여러 Description 합의 · Normalization Transform Eligibility) Accepted(2026-10-01), ~~미구현: Inspector Aperture Facts · Classifier 경로 판정 · Step 3 매핑 · Step 4A Plan 경로 · Step 4B 내장 / SDR Geometry 두 경로(Task 29e, 29f)~~ 구현 상태(2026-10-02): Task 29e · 29f 구성요소 구현 · 검증(`da1f337`), 사용자 Import 흐름(Select Clips / Editor Add / Replace) 연결은 미구현 |
@@ -1217,7 +1217,7 @@ Phase 4 Recording 구현 전 기존 Domain Policy / Test를 `0 < effectiveClipDu
 
 Phase 3 Camera Foundation과 UI-only Duration Selector는 실제 Recording / Auto Stop 또는 5초 Domain Migration의 구현 완료를 뜻하지 않으며 Photos Import / Trim도 이후 Phase에 남긴다.
 
-Phase 6는 공통 Policy에 맞는 5초 이하 전체 Source의 Import / Normalization / Materialization을 구현하고 Phase 7은 Trim 검증을 구현하며 ADR-042에 따라 Photos Source 전체 길이에도 5초 상한을 적용한다.
+Phase 6는 공통 Policy에 맞는 5초 이하 전체 Source의 Import / Normalization / Materialization을 구현하고 Phase 7은 Trim 검증을 구현하며 ADR-042에 따라 Photos Source 전체 길이에도 5초 상한을 적용한다. (2026-12-18 ADR-058: 5초를 넘는 Source는 거부하지 않고 사용자가 고른 1.0–5.0초 구간만 같은 Phase 6 Pipeline으로 가져온다; 모든 Clip의 5초 상한은 그대로다.)
 
 Phase 3는 기존 Camera Shell / Structural UX 경계 안에서 Selector 배치와 Interaction 구조만 결정하며 실제 Selector의 Recording 동작과 Domain / Test Migration은 Phase 4에 남긴다.
 
@@ -2532,6 +2532,12 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - Release 크기: 이전 Clip Text Build 대비 약 +24.0 MB(번들 음악 10곡 AAC 약 22.8 MB, 나머지 Code); 원본 WAV는 Bundle에 포함되지 않는다.
   - 기기 청취 · 성능 · 실제 데이터 Migration은 미검증.
   - iPhone 12 계획(설치 전 소유자 승인 필요): T75 Snapshot을 T74와 비교 → 앱 데이터 전체 백업 B75 확인(음악 Asset 포함 Build) → 삭제 · 초기화 없는 설치 → 첫 실행 전 T76, 일반 실행 뒤 T77에서 모든 Project · Clip 내용, Trim, editableEnd, 구도, 자막, 미디어 36개가 같고 새 Column은 비어 있으며 기존 Row를 다시 쓰지 않았는지 확인 → Part A(저장 없음: Dock `소리`, 두 Slider 실시간 청취, 음소거 · 복원, Clip 화살표, 경계를 넘는 Slider 조작, 반복 켬 / 끔, 음악 목록 · 미리 듣기 · 겹침 없음, 무음 스위치, Background · 중단, 40 % 기본값 청취, Fade · 반복 이음매 청취, 소리 없는 Clip, 취소) → T78 무변경 확인 → Part B(저장: 한 번의 `적용`, Undo / Redo, 실제 재실행, Trim · Reorder 뒤 음악 재계산 청취, 변경 없는 `적용`, 원래 상태로 복원) → 각 단계 Snapshot으로 저장 횟수 · 값 확인 → 최종 Snapshot을 T74와 비교. 수동 VoiceOver는 ADR-054에 따라 Excluded.
+- 2026-12-18 긴 영상 구간 선택(ADR-058, 소유자 승인 Prototype `Mellow-Range`; ADR-042의 5.0초 상한을 대체하는 Level 3 변경 — PRODUCT · FEATURES(F-MVP-019A) · DESIGN · ARCHITECTURE · DECISIONS · AGENTS · RULES · ROADMAP 갱신): 상태 Needs Device Test. Sound 기기 검증보다 먼저 구현하기로 소유자가 정했다.
+  - 구현: 1.0초 미만 거부, 1.0–5.0초 전체, 5.0초 초과는 `구간 선택`(Select Clips · Editor Add · 사용할 수 없는 Clip Replace 공통); 화면은 Prototype 배치(원본 미리보기, 시간 · `선택 x.x초`, 초당 43 pt Filmstrip과 주황 Handle, 원본 전체 Overview, `‹ 이전` · `1초에서 5초까지 선택` · `건너뛰기`); 여러 영상은 Picker 순서 유지 · 초안 유지 · 여러 영상일 때만 건너뛰기; `취소`는 선택 전체를 버리고 Replace 취소는 기존 Clip 보존; 고른 구간만 Re-encode(앞 1초부터 읽어 Keyframe이 아닌 위치도 정확히, Audio는 구간만 AAC-LC로); 새 Clip의 Editable End = 구간 길이; Schema 변경 없음.
+  - Simulator 자동 검증: Unit 전체 1,387개(1개 Skip) 실패 0 — 실제 파일로 구간을 잘라 Frame 번호와 소리 신호 위치를 확인하는 9개(30초 중간 12–17초, 24 / 60 fps 소수 초, 처음 · 끝 구간, 가변 Frame Rate, AAC, 무음, 회전, HLG → SDR, 126초 원본 121–126초) 포함; 섞인 선택 30 + 4 + 126초 → 12–17초 · 4초 · 121–126초 3개 Clip 순서 · 14초 확인; UI 402pt 전체 107개 실패 0(첫 실행에서 자막 Test 2개가 기존 Simulator 멈춤으로 5분 시간 초과 → 단독 재실행 2개 통과), 390pt 구간 선택 UI Test 5개 통과 · 가져오기 관련 26개 중 25개 통과(1개는 병렬 부하 중 시간 문제로 실패, 단독 3회 연속 통과 · 402pt 전체에서도 통과); 한국어 · 영어 화면 Screenshot은 Git 밖에 보관.
+  - Release 크기: 이전 Build(06798ed) 대비 약 +0.9 MB(Code만).
+  - 기기에서 검증하지 않은 항목: 실제 긴 여행 영상(4K · HDR · 가변 Frame Rate · 수 분 길이), Filmstrip 반응 속도, 구간 재생 소리, 저장 공간 사용, iPhone 12 성능.
+  - iPhone 12 계획(설치 전 소유자 승인 필요): 최신 증거는 T77이다 → T78 Snapshot을 T77과 비교 → 앱 데이터 전체 백업 B78 확인 → 삭제 · 초기화 없는 설치 → 첫 실행 전 T79, 일반 실행 뒤 T80에서 기존 Project · Clip · 자막 · 구도 · Trim · editableEnd · 미디어 36개가 그대로인지 확인(Schema 변경 없음) → 소유자가 자기 여행 영상으로 새 Project를 직접 만든다(기존 36.9초 Project가 대체된다는 소유자 결정, 새 Project는 자동 삭제 · 복원하지 않음) → 구간 선택 기기 확인 → 그 Project를 Sound Part A 기준 Snapshot으로 삼아 Sound 검증을 이어간다.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
 
@@ -3966,6 +3972,7 @@ ADR-042에 따라 Phase 6은 구간 선택 구조를 만들지 않으므로 Trim
 2026-12-17: Clip 원본 소리 음량과 번들 Background Music의 V1 포함은 ADR-057로 제품 방향이 승인되었다; 화면 배치(Structural UX)와 기술 Parameter는 구현 전 승인 대기(Pending)다.
 2026-12-17: 위 화면 배치와 기술 Parameter는 ADR-057 Revision 1(통합 `소리` 화면)로 승인 · 구현되었다(Needs Device Test); 40 % 기본값의 청취 적합성, 번들 음악 Binary의 공개 배포 여부, Export Audio 형식은 Pending이다.
 2026-12-17: 연속 글자 크기 Slider와 `최대` 맞춤은 ADR-056 Revision 4로 결정 · 구현되었고 iPhone 12 Part A · B 기기 검증을 통과했다(검증하지 않은 항목은 위 목록); Landscape 구현, 화면 안전 여백 Guide, Trim Frame 경계 오차 검토는 Pending이다.
+2026-12-18: 5초를 넘는 Photos 영상에서 1.0–5.0초 구간을 골라 가져오는 `구간 선택`은 ADR-058(ADR-042의 상한 대체)로 결정 · 구현되었다(Needs Device Test).
 
 ## Before Phase 8
 
