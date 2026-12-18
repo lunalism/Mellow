@@ -1559,6 +1559,63 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// `현재 클립 반복` during playback (the seeded synthetic preview: Clips of 2 s, 3 s and 1 s): the first and the last
+    /// Clip repeat through several of their ends without the counter, the slider's Clip or the repeat target moving to
+    /// another Clip and without pausing; a slider moved meanwhile changes nothing of that; repeat off plays on through
+    /// the Project again.
+    @MainActor
+    func testSoundRepeatStaysOnTheSelectedClipDuringPlayback() throws {
+        let app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        openSound(app)
+        let t = SoundCopy.korean
+        let position = app.staticTexts["selectedClipPosition"]
+        let original = app.sliders["soundOriginalSlider"]
+        let play = app.buttons["soundPlayPause"]
+
+        func assertStays(on clip: Int, seconds: Double, file: StaticString = #filePath, line: UInt = #line) {
+            let deadline = Date().addingTimeInterval(seconds)
+            while Date() < deadline {
+                guard position.label.contains("중 \(clip)번째") else {
+                    XCTFail("left Clip \(clip): \(position.label)", file: file, line: line)
+                    return
+                }
+                XCTAssertEqual(original.label, t.originalOf(clip), file: file, line: line)
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+            XCTAssertEqual(play.label, "일시정지", "still playing: each end went back to the start without a pause", file: file, line: line)
+        }
+
+        app.buttons["soundRepeat"].tap()
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.on)
+        play.tap()
+        previewLabel(play, "일시정지")
+        assertStays(on: 1, seconds: 7)   // Clip 1 is 2 s: three of its ends
+        original.adjust(toNormalizedSliderPosition: 0.3)
+        assertStays(on: 1, seconds: 3)
+        app.buttons["soundNextClip"].tap()
+        app.buttons["soundNextClip"].tap()   // the last Clip (1 s)
+        XCTAssertTrue(position.label.contains("중 3번째"), position.label)
+        assertStays(on: 3, seconds: 5)
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.on, "repeat is still on")
+
+        // Off from the first Clip: plays on into Clip 2.
+        app.buttons["soundPreviousClip"].tap()
+        app.buttons["soundPreviousClip"].tap()
+        XCTAssertTrue(position.label.contains("중 1번째"), position.label)
+        app.buttons["soundRepeat"].tap()
+        XCTAssertEqual(app.buttons["soundRepeat"].value as? String, t.off)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '중 2번째'"), object: position)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 6), .completed, "repeat off: sequential playback, \(position.label)")
+        play.tap()
+        previewLabel(play, "재생")
+        soundBackToVideo(app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     @MainActor
     func testSoundScreenInEnglish() throws {
         let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)

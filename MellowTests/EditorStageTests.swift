@@ -47,6 +47,36 @@ final class EditorStageTests: XCTestCase {
         XCTAssertEqual(model.project, project)
     }
 
+    /// `현재 클립 반복` is a playback preference of one Sound visit: it never writes, survives choosing another Clip and
+    /// moving a slider (the volume goes to the selected Clip, the selection does not move), and is off again after
+    /// leaving the stage either way and coming back.
+    func testRepeatIsATemporaryPreferenceOfOneSoundVisit() async throws {
+        let project = try makeProject()
+        let (model, repository) = try makeEditor(project)
+        model.advanceToSound()
+        model.select(project.clips[1].id)
+        model.setSoundRepeats(true)
+        model.setSoundRepeats(false)
+        model.setSoundRepeats(true)
+        model.setSoundClipVolume(20, for: project.clips[1].id)
+        model.setSoundMusicVolume(0)
+        XCTAssertEqual(model.selectedClipID, project.clips[1].id, "a slider never moves the selection (the repeat target)")
+        XCTAssertTrue(model.soundSession?.repeatsCurrentClip ?? false)
+        model.select(project.clips[2].id)
+        XCTAssertTrue(model.soundSession?.repeatsCurrentClip ?? false, "another Clip is repeated, repeat stays on")
+        XCTAssertEqual(model.soundSession?.clipVolumes[project.clips[1].id], 20)
+        XCTAssertEqual(repository.updateCount, 0, "repeat and draft levels write nothing")
+        let toReview = await model.leaveSound(to: .review)
+        XCTAssertTrue(toReview)
+        XCTAssertTrue(model.returnFromReview())
+        XCTAssertFalse(model.soundSession?.repeatsCurrentClip ?? true, "off again after 최종 확인")
+        model.setSoundRepeats(true)
+        let toVideo = await model.leaveSound(to: .video)
+        XCTAssertTrue(toVideo)
+        XCTAssertTrue(model.advanceToSound())
+        XCTAssertFalse(model.soundSession?.repeatsCurrentClip ?? true, "off again after 영상 편집")
+    }
+
     func testOneVisitIsOneSaveAndOneUndoStepAndSurvivesNavigation() async throws {
         let project = try makeProject()
         let (model, repository) = try makeEditor(project)
