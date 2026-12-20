@@ -11,7 +11,10 @@ import Foundation
 /// the frame shown is never outside the selection. Releasing the finger (`settle`) asks once for the *exact* frame of
 /// the dragged boundary. Requests are chased (one seek in flight; only the latest pending request is issued next), a
 /// request that is already shown or already pending is not issued again, and Play does not seek when the exact start
-/// is already on screen. The selected times themselves are never rounded: only what the preview shows during a drag is.
+/// is already on screen. An exact request never waits behind an interactive seek still in flight (owner iPhone 12
+/// report 2026-12-20: a drag seek on a long-GOP source took up to 2 s and held back the frame of the release): it is
+/// issued at once, the player cancels the interactive seek, and that seek's completion is ignored. The selected times
+/// themselves are never rounded: only what the preview shows during a drag is.
 ///
 /// Every engine callback is checked against `generation`, so nothing from a previous source (or after `suspend`)
 /// reaches the current one, and a completion that is not the in-flight seek changes nothing.
@@ -229,7 +232,13 @@ final class RangePreviewController: PreviewPlaybackEngineDelegate {
         seekTarget = request
         exactShown = nil
         syncEngine()
-        guard inFlight == nil else { return }
+        // An exact request supersedes an interactive seek in flight (the player cancels it; its completion no longer
+        // matches `inFlight` and changes nothing). Interactive requests and exact seeks in flight keep the chase.
+        let supersedes = request.precision == .exact && inFlight?.precision == .interactive
+        guard inFlight == nil || supersedes else { return }
+        #if DEBUG
+        if supersedes { RangePerfTrace.record("seekSuperseded", ["seq": traceSeq]) }
+        #endif
         issueNextSeek()
     }
 

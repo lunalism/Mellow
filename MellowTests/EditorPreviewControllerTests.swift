@@ -46,6 +46,12 @@ final class ScriptedPreviewEngine: PreviewPlaybackEngine {
         guard !pendingSeeks.isEmpty else { return }
         pendingSeeks.removeFirst()(finished)
     }
+    /// Completes the most recently issued pending seek (an earlier one stays pending, like a cancelled seek whose
+    /// completion arrives late).
+    func completeLatestSeek(finished: Bool = true) {
+        guard !pendingSeeks.isEmpty else { return }
+        pendingSeeks.removeLast()(finished)
+    }
 }
 
 /// Builder whose results the test resolves explicitly (or immediately when `autoResolve`).

@@ -130,4 +130,87 @@ final class RangePreviewControllerTests: XCTestCase {
         XCTAssertEqual(engine.seeks.count, seeks)
         XCTAssertEqual(engine.playCount, 2)
     }
+
+    // MARK: Exact frame after a drag (owner iPhone 12 report 2026-12-20)
+
+    func testReleaseIssuesTheExactSeekWithoutWaitingForTheDragSeek() {
+        loaded()
+        controller.show(range: 12...17, playhead: 12, precision: .interactive)
+        XCTAssertEqual(engine.pendingSeekCount, 1, "the drag seek is in flight")
+        controller.settle()
+        XCTAssertEqual(engine.seeks.count, 3, "the exact seek is issued at once")
+        XCTAssertEqual(engine.seeks.last!.seconds, 12, accuracy: 1.0 / 600)
+        XCTAssertEqual(lastTolerance.before, 0)
+        XCTAssertEqual(lastTolerance.after, 0, "still frame-exact")
+        engine.completeSeek(finished: false)            // the cancelled drag seek
+        XCTAssertEqual(engine.seeks.count, 3, "a cancelled drag seek issues nothing")
+        engine.completeSeek()                           // the exact seek
+        controller.settle()
+        XCTAssertEqual(engine.seeks.count, 3, "the exact frame is known to be on screen")
+    }
+
+    func testCancelledDragSeekCompletingAfterTheExactSeekChangesNothing() {
+        loaded()
+        controller.show(range: 12...17, playhead: 12, precision: .interactive)
+        controller.settle()
+        engine.completeLatestSeek()                     // the exact seek finishes first
+        engine.completeSeek(finished: false)            // then the superseded drag seek reports late
+        controller.play()
+        XCTAssertEqual(engine.seeks.count, 3, "the exact start is still known to be on screen")
+        XCTAssertEqual(engine.playCount, 1)
+    }
+
+    func testRepeatedDragsAndReleasesAlwaysEndOnTheLatestExactFrame() {
+        loaded()
+        for start in [11.0, 13.0, 12.5] {
+            controller.show(range: start...(start + 5), playhead: start, precision: .interactive)
+            controller.show(range: (start + 0.5)...(start + 5.5), playhead: start + 0.5, precision: .interactive)
+            controller.settle()
+        }
+        // Complete everything still pending, in issue order; only the last exact request may count as shown.
+        while engine.pendingSeekCount > 0 { engine.completeSeek() }
+        XCTAssertEqual(engine.seeks.last!.seconds, 13, accuracy: 1.0 / 600, "the last release's exact frame")
+        XCTAssertEqual(lastTolerance.before, 0)
+        XCTAssertEqual(lastTolerance.after, 0)
+        let seeks = engine.seeks.count
+        controller.play()
+        XCTAssertEqual(engine.seeks.count, seeks, "no extra seek: the exact start is on screen")
+        XCTAssertEqual(engine.playCount, 1)
+    }
+
+    func testPlayRightAfterADragDoesNotWaitForTheDragSeekAndStartsAfterTheExactFrame() {
+        loaded()
+        controller.show(range: 11...16, playhead: 11, precision: .interactive)
+        controller.play()
+        XCTAssertEqual(engine.seeks.count, 3, "the exact start is requested at once")
+        XCTAssertEqual(lastTolerance.after, 0)
+        engine.completeSeek(finished: false)            // cancelled drag seek
+        XCTAssertEqual(engine.playCount, 0, "a cancelled drag seek never starts playback")
+        engine.completeSeek()
+        XCTAssertEqual(engine.playCount, 1, "playback starts on the exact frame")
+    }
+
+    func testAnExactSeekInFlightIsNotInterrupted() {
+        loaded()
+        controller.show(range: 12...17, playhead: 12, precision: .exact)
+        XCTAssertEqual(engine.pendingSeekCount, 1)
+        controller.show(range: 14...19, playhead: 14, precision: .exact)
+        XCTAssertEqual(engine.seeks.count, 2, "the next exact request waits for the exact seek in flight")
+        controller.show(range: 15...20, playhead: 15, precision: .interactive)
+        XCTAssertEqual(engine.seeks.count, 2, "a drag request waits too")
+        engine.completeSeek()
+        XCTAssertEqual(engine.seeks.count, 3)
+        XCTAssertEqual(engine.seeks.last!.seconds, 15, accuracy: 1.0 / 600, "only the latest request is issued next")
+    }
+
+    func testStaleDragSeekFromThePreviousSourceDoesNotAffectTheNewSource() {
+        loaded()
+        controller.show(range: 12...17, playhead: 12, precision: .interactive)
+        controller.load(second, range: 0...5, playhead: 0)
+        controller.play()
+        engine.completeSeek(finished: false)            // the first source's drag seek
+        XCTAssertEqual(engine.playCount, 0)
+        engine.completeSeek()
+        XCTAssertEqual(engine.playCount, 1)
+    }
 }
