@@ -1966,7 +1966,7 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
   - upright 계열(Portrait · Upside-down · Landscape)에서 θ가 **65° 초과**가 되면 Face Up(z < 0) 또는 Face Down(z > 0)이 된다.
   - Face Up / Face Down에서 θ가 **60° 이하**가 되면 upright 계열로 돌아간다.
   - 즉 처음 활성화되는 허용 범위는 수직 기준 60°까지이고, 이미 세워진 상태는 65°를 넘을 때까지 유지된다(5° 히스테리시스). 정확히 60°는 허용, 정확히 65°는 유지다.
-- **화면 평면 안의 방향(φ):** φ = atan2(x, −y), 0°가 upright Portrait(아래쪽 가장자리가 땅을 향함), ±180°가 Upside-down, −90°가 Landscape Left, +90°가 Landscape Right다(UIKit `UIDeviceOrientation`과 같은 이름). 기본 경계는 ±45° / ±135°이며, 현재 확정된 방향은 그 중심에서 **50°를 넘을 때까지** 유지된다(5° 히스테리시스) — 예: Portrait는 |φ| ≤ 50°인 동안 유지되고 Portrait로 들어오려면 |φ| ≤ 45°여야 한다.
+- **화면 평면 안의 방향(φ):** φ = atan2(x, −y), 0°가 upright Portrait(아래쪽 가장자리가 땅을 향함), ±180°가 Upside-down, −90°가 Landscape Left, +90°가 Landscape Right다(UIKit `UIDeviceOrientation`과 같은 이름). 기본 경계는 ±45° / ±135°이며, 현재 확정된 방향은 그 중심에서 **50°를 넘을 때까지** 유지된다(5° 히스테리시스) — 예: Portrait는 |φ| ≤ 50°인 동안 유지되고, Landscape Left에서 Portrait로 바뀌는 것은 φ가 −40°를 넘을 때(경계 −45°에서 5° 더 간 지점)다; 확정된 방향이 없거나 누운 상태에서 세울 때는 기본 경계 ±45° / ±135°로 가장 가까운 방향을 고른다.
 - **안정화:** 분류가 바뀌면 즉시 Unstable(Shutter 비활성)이 되고, 같은 분류가 **0.15초** 유지되면 확정한다(기존 0.15초 그대로). 경계 근처의 흔들림은 히스테리시스와 안정화로 깜빡이지 않는다.
 - **유효하지 않은 측정:** 값이 유한하지 않거나 |g|가 0.5–1.5 g 밖이면 그 측정은 버린다.
 - **대체(기존 방식):** Device Motion을 쓸 수 없거나, 시작 후 **0.5초** 안에 유효한 측정이 없거나, 측정 중 유효한 값이 **1초** 넘게 끊기면 그 Camera 화면 방문 동안은 기존 UIKit 기기 방향 판정으로 바꾼다(위 Amendment의 규칙과 전환 예외 그대로). 측정이 다시 시작될 때(Camera 재진입 · Foreground 복귀)는 중력 판정부터 다시 시도한다.
