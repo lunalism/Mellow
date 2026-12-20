@@ -5554,6 +5554,7 @@ ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고
 
 - iPhone 12 실기기 검증(실제 긴 여행 영상, 4K / HDR / 가변 Frame Rate 원본, Filmstrip 반응, 저장 공간)은 아직 하지 않았다.
 - 2026-12-18: 깨끗한 설치 뒤 소유자 여행 영상(HEVC Main 10 HLG, 가변 Frame Rate)으로 시작한 C3에서 Filmstrip 빈 칸과 재생 반응 지연이 발견되어 C3를 멈췄다; 원인 수정과 DEBUG 측정은 구현되었고 기기 측정 · 확인이 남았다(ROADMAP).
+- 2026-12-20: iPhone 12 Release에서 구간 화면 열기 · 이동 · 손을 뗀 뒤 미리보기 반응 · 재생 · 취소를 소유자가 확인했다(구간 화면이 저절로 닫히던 결함 수정 `c414953`, 정확한 Frame 우선 `2f3d1a7`). 소유자 결정: 현재 구간 미리보기 반응은 V1에서 받아들이며 추가 최적화는 하지 않는다. 고른 구간 가져오기 확정, 가져온 구간의 소리, 4K 긴 원본, 저장 공간은 아직 기기에서 확인하지 않았다(ROADMAP).
 
 # ADR-059 — Three-Stage Video Editing, Sound Editing and Final Review Workflow
 
