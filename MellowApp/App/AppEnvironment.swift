@@ -114,7 +114,9 @@ final class AppEnvironment {
         #if targetEnvironment(simulator)
         if arguments.contains("-uiTestCamera") {
             // A definite landscape posture is the only state that presents "Rotate your iPhone".
+            // A flat reading keeps the shutter disabled and presents "Hold your iPhone upright" (ADR-033 Revision 1).
             let posture: CameraDeviceOrientation = arguments.contains("-cameraMismatch") ? .landscapeLeft :
+                arguments.contains("-cameraFlat") ? .faceUp :
                 (projectOrientation == .portrait9x16 ? .portrait : .landscapeLeft)
             return CameraModel(
                 projectOrientation: projectOrientation,
@@ -129,7 +131,7 @@ final class AppEnvironment {
         return CameraModel(
             projectOrientation: projectOrientation,
             service: cameraService,
-            orientation: DeviceCameraOrientationSource(),
+            orientation: GravityCameraOrientationSource(),
             recording: recording,
             microphone: microphone,
             durationPreference: UserDefaultsCameraDurationPreference()

@@ -1395,6 +1395,23 @@
         }
       }
     },
+    "Hold your iPhone upright": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold your iPhone upright"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone을 세워 주세요"
+          }
+        }
+      }
+    },
     "Rotate your iPhone": {
       "extractionState": "manual",
       "localizations": {

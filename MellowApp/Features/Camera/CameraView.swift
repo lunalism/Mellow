@@ -80,6 +80,8 @@ struct CameraView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
     @State private var pinchBase: Double?
+    /// Shown once the shutter has stayed disabled for an unconfirmed upright posture (ADR-033 Revision 1).
+    @State private var postureHintVisible = false
     @GestureState private var pinching = false
 
     init(context: CameraCaptureContext, model: CameraModel, showProjects: (() -> Void)? = nil) {
@@ -102,6 +104,11 @@ struct CameraView: View {
             .onDisappear { model.leave() }
             .onChange(of: scenePhase) { _, value in model.setActive(value == .active) }
             .onChange(of: pinching) { _, value in if !value { pinchBase = nil } }
+            .task(id: model.postureHoldsShutter) {
+                guard model.postureHoldsShutter else { postureHintVisible = false; return }
+                do { try await Task.sleep(for: CameraModel.postureHintDelay) } catch { return }
+                postureHintVisible = model.postureHoldsShutter
+            }
     }
 
     @ViewBuilder private var surface: some View {
@@ -297,6 +304,10 @@ struct CameraView: View {
                 .accessibilityIdentifier("cameraMismatch")
         case .permissionPending, .preparing:
             ProgressView().tint(.white).accessibilityLabel(L("Preparing camera"))
+        case .ready where postureHintVisible:
+            Text(L("Hold your iPhone upright")).font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.black.opacity(0.6)).clipShape(Capsule())
+                .accessibilityIdentifier("cameraHoldUpright")
         case .recording, .ready, .inactive: EmptyView()
         }
     }

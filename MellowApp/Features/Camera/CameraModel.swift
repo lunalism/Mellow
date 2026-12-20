@@ -232,6 +232,10 @@ final class CameraModel {
         return nil
     }
     var canStartRecording: Bool { recordingStartPosture?.matches(projectOrientation) == true }
+    /// The camera is ready but the shutter is disabled only because upright Portrait is not confirmed (face up / down,
+    /// unknown or settling). After `postureHintDelay` the screen says "Hold your iPhone upright" (ADR-033 Revision 1).
+    var postureHoldsShutter: Bool { isPortraitProject && readiness == .ready && !canStartRecording }
+    nonisolated static let postureHintDelay: Duration = .milliseconds(600)
     var canFlip: Bool { visible && active && sessionState.isRunning && sessionState.canSwitch && !recording.isActive }
     var canZoom: Bool { visible && active && sessionState.isRunning && sessionState.position == .rear }
     var isPortraitProject: Bool { projectOrientation == .portrait9x16 }
