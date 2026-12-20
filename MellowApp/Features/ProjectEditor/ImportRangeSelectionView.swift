@@ -54,10 +54,12 @@ struct ImportRangeSelectionView: View {
         .onChange(of: scenePhase) { _, phase in if phase != .active { preview.pause() } }
         .onChange(of: thumbnailActivity, initial: true) { _, activity in thumbnails.setActivity(activity) }
         .onDisappear {
+            // Only this view's player and filmstrip are released. The view may be torn down and rebuilt while the
+            // range step stays presented (the Photos picker's closing animation can recreate the cover's content), so
+            // disappearing is not `취소`: the session ends only through its own buttons, the cover's dismissal
+            // (`ImportRangeSelectionCover`) or the originating route going away (the presenting model).
             preview.suspend()
             thumbnails.reset()
-            // Gone without `완료` / `취소` (the presenting screen went away): nothing is imported.
-            session.cancel()
         }
     }
 
