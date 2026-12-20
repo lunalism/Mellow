@@ -5085,6 +5085,30 @@ final class MellowUITests: XCTestCase {
     }
 
     @MainActor
+    func testFlatPostureExplainsTheDisabledShutter() throws {
+        let app = cameraTestApp(["-cameraFlat"])
+        launchToCamera(app)
+        XCTAssertTrue(app.staticTexts["cameraHoldUpright"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["cameraMismatch"].exists)
+        XCTAssertFalse(app.buttons["cameraShutter"].isEnabled)
+        XCTAssertTrue(app.buttons["cameraSwitch"].isEnabled)
+        try auditAndCapture(app, name: "Hold Your iPhone Upright")
+    }
+
+    @MainActor
+    func testUprightPostureShowsNoPostureHint() throws {
+        let app = cameraTestApp([])
+        launchToCamera(app)
+        let shutter = app.buttons["cameraShutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: shutter)
+        waitForExpectations(timeout: 5)
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["cameraHoldUpright"].exists)
+        XCTAssertFalse(app.staticTexts["cameraMismatch"].exists)
+    }
+
+    @MainActor
     func testCameraDeniedRestrictedAndFailureStates() throws {
         for argument in ["-cameraDenied", "-cameraRestricted", "-cameraFailure"] {
             let app = cameraTestApp([argument])

@@ -556,3 +556,285 @@ final class CameraModelTests: XCTestCase {
         XCTAssertTrue(service.calls.isEmpty, "duration changes must never reach the camera service")
     }
 }
+
+// MARK: - Gravity posture (ADR-033 Revision 1, 2026-12-20)
+
+@MainActor
+private final class FakeGravityProvider: GravitySampleProvider {
+    var isAvailable = true
+    private(set) var starts = 0
+    private(set) var stops = 0
+    private var handler: (@MainActor (GravityVector?) -> Void)?
+    var isRunning: Bool { handler != nil }
+    func start(_ handler: @escaping @MainActor (GravityVector?) -> Void) { starts += 1; self.handler = handler }
+    func stop() { stops += 1; handler = nil }
+    func send(_ sample: GravityVector?) { handler?(sample) }
+}
+
+@MainActor
+private final class RecordingFallbackSource: CameraOrientationSource {
+    var current: CameraDeviceOrientation = .unknown
+    private(set) var starts = 0
+    private(set) var stops = 0
+    private var update: (@MainActor (CameraDeviceOrientation) -> Void)?
+    func start(_ update: @escaping @MainActor (CameraDeviceOrientation) -> Void) { starts += 1; self.update = update }
+    func stop() { stops += 1; update = nil }
+    func send(_ value: CameraDeviceOrientation) { current = value; update?(value) }
+}
+
+/// Gravity for a screen tilted back `tilt`° from vertical (toward face up; negative tilts toward face down),
+/// with its bottom edge rotated `direction`° in the screen plane (0° upright Portrait, −90° Landscape Left).
+private func gravity(tilt: Double, direction: Double = 0, magnitude: Double = 1) -> GravityVector {
+    let t = tilt * .pi / 180, d = direction * .pi / 180
+    let inPlane = cos(t) * magnitude
+    return GravityVector(x: inPlane * sin(d), y: -inPlane * cos(d), z: -sin(t) * magnitude)
+}
+
+final class GravityPostureClassifierTests: XCTestCase {
+    private func classify(_ g: GravityVector, _ current: CameraDeviceOrientation? = nil) -> CameraDeviceOrientation? {
+        GravityPostureClassifier.classify(g, current: current)
+    }
+
+    func testTiltBoundariesFromAnUnconfirmedStart() {
+        for tilt in [0.0, 30, 55, 60, 62, 65] { XCTAssertEqual(classify(gravity(tilt: tilt)), .portrait, "\(tilt)°") }
+        for tilt in [65.5, 66, 89, 90] { XCTAssertEqual(classify(gravity(tilt: tilt)), .faceUp, "\(tilt)°") }
+        for tilt in [-66.0, -89] { XCTAssertEqual(classify(gravity(tilt: tilt)), .faceDown, "\(tilt)°") }
+    }
+
+    func testTiltHysteresisKeepsUprightUntil65AndFlatUntil60() {
+        XCTAssertEqual(classify(gravity(tilt: 65), .portrait), .portrait, "exactly 65° keeps upright")
+        XCTAssertEqual(classify(gravity(tilt: 65.5), .portrait), .faceUp)
+        XCTAssertEqual(classify(gravity(tilt: 62), .faceUp), .faceUp, "flat stays flat above 60°")
+        XCTAssertEqual(classify(gravity(tilt: 60.5), .faceUp), .faceUp)
+        XCTAssertEqual(classify(gravity(tilt: 60), .faceUp), .portrait, "exactly 60° is upright again")
+        XCTAssertEqual(classify(gravity(tilt: -62), .faceDown), .faceDown)
+        XCTAssertEqual(classify(gravity(tilt: -55), .faceDown), .portrait)
+    }
+
+    func testInPlaneDirectionsAndHysteresis() {
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 44)), .portrait)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 46)), .landscapeRight)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: -60)), .landscapeLeft)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 180)), .portraitUpsideDown)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: -140)), .portraitUpsideDown)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 49), .portrait), .portrait, "kept within 50°")
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 50), .portrait), .portrait)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 51), .portrait), .landscapeRight)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: -40), .landscapeLeft), .landscapeLeft, "Landscape Left is kept within 50° of −90°")
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: -39), .landscapeLeft), .portrait, "the switch happens 5° past the 45° boundary")
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 134), .landscapeRight), .landscapeRight)
+        XCTAssertEqual(classify(gravity(tilt: 10, direction: 141), .landscapeRight), .portraitUpsideDown)
+        // A landscape phone tilted back keeps its in-plane direction until it is flat.
+        XCTAssertEqual(classify(gravity(tilt: 64, direction: -90), .landscapeLeft), .landscapeLeft)
+    }
+
+    func testInvalidSamplesAreRejected() {
+        XCTAssertNil(classify(GravityVector(x: .nan, y: -1, z: 0)))
+        XCTAssertNil(classify(GravityVector(x: 0, y: -.infinity, z: 0)))
+        XCTAssertNil(classify(gravity(tilt: 0, magnitude: 0.2)))
+        XCTAssertNil(classify(gravity(tilt: 0, magnitude: 2)))
+        XCTAssertNil(classify(GravityVector(x: 0, y: 0, z: 0)))
+        XCTAssertEqual(classify(gravity(tilt: 0, magnitude: 0.9)), .portrait)
+    }
+}
+
+@MainActor
+final class GravityCameraOrientationSourceTests: XCTestCase {
+    private func make(settle: Duration = .milliseconds(40), startup: Duration = .milliseconds(150), dropout: Duration = .milliseconds(250))
+        -> (GravityCameraOrientationSource, FakeGravityProvider, RecordingFallbackSource) {
+        let provider = FakeGravityProvider(), fallback = RecordingFallbackSource()
+        let source = GravityCameraOrientationSource(provider: provider, fallback: fallback, settleInterval: settle,
+                                                     startupTimeout: startup, dropoutTimeout: dropout)
+        return (source, provider, fallback)
+    }
+
+    private func wait(until predicate: () -> Bool, attempts: Int = 400) async {
+        for _ in 0..<attempts where !predicate() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    func testStationaryUprightPhoneIsConfirmedWithoutMoving() async {
+        let (source, provider, fallback) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        XCTAssertTrue(provider.isRunning)
+        for _ in 0..<5 { provider.send(gravity(tilt: 20)) }   // a stand: the same sample again and again
+        await wait { reports.last == .portrait }
+        XCTAssertEqual(reports, [.unstable, .portrait])
+        XCTAssertEqual(source.current, .portrait)
+        for _ in 0..<5 { provider.send(gravity(tilt: 21)) }
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .portrait], "unchanged samples report nothing more")
+        XCTAssertEqual(fallback.starts, 0)
+        source.stop()
+    }
+
+    func testSamplesInsideTheHysteresisBandNeverChangeTheReport() async {
+        let (source, provider, _) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 58))
+        await wait { reports.last == .portrait }
+        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 64.5 : 59)) }
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .portrait], "tilt jitter between 59° and 64.5° keeps Portrait")
+        // Once flat, the same jitter keeps it flat.
+        provider.send(gravity(tilt: 70))
+        await wait { reports.last == .faceUp }
+        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 64.5 : 61)) }
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .portrait, .unstable, .faceUp])
+        source.stop()
+    }
+
+    func testABriefChangeThatReturnsBeforeSettlingRestoresTheConfirmedPosture() async {
+        let (source, provider, _) = make(settle: .milliseconds(200))
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 0))
+        await wait { reports.last == .portrait }
+        provider.send(gravity(tilt: 10, direction: -90))
+        XCTAssertEqual(reports.last, .unstable)
+        provider.send(gravity(tilt: 0))
+        XCTAssertEqual(reports.last, .portrait)
+        try? await Task.sleep(for: .milliseconds(260))
+        XCTAssertEqual(reports, [.unstable, .portrait, .unstable, .portrait], "the cancelled change is never confirmed")
+        source.stop()
+    }
+
+    func testUnavailableMotionUsesTheFallbackAtOnce() {
+        let (source, provider, fallback) = make()
+        provider.isAvailable = false
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        XCTAssertEqual(provider.starts, 0)
+        XCTAssertEqual(fallback.starts, 1)
+        XCTAssertTrue(source.isUsingFallback)
+        fallback.send(.portrait)
+        XCTAssertEqual(reports, [.portrait])
+        XCTAssertEqual(source.current, .portrait)
+        source.stop()
+        XCTAssertEqual(fallback.stops, 1)
+    }
+
+    func testNoValidSampleBeforeTheStartupTimeoutUsesTheFallback() async {
+        let (source, provider, fallback) = make()
+        source.start { _ in }
+        provider.send(nil)                                   // failed sample
+        provider.send(GravityVector(x: .nan, y: -1, z: 0))   // invalid sample
+        await wait { fallback.starts == 1 }
+        XCTAssertTrue(source.isUsingFallback)
+        XCTAssertFalse(provider.isRunning, "motion updates stop when the fallback takes over")
+        source.stop()
+        XCTAssertEqual(fallback.stops, 1)
+    }
+
+    func testAnInterruptedSampleStreamUsesTheFallback() async {
+        let (source, provider, fallback) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 0))
+        await wait { reports.last == .portrait }
+        XCTAssertEqual(fallback.starts, 0)
+        await wait { fallback.starts == 1 }                  // no more samples
+        XCTAssertTrue(source.isUsingFallback)
+        fallback.send(.faceUp)
+        XCTAssertEqual(reports.last, .faceUp)
+        source.stop()
+    }
+
+    func testStopEndsMeasurementAndARestartTriesGravityAgain() async {
+        let (source, provider, fallback) = make()
+        provider.isAvailable = false
+        source.start { _ in }
+        XCTAssertTrue(source.isUsingFallback)
+        source.stop()
+        provider.isAvailable = true
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        XCTAssertFalse(source.isUsingFallback)
+        XCTAssertEqual(provider.starts, 1)
+        XCTAssertEqual(source.current, .unknown, "a restart reports nothing until a sample settles")
+        source.start { _ in XCTFail("a second start while running is ignored") }
+        XCTAssertEqual(provider.starts, 1)
+        provider.send(gravity(tilt: 0))
+        await wait { reports.last == .portrait }
+        source.stop()
+        XCTAssertFalse(provider.isRunning)
+        provider.send(gravity(tilt: 80))
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .portrait], "nothing is reported after stop")
+        XCTAssertEqual(fallback.starts, 1)
+    }
+
+    // MARK: Camera model with the gravity source
+
+    private func model(_ provider: FakeGravityProvider, service: FakeCameraCaptureService? = nil) -> CameraModel {
+        let service = service ?? FakeCameraCaptureService()
+        let source = GravityCameraOrientationSource(provider: provider, fallback: RecordingFallbackSource(),
+                                                    settleInterval: .milliseconds(40), startupTimeout: .seconds(5), dropoutTimeout: .seconds(5))
+        let recording = RecordingCoordinator(
+            service: service,
+            staging: RecordingStagingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("GravityPosture-\(UUID().uuidString)")),
+            photos: FakePhotosLibrarySaver(),
+            inspector: FakeRecordingMediaInspector(),
+            thumbnails: FakeRecordingThumbnailGenerator(),
+            haptics: FakeCompletionHaptic(),
+            backgroundTasks: ImmediateBackgroundTaskRunner()
+        )
+        return CameraModel(projectOrientation: .portrait9x16, service: service, orientation: source,
+                           recording: recording, microphone: FakeMicrophoneAuthorization())
+    }
+
+    func testAStandLaunchEnablesTheShutterAndFlatOrSidewaysDoNot() async {
+        let provider = FakeGravityProvider(), service = FakeCameraCaptureService()
+        let camera = model(provider, service: service)
+        camera.enter(active: true); await camera.waitForLifecycle()
+        camera.updateInterface(.portrait)
+        XCTAssertFalse(camera.shutterEnabled, "nothing confirmed yet")
+        XCTAssertTrue(camera.postureHoldsShutter)
+        provider.send(gravity(tilt: 25))
+        await wait { camera.shutterEnabled }
+        XCTAssertTrue(camera.shutterEnabled, "a stationary stand is confirmed from its first sample")
+        XCTAssertFalse(camera.postureHoldsShutter)
+
+        provider.send(gravity(tilt: 80))
+        await wait { camera.deviceOrientation == .faceUp }
+        XCTAssertFalse(camera.shutterEnabled)
+        XCTAssertEqual(camera.readiness, .ready, "flat is not a Rotate mismatch")
+        XCTAssertTrue(camera.postureHoldsShutter, "flat presents Hold your iPhone upright")
+
+        provider.send(gravity(tilt: 10, direction: -90))
+        await wait { camera.deviceOrientation == .landscapeLeft }
+        XCTAssertEqual(camera.readiness, .mismatch)
+        XCTAssertFalse(camera.postureHoldsShutter, "sideways presents Rotate your iPhone instead")
+
+        provider.send(gravity(tilt: 10, direction: 180))
+        await wait { camera.deviceOrientation == .portraitUpsideDown }
+        XCTAssertEqual(camera.readiness, .mismatch)
+        XCTAssertFalse(camera.shutterEnabled)
+
+        provider.send(gravity(tilt: 5))
+        await wait { camera.shutterEnabled }
+        await camera.flip()
+        XCTAssertTrue(camera.shutterEnabled, "switching cameras does not change the posture decision")
+        await camera.shutterTapped()
+        XCTAssertEqual(service.calls.last, "startRecording")
+        camera.leave(); await camera.waitForLifecycle()
+    }
+
+    func testMeasurementRunsOnlyWhileTheCameraScreenIsVisibleAndActive() async {
+        let provider = FakeGravityProvider()
+        let camera = model(provider)
+        camera.enter(active: true); await camera.waitForLifecycle()
+        XCTAssertTrue(provider.isRunning)
+        camera.setActive(false); await camera.waitForLifecycle()
+        XCTAssertFalse(provider.isRunning, "background / inactive stops measurement")
+        camera.setActive(true); await camera.waitForLifecycle()
+        XCTAssertTrue(provider.isRunning, "foreground restarts it")
+        camera.leave(); await camera.waitForLifecycle()
+        XCTAssertFalse(provider.isRunning, "leaving the Camera screen stops it")
+        camera.enter(active: true); await camera.waitForLifecycle()
+        XCTAssertTrue(provider.isRunning, "returning from Projects restarts it")
+        camera.leave(); await camera.waitForLifecycle()
+    }
+}
