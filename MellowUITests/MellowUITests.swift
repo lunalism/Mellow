@@ -4568,6 +4568,38 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// The range step stays open until the user leaves it (regression: a recreated range view cancelled the whole
+    /// selection on iPhone 12). From the Editor's + and from Projects it is still open after 5 s, the preview plays
+    /// again, and only `취소` closes it with nothing imported.
+    @MainActor
+    func testRangeStepStaysOpenUntilCancel() throws {
+        let editor = legacyRecentApp(addArguments("longMixed"))
+        editor.launch()
+        XCTAssertTrue(editor.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(editor.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        editor.buttons["addClips"].tap()
+        XCTAssertTrue(editor.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(editor.buttons["rangeConfirm"].exists, "still open after 5 s")
+        XCTAssertEqual(editor.staticTexts["rangeProgress"].label, "긴 영상 1 / 2")
+        editor.buttons["rangeCancel"].tap()
+        XCTAssertTrue(editor.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(editor.otherElements["projectEditor"].exists)
+        XCTAssertFalse(editor.buttons["editorClip-4"].exists, "nothing imported")
+        editor.terminate()
+
+        let projects = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=tooLong"])
+        projects.launch()
+        XCTAssertTrue(projects.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        projects.buttons["startNewProject"].tap()
+        XCTAssertTrue(projects.buttons["rangeConfirm"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(projects.buttons["rangeConfirm"].exists, "still open after 5 s")
+        projects.buttons["rangeCancel"].tap()
+        XCTAssertTrue(projects.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(projects.buttons["loadExistingProject"].isEnabled, "no Project created")
+    }
+
     /// ADR-058 mixed batch (30 s + 4 s + 126 s): only the two long videos are asked about (`긴 영상 k / 2`), `이전` keeps
     /// the earlier draft, and the three Clips arrive in picker order as one history entry.
     @MainActor

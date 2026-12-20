@@ -1,5 +1,8 @@
+import AVFoundation
 import Foundation
 import SwiftData
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Mellow
 
@@ -248,6 +251,71 @@ final class EditorImportFlowTests: XCTestCase {
         XCTAssertFalse(model.isCommittingMutation)
         let calls = await normalizer.calls
         XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
+    /// The range step's view can be torn down and rebuilt while it is presented (observed on iPhone 12: the Photos
+    /// picker's closing animation re-attaches the picker and SwiftUI recreates the cover's content). A recreated view
+    /// is not a `취소`: the selection, its copied source and the editor's wait must survive any number of recreations.
+    func testRangeStepSurvivesRepeatedViewRecreation() async throws {
+        let base = try seed()
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 8)])
+        let run = Task { await model.addClips() }
+        let step = try await rangeStep(model)
+        let source = step.current.candidate.url
+        let host = RangeStepViewHost()
+        for _ in 0..<3 {
+            await host.present(step)
+            await host.tearDown()
+        }
+        XCTAssertNil(step.outcome, "a recreated view does not cancel the selection")
+        XCTAssertTrue(model.rangeSelection === step, "the same session stays presented")
+        XCTAssertTrue(model.isCommittingMutation, "the editor still waits for the range step")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "the copied source stays in the workspace")
+        XCTAssertEqual(workspaceCount(), 1)
+        let playable = await RangeStepViewHost.reachesReadyToPlay(source)
+        XCTAssertTrue(playable, "a rebuilt preview can load the source again")
+        // The rebuilt view keeps working, and `취소` still ends everything.
+        await host.present(step)
+        step.cancel()
+        await host.tearDown()
+        _ = await run.value
+        XCTAssertEqual(model.project, base)
+        XCTAssertEqual(try persisted(base.id), base)
+        XCTAssertFalse(model.isCommittingMutation)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path), "cancel removes the copied source")
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
+    /// The system dismissing the cover (binding set to nil) still cancels and cleans up.
+    func testRangeStepSystemDismissalCancelsAndCleansUp() async throws {
+        let base = try seed()
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 7)])
+        let run = Task { await model.addClips() }
+        let step = try await rangeStep(model)
+        model.rangeSelectionDismissed()
+        _ = await run.value
+        XCTAssertEqual(step.outcome, .cancelled)
+        XCTAssertNil(model.rangeSelection)
+        XCTAssertEqual(model.project, base)
+        XCTAssertFalse(model.isCommittingMutation)
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
+    /// Leaving the editor during the range step cancels it through the route lifecycle (not through the view).
+    func testRouteRemovalDuringRangeStepCancelsAndCleansUp() async throws {
+        let base = try seed()
+        let model = makeModel(base, fixtures: [try await fixture("long", seconds: 7)])
+        let run = Task { await model.addClips() }
+        let step = try await rangeStep(model)
+        routeLive = false
+        activity.routeRemoved(projectID: base.id)
+        _ = await run.value
+        await activity.waitUntilIdle(projectID: base.id)
+        XCTAssertEqual(step.outcome, .cancelled)
+        XCTAssertNil(model.rangeSelection)
+        XCTAssertEqual(try persisted(base.id), base)
+        XCTAssertFalse(model.isCommittingMutation)
         XCTAssertEqual(workspaceCount(), 0)
     }
 
@@ -790,5 +858,50 @@ private final class ParkingSelector: ProjectMediaSelecting {
     func cancelPendingSelection() {
         continuation?.resume(returning: .cancelled)
         continuation = nil
+    }
+}
+
+/// Hosts the real `ImportRangeSelectionView` in a window of the test host and removes it again, so its `onAppear` /
+/// `onDisappear` run exactly as when SwiftUI recreates a presented cover's content. Each `present` builds a NEW view
+/// (fresh `@State` preview and filmstrip), as a recreation does.
+@MainActor
+final class RangeStepViewHost {
+    private var window: UIWindow?
+
+    func present(_ session: ImportRangeSelectionSession) async {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = UIHostingController(rootView: ImportRangeSelectionView(session: session))
+        window.makeKeyAndVisible()
+        self.window = window
+        await settle()
+    }
+
+    func tearDown() async {
+        guard let window else { return }
+        window.rootViewController = nil
+        window.isHidden = true
+        self.window = nil
+        await settle()
+    }
+
+    private func settle() async {
+        for _ in 0..<5 {
+            CATransaction.flush()
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+    }
+
+    static func reachesReadyToPlay(_ url: URL, timeout: Duration = .seconds(10)) async -> Bool {
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        let clock = ContinuousClock(), deadline = clock.now + timeout
+        while clock.now < deadline {
+            if item.status == .readyToPlay { return true }
+            if item.status == .failed { return false }
+            try? await clock.sleep(for: .milliseconds(20))
+        }
+        _ = player
+        return item.status == .readyToPlay
     }
 }

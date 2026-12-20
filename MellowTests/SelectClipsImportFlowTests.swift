@@ -159,6 +159,41 @@ final class SelectClipsImportFlowTests: XCTestCase {
         XCTAssertTrue(try savedProjects().isEmpty)
     }
 
+    /// Projects-screen counterpart of the editor's recreation test: a recreated range view is not a `취소`.
+    func testRangeStepSurvivesRepeatedViewRecreation() async throws {
+        let model = makeModel([try await fixture("long", seconds: 6)])
+        let run = Task { await model.runSelectClips(.fresh) }
+        let step = try await rangeStep(model)
+        let source = step.current.candidate.url
+        let host = RangeStepViewHost()
+        for _ in 0..<3 {
+            await host.present(step)
+            await host.tearDown()
+        }
+        XCTAssertNil(step.outcome, "a recreated view does not cancel the selection")
+        XCTAssertTrue(model.rangeSelection === step)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "the copied source stays in the workspace")
+        let playable = await RangeStepViewHost.reachesReadyToPlay(source)
+        XCTAssertTrue(playable, "a rebuilt preview can load the source again")
+        step.cancel()
+        await run.value
+        XCTAssertTrue(try savedProjects().isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path), "cancel removes the copied source")
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
+    func testRangeStepSystemDismissalCreatesNothing() async throws {
+        let model = makeModel([try await fixture("long", seconds: 6)])
+        let run = Task { await model.runSelectClips(.fresh) }
+        let step = try await rangeStep(model)
+        model.rangeSelectionDismissed()
+        await run.value
+        XCTAssertEqual(step.outcome, .cancelled)
+        XCTAssertNil(model.rangeSelection)
+        XCTAssertTrue(try savedProjects().isEmpty)
+        XCTAssertEqual(workspaceCount(), 0)
+    }
+
     func testRouteRemovalDuringRangeStepCreatesNothing() async throws {
         let model = makeModel([try await fixture("long", seconds: 6)])
         let run = Task { await model.runSelectClips(.fresh) }
