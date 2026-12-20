@@ -1958,7 +1958,7 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
 - 진행 중인 Recording에는 적용하지 않는다(Clip의 Portrait는 시작 시 고정된다). Preview / Readiness 표시(ADR-032 Phase 3 Gate: Definite 자세만 `Rotate your iPhone` 표시)는 바뀌지 않으며, Shutter가 이 규칙으로 비활성일 때 별도 안내 문구는 추가하지 않았다.
 - 구현: `CameraModel.recordingStartPosture` / `canStartRecording`, 전환 예외는 `beginOrientationTransition` / `endOrientationTransition`. Simulator Unit Test만 실행했으며 iPhone 12 확인은 하지 않았다 — 특히 가만히 둔 기기에서 보고 재시작 뒤 Unknown이 1초 넘게 이어지면 Shutter는 기기를 움직일 때까지 비활성으로 보인다.
 
-**Revision 1 (2026-12-20, 소유자 승인 — 고정된 기기의 자세 판정: 중력 방향):** 위 Amendment의 "확인된 물리적 upright Portrait"를 무엇으로 확인하는지만 바꾼다; Shutter 정책의 나머지는 그대로다.
+**Amendment 2 (2026-12-20, 소유자 승인 — 고정된 기기의 자세 판정: 중력 방향):** 위 Amendment의 "확인된 물리적 upright Portrait"를 무엇으로 확인하는지만 바꾼다; Shutter 정책의 나머지는 그대로다. (명칭 정정: 이 개정의 Commit 메시지와 Code 주석은 "ADR-033 Revision 1 (2026-12-20)"로 적었지만, ADR-033에는 이미 다른 Revision 1(2026-10-02, 저장 Project 대체)이 있으므로 이 개정의 정식 이름은 Amendment 2다.)
 
 - **배경(iPhone 14 Pro 실기기, 소유자 확인):** 거치대에 세로로 고정해 움직이지 않은 채 Camera를 열면 UIKit 기기 방향이 Unknown에 머물러 Shutter가 안내 없이 비활성으로 남았고, 기기를 살짝 흔들자 즉시 활성화되었다(가로로 돌리면 `Rotate your iPhone`은 정상 표시). 위 Amendment가 남겨 둔 위험(가만히 둔 기기)이 실제 사용 장면인 거치대 · 삼각대 촬영을 막는다.
 - **판정 원천:** Camera 화면이 Visible · Active인 동안에만 Core Motion Device Motion의 중력 벡터(기기 좌표계 x · y · z)를 약 20 Hz로 읽는다; 화면을 벗어나거나 Background / Inactive가 되면 측정을 즉시 멈춘다. 움직임 권한 요청은 없다(활동 · 걸음 데이터가 아니다). 정지한 기기도 첫 측정부터 자세가 확정되므로 거치대에서 움직이지 않아도 Shutter가 활성화된다.
@@ -1973,6 +1973,9 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
 - **비활성 이유 안내:** upright Portrait가 확인되지 않아 Shutter가 비활성인 상태(Face Up · Face Down · 확인되지 않음)가 **0.6초** 이어지면 화면 중앙에 `Rotate your iPhone`과 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다. Landscape · Upside-down은 지금처럼 `Rotate your iPhone`이다. 촬영 중에는 어느 안내도 차단 상태로 표시하지 않는다.
 - **변경 없음:** Shutter 활성 상태와 Tap이 같은 판정을 쓰는 규칙, Face Up / Face Down에서 시작 불가, 진행 중 Recording의 Portrait 고정, 전면 Mirroring, 정규화, 최대 Duration · 자동 종료, 전 · 후면 전환(자세 판정은 Camera 방향과 무관).
 - **검증:** 분류 경계(0 · 30 · 55 · 60 · 62 · 65 · 66 · 89°, φ 경계와 히스테리시스), 0.15초 안정화, 대체 조건(사용 불가 · 시작 시간 초과 · 끊김 · 잘못된 값), 화면 이탈 · Background 시 측정 종료, 안내 표시는 Unit Test로; 정지 거치대 최초 실행 · 손에 든 촬영 · 눕힘 · 가로 · 뒤집힘 · 전 · 후면 · 복귀는 iPhone 12와 iPhone 14 Pro 실기기로 확인한다.
+- **구현 · 검증 상태(2026-12-21):** `fix/camera-gravity-posture`에 구현 · Test(Merge 전). Simulator: 전체 Unit Test 1,458개 실패 0(기존 Skip 1); 전체 UI Test 129개 중 128개 통과, 실패한 `testSoundScreenInEnglish`(Sound 화면 선택 Clip 표기, 카메라와 무관)는 같은 Build에서 단독 재실행 3/3 통과 — 간헐 실패로 기록하고 고치지 않았다. 실기기(Release): iPhone 12와 iPhone 14 Pro 모두 거치대에 고정해 움직이지 않은 채 실행 · 전 · 후면 전환 · Background 복귀 · Projects 복귀에서 Shutter가 바로 활성화되었고, 눕힘 · 앞뒤 기울기(60° / 65° 경계와 히스테리시스) · 가로 · 뒤집힘이 기준대로 판정되었다(Test Project · 여행 Project 데이터 무변경).
+- **미해결 추적 항목:** iPhone 14 Pro에서 손에 든 채 활성화된 Shutter를 누른 1회가 녹화를 시작하지 않았고 원인은 확인되지 않았다; 이후 조건별(거치대, 손에 들고 정지 · 움직임, 자세 변경 직후, 이전 촬영 종료 직후, 전 · 후면 전환 직후, 실행 직후) 33회는 모두 시작되었다(조건 측정까지 유효 18회, 조건 측정 무효 12회, 통제되지 않은 초기 시도 3회). 차단 사유를 알 수 있도록 Tap이 녹화를 시작하지 못할 때마다 사유 Code를 Release에서도 남는 System Log에 기록한다(판정 · 동작 변경 없음); 이 Log와 함께 하는 실기기 재현 시도가 남아 있다. 상태: **Needs Device Test**.
+- **별도 제품 정책 항목(미결정):** Face Up / Face Down(위에서 내려다보거나 위를 올려다보는 구도)에서 촬영을 막는 기존 V1 정책은 이 개정으로 바꾸지 않았다; 완화 여부는 별도 정책 변경으로 다룬다.
 
 ### Orientation During Active Recording — Resolved 2026-09-14
 
