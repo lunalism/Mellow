@@ -2866,6 +2866,8 @@ iPhone 12에서 다음을 검증한다.
 - Clip Boundary에 Automatic Video / Audio Transition이 없는지 확인
 - 30 fps Clip과 24 fps Imported Clip이 섞인 Project의 Clip 경계 재생(30 → 24 fps 전환) — Phase 6 "저조도 Source — 2026-12-14"에서 Preview 재생 미구현으로 미검증 이연(소유자 결정); 기기 Fixture는 기기 검증 Project의 9번째 Clip(`LL-1`, 24 fps)이다
 
+**기기 배정 예외(2026-12-20, 소유자 승인):** V1은 저장 Project를 하나만 두고(ADR-033) iPhone 12의 그 Project는 바꾸지 않으므로, 저장 데이터를 바꾸는 다음 정확성 확인은 iPhone 14 Pro의 별도 Test Project에서 통합 Build로 수행한다 — edited / single-clip Project의 Preview, Front Mirrored Clip, Silent Imported Clip, Preview 중 Project Mutation · Delete, Reorder 뒤 재생, 30 → 24 fps 경계, 사용할 수 없는 Clip. 같은 이유로 Phase 7의 구간 가져오기 확정(ADR-058)과 Phase 6의 Peak Additional Storage · Import 중 Delete도 iPhone 14 Pro에서 확인한다. iPhone 12는 최소 성능 · 품질 기준으로 그대로 남고, iPhone 12 부분은 기존 Project의 변경 없는 재생으로 한정한다. iPhone 14 Pro 결과는 정확성 근거이며 iPhone 12 성능 근거를 대신하지 않는다; 14 Pro의 120 Hz 화면에서 본 30 → 24 fps 경계의 시각 판정은 그 차이를 함께 기록한다.
+
 ### Preview Baseline Measurement Evidence
 
 Phase 8은 Physical iPhone 12에서 Individual Clip Preview, Representative Multiple Clip Project, Trim / Framing / Front Mirroring이 적용된 Edited Project와 Repeated Preview Open / Close를 포함한 재현 가능한 Preview Baseline Measurement Evidence를 남긴다.
