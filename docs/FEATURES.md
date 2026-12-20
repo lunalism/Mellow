@@ -1308,7 +1308,21 @@ Clip 사이에 간단한 Transition을 적용할 수 있는 기능을 검토한�
 
 ---
 
-# 27. Explicitly Out of Scope
+# 27. Future Candidate — User-owned Background Music
+
+## F-FUTURE-005 — Import User-Owned Background Music (V1.1 candidate)
+
+2026-12-20 소유자 기록: 사용자가 가진 DRM 없는 로컬 오디오 파일을 iOS Files Picker로 골라 배경음악으로 쓰는 기능을 V1.1 후보로 검토한다.
+
+배경음악의 믹싱, 음량, Fade, 반복 Crossfade와 Export 동작은 ADR-057의 기존 규칙과 `ProjectAudioMixPlan`을 그대로 재사용하는 것을 전제로 한다.
+
+V1에는 구현하지 않으며 승인된 Phase 9 범위를 바꾸지 않는다; V1의 배경음악은 계속 앱에 포함된 음악 목록뿐이다.
+
+구현 전에 별도 결정이 필요하다: 허용 형식과 길이, 파일을 앱 안에 복사해 보관하는 방식과 저장 공간, DRM 보호 파일의 거부와 안내, 파일을 찾을 수 없을 때의 동작, 권리 안내 문구.
+
+---
+
+# 28. Explicitly Out of Scope
 
 ## Additional MVP Exclusions
 
@@ -1379,7 +1393,7 @@ Mellow 초기 제품은 Mac 또는 Desktop용 영상 편집 시스템을 제공�
 
 ---
 
-# 28. MVP Completion Definition
+# 29. MVP Completion Definition
 
 Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 끝까지 안정적으로 동작할 때 완료된 것으로 판단한다.
 
@@ -1407,7 +1421,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 
 ---
 
-# 29. Confirmed Feature Decisions
+# 30. Confirmed Feature Decisions
 
 현재까지 확정된 기능 결정은 다음과 같다.
 
@@ -1498,7 +1512,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 
 ---
 
-# 30. Open Decisions
+# 31. Open Decisions
 
 다음 항목은 확정된 MVP 결정의 세부사항 또는 향후 검토 사항이며 이미 확정된 MVP 포함·제외 여부를 다시 Open으로 취급하지 않는다.
 
