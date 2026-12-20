@@ -104,6 +104,38 @@ final class RecordingCoordinatorTests: XCTestCase {
         XCTAssertEqual(undetermined.coordinator.phase, .recording)
     }
 
+    // MARK: Start-block diagnostics (log reason only; behaviour unchanged)
+
+    func testEveryRefusedStartRecordsItsReasonAndAnAcceptedStartClearsIt() async {
+        let stopped = await makeHarness(running: false)
+        await stopped.coordinator.record(maximum: .three, posture: .portrait)
+        XCTAssertEqual(stopped.coordinator.lastStartBlock, .sessionNotRunning)
+
+        let sideways = await makeHarness()
+        await sideways.coordinator.record(maximum: .three, posture: .unstable)
+        XCTAssertEqual(sideways.coordinator.lastStartBlock, .postureNotPortrait)
+
+        let denied = await makeHarness(photos: .denied)
+        await denied.coordinator.record(maximum: .three, posture: .portrait)
+        XCTAssertEqual(denied.coordinator.lastStartBlock, .photosAccess)
+        XCTAssertEqual(denied.coordinator.failure, .photosAccess(.denied), "the visible failure is unchanged")
+
+        let failing = await makeHarness()
+        failing.service.startRecordingFails = true
+        await failing.coordinator.record(maximum: .three, posture: .portrait)
+        XCTAssertEqual(failing.coordinator.lastStartBlock, .startFailed)
+        XCTAssertEqual(failing.coordinator.failure, .captureFailed)
+
+        let h = await makeHarness()
+        h.coordinator.noteStartBlocked(.postureUnconfirmed)
+        await startRecording(h)
+        XCTAssertEqual(h.coordinator.phase, .recording)
+        XCTAssertNil(h.coordinator.lastStartBlock, "an accepted start clears the previous reason")
+        await h.coordinator.record(maximum: .three, posture: .portrait)
+        XCTAssertEqual(h.coordinator.lastStartBlock, .coordinatorBusy)
+        XCTAssertEqual(h.service.calls.filter { $0 == "startRecording" }.count, 1, "a refused start never reaches the service")
+    }
+
     // MARK: Stop paths and the 1.0s rule
 
     func testManualStopAtOrAboveOneSecondSavesAndHapticsOnlyAfterPhotosSuccess() async {

@@ -150,18 +150,26 @@ final class CameraModel {
     }
 
     /// Shutter tap: start when idle, request an early stop while recording. No hold-to-record.
+    /// Non-personal state for a refused tap's log line: readiness, raw posture, transition exception, session phase.
+    private var tapDiagnostics: String {
+        "readiness=\(readiness) device=\(deviceOrientation.rawValue) transition=\(transitionPosture != nil) session=\(sessionState.phase)"
+    }
+
     func shutterTapped() async {
         switch recording.phase {
         case .idle:
             // One orientation decision for the enabled state and the tap (ADR-033 amendment 2026-11-24): the
             // posture that enabled the shutter is the one handed to the recording path, so an enabled shutter
             // never refuses silently and a disabled one never starts.
-            guard readiness == .ready, let posture = recordingStartPosture, posture.matches(projectOrientation) else { return }
+            // Each refusal is logged with its reason (diagnostic only; the decision itself is unchanged).
+            guard readiness == .ready else { return recording.noteStartBlocked(.cameraNotReady, tapDiagnostics) }
+            guard let posture = recordingStartPosture else { return recording.noteStartBlocked(.postureUnconfirmed, tapDiagnostics) }
+            guard posture.matches(projectOrientation) else { return recording.noteStartBlocked(.postureMismatch, tapDiagnostics) }
             await recording.record(maximum: selectedDuration, posture: posture)
         case .recording:
             await recording.requestStop(.userRequested)
         case .preparing, .finishing, .savingToPhotos:
-            break
+            recording.noteStartBlocked(.captureBusy, tapDiagnostics)
         }
     }
 

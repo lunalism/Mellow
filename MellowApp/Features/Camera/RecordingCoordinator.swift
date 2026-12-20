@@ -7,6 +7,13 @@ enum RecordingPhase: Equatable, Sendable {
     case idle, preparing, recording, finishing, savingToPhotos
 }
 
+/// Why a shutter tap did not start a recording. Diagnostic only: it is logged (Release included) and kept for tests;
+/// it changes no behaviour. The first four come from `CameraModel.shutterTapped`, the rest from `record`.
+enum RecordingStartBlock: String, Sendable {
+    case cameraNotReady, postureUnconfirmed, postureMismatch, captureBusy
+    case coordinatorBusy, finalizing, postureNotPortrait, sessionNotRunning, photosAccess, storageLow, stagingFailed, startFailed
+}
+
 enum RecordingStopReason: Equatable, Sendable {
     case userRequested, maximumReached, appInactive, captureInterrupted
 }
@@ -118,6 +125,8 @@ final class RecordingCoordinator {
     @ObservationIgnored private var selectedMaximum: TimeInterval = 3
     @ObservationIgnored private var activeURL: URL?
     @ObservationIgnored private var finalizing = false
+    /// The most recent reason a tap did not start a recording; nil after a start was requested (diagnostic, not UI).
+    @ObservationIgnored private(set) var lastStartBlock: RecordingStartBlock?
     @ObservationIgnored private var progressTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
@@ -148,20 +157,26 @@ final class RecordingCoordinator {
     /// reporting-restart transition. A provisional interface-derived Portrait never authorizes recording (ADR-033,
     /// amended 2026-11-24).
     func record(maximum: CameraDuration, posture: CameraDeviceOrientation) async {
-        guard phase == .idle, !finalizing else { return }
-        guard posture == .portrait else { return }
-        guard service.state.isRunning else { return }
+        guard phase == .idle else { return noteStartBlocked(.coordinatorBusy) }
+        guard !finalizing else { return noteStartBlocked(.finalizing) }
+        guard posture == .portrait else { return noteStartBlocked(.postureNotPortrait, "posture=\(posture.rawValue)") }
+        guard service.state.isRunning else { return noteStartBlocked(.sessionNotRunning, "session=\(service.state.phase)") }
         failure = nil
 
         var photosStatus = photos.authorization
         if photosStatus == .notDetermined { photosStatus = await photos.requestAccess() }
-        guard photosStatus == .authorized else { failure = .photosAccess(photosStatus); return }
+        guard photosStatus == .authorized else {
+            failure = .photosAccess(photosStatus)
+            return noteStartBlocked(.photosAccess, "status=\(photosStatus.rawValue)")
+        }
 
         let usable = await staging.usableCapacityBytes()
         guard RecordingPolicy.hasSufficientStorage(usableBytes: usable) else {
             failure = .storageLow
-            return
+            return noteStartBlocked(.storageLow)
         }
+        lastStartBlock = nil
+        MellowLog.recording.notice("Shutter tap accepted: recording start requested")
 
         phase = .preparing
         progress = 0
@@ -170,7 +185,7 @@ final class RecordingCoordinator {
         selectedMaximum = TimeInterval(maximum.rawValue)
         let url: URL
         do { url = try await staging.newRecordingURL() } catch {
-            phase = .idle; failure = .captureFailed; return
+            phase = .idle; failure = .captureFailed; return noteStartBlocked(.stagingFailed)
         }
         activeURL = url
         let started = await service.startRecording(to: url, maximumDuration: selectedMaximum)
@@ -179,7 +194,14 @@ final class RecordingCoordinator {
             activeURL = nil
             phase = .idle
             failure = .captureFailed
+            noteStartBlocked(.startFailed)
         }
+    }
+
+    /// Records why a tap did not start a recording: one public log line with the reason and non-personal state.
+    func noteStartBlocked(_ block: RecordingStartBlock, _ detail: String = "") {
+        lastStartBlock = block
+        MellowLog.recording.notice("Shutter tap blocked: \(block.rawValue, privacy: .public) phase=\(String(describing: self.phase), privacy: .public) \(detail, privacy: .public)")
     }
 
     /// Idempotent: the first accepted reason wins; later requests are no-ops.

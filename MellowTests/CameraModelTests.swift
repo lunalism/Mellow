@@ -291,6 +291,35 @@ final class CameraModelTests: XCTestCase {
         model.leave(); await model.waitForLifecycle()
     }
 
+    // MARK: Refused-tap diagnostics (log reason only; behaviour unchanged)
+
+    func testRefusedShutterTapsRecordTheBlockingCondition() async {
+        let service = FakeCameraCaptureService()
+        let (flat, flatSource) = await ready(service, posture: .faceUp)
+        await flat.shutterTapped()
+        XCTAssertEqual(flat.recording.lastStartBlock, .postureUnconfirmed)
+        flatSource.send(.unstable)
+        await flat.shutterTapped()
+        XCTAssertEqual(flat.recording.lastStartBlock, .postureUnconfirmed, "settling is an unconfirmed posture")
+        flatSource.send(.landscapeLeft)
+        await flat.shutterTapped()
+        XCTAssertEqual(flat.recording.lastStartBlock, .cameraNotReady, "a definite landscape is a Rotate mismatch, not ready")
+        XCTAssertFalse(service.calls.contains("startRecording"))
+        flatSource.send(.portrait)
+        await flat.shutterTapped()
+        XCTAssertNil(flat.recording.lastStartBlock, "the accepted tap clears it")
+        XCTAssertEqual(service.calls.last, "startRecording")
+        if flat.recording.phase == .preparing {
+            await flat.shutterTapped()
+            XCTAssertEqual(flat.recording.lastStartBlock, .captureBusy)
+        }
+        flat.leave(); await flat.waitForLifecycle()
+
+        let (unready, _) = make(FakeCameraCaptureService())
+        await unready.shutterTapped()
+        XCTAssertEqual(unready.recording.lastStartBlock, .cameraNotReady, "the camera screen is not active yet")
+    }
+
     // MARK: Recording-start orientation (ADR-033 amendment 2026-11-24)
 
     /// Leaves the Camera screen and comes back with the restarted source still reporting `.unknown`.
