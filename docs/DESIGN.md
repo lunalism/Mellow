@@ -298,6 +298,8 @@ Face Up, Face Down, Unknown 또는 아직 안정적으로 판단할 수 없는 O
 
 Shutter는 이 판정에 따라 활성 / 비활성으로 표시되고 Tap도 같은 판정을 쓴다: 새로 실행한 직후에는 기기를 세워 물리적 Portrait가 확인될 때 활성화되며, Face Up / Face Down이나 전환 밖의 Unknown 상태에서는 `Rotate your iPhone` 안내 없이 비활성으로 남는다.
 
+ADR-033 Revision 1(2026-12-20)에 따라 자세는 Core Motion 중력 방향으로 판정하므로 거치대에 고정해 움직이지 않은 기기도 바로 Shutter가 활성화되며(수직 기준 60°까지 허용, 65°를 넘으면 누운 상태), upright Portrait가 확인되지 않아 Shutter가 비활성인 상태가 0.6초 이어지면 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다.
+
 Recording을 시작할 수 없는 상태임은 이해 가능해야 하지만 Project Aspect Ratio를 바꾸거나 Camera를 자동 회전시키지 않고 quiet / subtle / content-first Rotate Device Guidance를 제공한다.
 
 정확한 Icon, Wording, Banner / Toast / Overlay 형태, Animation과 위치는 Phase 3 Structural UX Gate에서 결정한다.
