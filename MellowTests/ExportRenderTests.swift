@@ -194,6 +194,22 @@ final class ExportRenderTests: XCTestCase {
         XCTAssertGreaterThan(Self.rms(samples, from: 3.7, to: 4.3), 0.005, "Clip c's tone at 60 %")
     }
 
+    /// ADR-057 Revision 3 through the shared plan: the Project's original sound fades out over the last 300 ms in the
+    /// export (the snapshot keeps `fadesAtProjectEnd`), with the steady level just before the fade.
+    func testClipSoundFadesOutAtTheProjectEnd() async throws {
+        let project = try await standardProject(music: false)
+        let snapshot = try snapshot(project)
+        XCTAssertTrue(snapshot.request.fadesAtProjectEnd, "Export keeps the committed end fade")
+        let artifact = try await service().render(snapshot, progress: { _ in })
+        let samples = try await Self.decodedStereo(AVURLAsset(url: artifact.fileURL))
+        let steady = Self.rms(samples, from: 3.95, to: 4.15)
+        let fading = Self.rms(samples, from: 4.3, to: 4.4)
+        let tail = Self.rms(samples, from: 4.45, to: 4.5)
+        XCTAssertGreaterThan(steady, 0.005)
+        XCTAssertLessThan(fading, steady * 0.75, "into the fade")
+        XCTAssertLessThan(tail, steady * 0.25, "near silence at the end")
+    }
+
     // MARK: Strict inputs
 
     func testMissingClipMediaFailsExplicitlyAndLeavesNothing() async throws {
