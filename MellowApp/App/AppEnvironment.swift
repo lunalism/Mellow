@@ -39,6 +39,8 @@ final class AppEnvironment {
     let clipTrimMedia: any ClipTrimMediaProviding
     /// Active media usage of preview players; deferred cleanup waits on it (ARCHITECTURE §46).
     let previewMediaUsage = PreviewMediaUsageRegistry()
+    /// Phase 9 export results and operation directories (ADR-025 / ADR-060 / ADR-061).
+    let exportArtifacts = ExportArtifactStore()
     /// Production Select-Clips boundary (system Photos picker) hosted by the Projects screen.
     let photosVideoSelector: PhotosVideoSelector
     /// Production Add-Clips picker hosted by the Editor (ADR-037); its own instance so the Projects
@@ -520,7 +522,7 @@ final class AppEnvironment {
     /// meanwhile only waits for the section that is running. `CaptureStaging` is not part of this;
     /// `runStagingRecovery` (Phase 4) owns it.
     private func scheduleStartupMaintenance() {
-        let cleanup = projectCleanup, recovery = projectRecovery
+        let cleanup = projectCleanup, recovery = projectRecovery, exports = exportArtifacts
         Task { @MainActor [weak self] in
             #if DEBUG
             await self?.writeUITestRecoveryFixtures()
@@ -531,6 +533,11 @@ final class AppEnvironment {
             _ = await cleanup.reconcileAll()
             report = report + (await recovery.recoverExplicitlyDeletedProjects())
             report = report + (await recovery.recoverOrphans())
+            // ADR-060: interrupted export operations (force quit) and resolved results; unresolved results are kept.
+            let exportSweep = await exports.sweep()
+            if exportSweep != ExportSweepReport() {
+                MellowLog.app.info("Export sweep incomplete=\(exportSweep.removedIncomplete, privacy: .public) resolved=\(exportSweep.removedResolved, privacy: .public) kept=\(exportSweep.keptUnresolved, privacy: .public)")
+            }
             #if DEBUG
             self?.publishUITestRecoverySummary(report)
             #endif
