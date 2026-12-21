@@ -159,6 +159,65 @@ final class ExportRenderTests: XCTestCase {
         XCTAssertFalse(metadata.contains { $0.commonKey == .commonKeyLocation || $0.commonKey == .commonKeyMake || $0.commonKey == .commonKeyModel })
     }
 
+    /// iPhone 14 Pro device run 2026-12-21 (release-blocking): a 24 fps Clip lost one 1/30 tick in five and stretched
+    /// the keyframe gap past 1 s. Mixed 30 / 24 / 25 fps sources must give exactly one frame per 1/30 tick, every
+    /// timestamp delta exactly 1/30, a keyframe at least every second, captions on every frame of the captioned slower
+    /// Clip (repeated ticks included), and audio covering the whole duration in sync.
+    func testMixedFrameRateSourcesFillEveryThirtiethTick() async throws {
+        try await PreviewMediaFixture.write(.init(width: 180, height: 320, frameDuration600: 20, frames: 60, bgr: (40, 40, 40), audio: true),
+                                            to: scratch.appendingPathComponent("Media/f30.mov"))
+        try await PreviewMediaFixture.write(.init(width: 180, height: 320, frameDuration600: 25, frames: 48, bgr: (40, 40, 40), audio: true),
+                                            to: scratch.appendingPathComponent("Media/f24.mov"))
+        try await PreviewMediaFixture.write(.init(width: 180, height: 320, frameDuration600: 24, frames: 50, bgr: (40, 40, 40), audio: true),
+                                            to: scratch.appendingPathComponent("Media/f25.mov"))
+        let clips = [try clip("f30", source600: 1200, trim600: 1200, order: 0),
+                     try clip("f24", source600: 1200, trim600: 1200, captions: [Self.caption], order: 1),
+                     try clip("f25", source600: 1200, trim600: 1200, order: 2)]
+        let project = try VlogProject(id: projectID, orientation: .portrait9x16, clips: clips)
+        let artifact = try await service().render(snapshot(project), progress: { _ in })
+
+        let asset = AVURLAsset(url: artifact.fileURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let videoTracks = try await asset.loadTracks(withMediaType: .video)
+        let video = try XCTUnwrap(videoTracks.first)
+        let frames = try await Self.videoSamples(asset, track: video)
+        XCTAssertEqual(frames.count, 180, "round(6 s × 30)")
+        XCTAssertTrue(frames.allSatisfy(\.onGrid))
+        let first = frames.first?.index ?? 0
+        XCTAssertEqual(frames.map(\.index), Array(first..<(first + frames.count)), "every PTS delta is exactly 1/30")
+        var sinceKey = 0, longestRun = 0
+        for frame in frames {
+            sinceKey = frame.isSync ? 0 : sinceKey + 1
+            longestRun = max(longestRun, sinceKey)
+        }
+        XCTAssertTrue(frames.first?.isSync ?? false)
+        XCTAssertLessThan(longestRun, 30, "keyframe gap ≤ 1.0 s")
+        let rate = try await video.load(.nominalFrameRate)
+        XCTAssertEqual(rate, 30, accuracy: 0.01)
+
+        // The captioned 24 fps Clip: the caption is on every tick, the repeated ones included; not on its neighbours.
+        let region = ClipCaptionLayout(caption: Self.caption, frameSize: ExportProfile.renderSize).compositingBounds.integral
+        for tick in 60..<72 {
+            let bright = try await Self.brightPixels(asset, at: (Double(tick) + 0.25) / 30, in: region)
+            XCTAssertGreaterThan(bright, 200, "tick \(tick)")
+        }
+        let before = try await Self.brightPixels(asset, at: (59 + 0.25) / 30, in: region)
+        let after = try await Self.brightPixels(asset, at: (120 + 0.25) / 30, in: region)
+        XCTAssertEqual(before, 0)
+        XCTAssertEqual(after, 0)
+
+        // Audio: the whole duration, each Clip's tone in its own span.
+        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+        let audio = try XCTUnwrap(audioTracks.first)
+        let audioRange = try await audio.load(.timeRange)
+        XCTAssertEqual(audioRange.duration.seconds, 6, accuracy: 1.0 / 30)
+        let videoRange = try await video.load(.timeRange)
+        XCTAssertEqual(videoRange.duration.seconds, 6, accuracy: 0.0001)
+        let samples = try await Self.decodedStereo(asset)
+        for (from, to) in [(0.3, 1.7), (2.3, 3.7), (4.3, 5.5)] {
+            XCTAssertGreaterThan(Self.rms(samples, from: from, to: to), 0.01, "tone in \(from)–\(to) s")
+        }
+    }
+
     func testCaptionIsBurnedIntoItsOwnClipOnly() async throws {
         let project = try await standardProject(music: false)
         let artifact = try await service().render(snapshot(project), progress: { _ in })
