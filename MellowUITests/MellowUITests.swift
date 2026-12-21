@@ -1868,7 +1868,7 @@ final class MellowUITests: XCTestCase {
         confirm.buttons["새 프로젝트 만들기"].tap()
         let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
         XCTAssertTrue(warning.waitForExistence(timeout: 5), "an unsaved completed video asks before the Project is replaced")
-        XCTAssertTrue(warning.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '새 프로젝트를 시작하면'")).firstMatch.exists)
+        XCTAssertTrue(warning.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '새 프로젝트를 만들면'")).firstMatch.exists)
         XCTAssertTrue(warning.buttons["버리고 새로 만들기"].exists)
         warning.buttons["취소"].tap()
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
