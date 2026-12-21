@@ -902,7 +902,7 @@ Device Orientation은 Recording Start Eligibility에 사용하는 일시적인 P
 
 Portrait Project는 Portrait Posture에서, Landscape Project는 Landscape Left 또는 Landscape Right에서 새 Recording을 시작할 수 있다. (V1 Capture는 Portrait만 제공하며 Landscape 부분은 Post-V1 복원 계획이다 — ADR-032.)
 
-Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 Orientation은 Recording Start에 충분한 Evidence가 아니다.
+Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 Orientation은 Recording Start에 충분한 Evidence가 아니다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.) `GravityPostureClassifier`는 θ ≤ 75°(거의 수평 상태가 아니면 80°까지)에서만 φ로 방향을 판정하고, 거의 수평 구간에서는 `current`가 Definite이면 그대로 돌려준다.
 
 Record Request는 Camera / Photos Add Authorization과 Capability, 저장 공간 및 Orientation Eligibility를 확인한 뒤 Media Writing을 시작해야 한다(Microphone과 Project Validity는 조건이 아니다 — ADR-033).
 
@@ -2584,7 +2584,7 @@ Third-party Dependency 도입 전 이유를 `DECISIONS.md`에 기록한다.
 - Front Camera Preview와 Direct-recorded Front Clip의 Preview / Editing / Export는 동일한 Mirrored Appearance를 유지하고 Photos Import Source에는 이 정책을 적용하지 않는다.
 - Direct Recording은 Camera와 Photos Add Authorization을 요구하고 Microphone은 선택이며 거부 시 무음 Recording을 허용한다(ADR-033이 ADR-023의 "둘 다 필요"를 대체). Photos Import와 독립적으로 동작한다.
 - Project Orientation과 Device Orientation을 분리한다.
-- V1은 Portrait-only(ADR-032 / ADR-033)이며 새 Recording은 upright Portrait에서만 시작하고 Landscape / Face Up / Down / Unknown / Unstable 상태에서는 시작하지 않는다.
+- V1은 Portrait-only(ADR-032 / ADR-033)이며 새 Recording은 upright Portrait에서만 시작하고 Landscape / Face Up / Down / Unknown / Unstable 상태에서는 시작하지 않는다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 - Mid-record Rotation은 현재 Recording을 Stop / Restart하거나 Project Orientation / Clip Aspect Ratio / Rear Zoom을 변경하지 않으며 다음 Recording 전에 Eligibility를 다시 확인한다.
 - Recording Interruption은 Successful Completion과 구분하고 ADR-020 / ADR-021 / ADR-033을 따르며 Partial Clip 처리(1.0초 이상 + Finalization 성공 시 저장, 미만 폐기)와 Direct Capture Minimum Valid Clip Duration(1.0초)은 확정되었다.
 - Trim은 Non-destructive 방식으로 구현한다.
