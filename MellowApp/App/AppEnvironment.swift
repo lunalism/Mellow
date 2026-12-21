@@ -404,6 +404,7 @@ final class AppEnvironment {
             storageGate: transferAdmission,
             importServices: productionImportServices(repository),
             deletion: ProjectDeletionCoordinator(repository: repository, store: projectMediaStore, lifecycle: projectLifecycle),
+            unsavedExports: ProjectsEntryModel.UnsavedExports(store: exportArtifacts),
             routeProbe: { [router] in router.projectsEntryRouteProbe() },
             onContinueEditing: { projectID in router.path.append(.projectEditor(projectID)) },
             onProjectCommitted: { projectID in router.path.append(.projectEditor(projectID)) }
@@ -635,11 +636,12 @@ final class AppEnvironment {
         return FakeExportRenderer(store: store, outcomes: script, steps: slow ? 60 : 6, stepDelay: .milliseconds(slow ? 100 : 60))
     }
 
-    /// `-uiTestExportPhotos=<failure|denied|notDetermined|notDeterminedDeny>` scripts the export Photos boundary.
+    /// `-uiTestExportPhotos=<failure|hang|denied|notDetermined|notDeterminedDeny>` scripts the export Photos boundary.
     private static func makeFakeExportPhotos(arguments: [String]) -> any ExportPhotosSaving {
         let mode = arguments.first { $0.hasPrefix("-uiTestExportPhotos=") }?.replacingOccurrences(of: "-uiTestExportPhotos=", with: "")
         switch mode {
         case "failure": return FakeExportPhotosSaver(outcomes: [.failure, .success])
+        case "hang": return FakeExportPhotosSaver(outcomes: [.hang])
         case "denied": return FakeExportPhotosSaver(authorization: .denied)
         case "notDetermined": return FakeExportPhotosSaver(authorization: .notDetermined, accessAnswer: .authorized)
         case "notDeterminedDeny": return FakeExportPhotosSaver(authorization: .notDetermined, accessAnswer: .denied)
@@ -851,6 +853,7 @@ final class AppEnvironment {
             storageGate: projectStorageGate,
             importServices: importServices,
             deletion: (projectMediaStore as? ProjectMediaStore).map { ProjectDeletionCoordinator(repository: projectRepository, store: $0, lifecycle: projectLifecycle) },
+            unsavedExports: ProjectsEntryModel.UnsavedExports(store: exportArtifacts),
             routeProbe: { [router] in router.projectsEntryRouteProbe() },
             onContinueEditing: { [weak self] projectID in
                 // The Projects screen stays below the Editor so Back returns to `프로젝트`.

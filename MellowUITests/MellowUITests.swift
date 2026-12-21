@@ -1832,6 +1832,254 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    // MARK: Export lifecycle (owner-approved 2026-12-21)
+
+    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+
+    /// Makes an unsaved result (Photos access denied) on the seeded Editor and ends the app with it on disk.
+    @MainActor
+    private func leaveUnsavedExportOnDisk(extra: [String] = []) {
+        let app = legacyRecentApp(Self.koreanArguments + Self.editorArguments + ["-uiTestExport=success", "-uiTestExportPhotos=denied"] + extra)
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "사진 앱에 저장하지 못했어요")
+        app.terminate()
+    }
+
+    @MainActor
+    private func swipeResultPanelAway(_ app: XCUIApplication) {
+        let top = app.staticTexts["exportResultTitle"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+    }
+
+    /// An unsaved result survives relaunch. Replacing the Project warns first and `취소` keeps it; the next Editor
+    /// session offers it for recovery (save / share / later / discard), and saving it resolves it.
+    @MainActor
+    func testUnsavedExportSurvivesRelaunchWarnsOnReplaceAndIsRecovered() throws {
+        leaveUnsavedExportOnDisk()
+        let app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let confirm = app.alerts["새 프로젝트를 시작할까요?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.buttons["새 프로젝트 만들기"].tap()
+        let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "an unsaved completed video asks before the Project is replaced")
+        XCTAssertTrue(warning.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '새 프로젝트를 시작하면'")).firstMatch.exists)
+        XCTAssertTrue(warning.buttons["버리고 새로 만들기"].exists)
+        warning.buttons["취소"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["프로젝트"].exists, "nothing replaced")
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled)
+
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "저장하지 않은 영상이 있어요")
+        XCTAssertTrue(app.buttons["exportShare"].exists)
+        XCTAssertTrue(app.buttons["exportLater"].exists)
+        XCTAssertTrue(app.buttons["exportDiscard"].exists)
+        // `나중에`: nothing is removed and leaving does not ask.
+        app.buttons["exportLater"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editorLeave"].exists, "a postponed result does not hold the Editor")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "저장하지 않은 영상이 있어요")
+        // Save it (this launch's Photos boundary succeeds): resolved, then `완료` cleans it up.
+        app.buttons["exportSaveAgain"].tap()
+        resultTitle(app, "사진 앱에 저장했어요")
+        app.buttons["exportDone"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 3), "nothing left to recover")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// `버리고 새로 만들기` is the explicit discard: the unsaved result is gone and the next Editor offers nothing.
+    @MainActor
+    func testProjectReplaceDiscardRemovesTheUnsavedExport() throws {
+        leaveUnsavedExportOnDisk()
+        let app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let confirm = app.alerts["새 프로젝트를 시작할까요?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.buttons["새 프로젝트 만들기"].tap()
+        let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        warning.buttons["버리고 새로 만들기"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        // The system picker that follows is not automated; the saved Project is unchanged until a selection commits.
+        sleep(2)
+        app.terminate()
+        let reopened = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        reopened.launch()
+        XCTAssertTrue(reopened.otherElements["projectEditor"].waitForExistence(timeout: 10))
+        XCTAssertFalse(reopened.staticTexts["exportResultTitle"].waitForExistence(timeout: 3), "the discarded result is gone")
+        reopened.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(reopened.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: reopened)
+    }
+
+    /// Owner wording review: every Export screen in Korean (attachments named `ko-…`).
+    @MainActor
+    func testExportScreensInKoreanForWordingReview() throws {
+        let ko = Self.koreanArguments + Self.editorArguments
+        // Progress, saved, re-save confirmation.
+        var app = legacyRecentApp(ko + ["-uiTestExport=success", "-uiTestExportSlow"])
+        app.launch()
+        openReview(app)
+        capture(app, name: "ko-00-final-review")
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel("영상을 만들고 있어요", timeout: 5))
+        capture(app, name: "ko-01-progress-making")
+        resultTitle(app, "사진 앱에 저장했어요")
+        capture(app, name: "ko-03-saved")
+        // Swiping the panel away keeps the saved result (`완료` would clean it up), so saving again asks first.
+        swipeResultPanelAway(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let resave = app.alerts["이미 사진 앱에 저장한 영상이에요"]
+        XCTAssertTrue(resave.waitForExistence(timeout: 5))
+        capture(app, name: "ko-04-confirm-resave")
+        resave.buttons["취소"].tap()
+        app.terminate()
+
+        // Photos failure, `완료` confirmation, new-export confirmation, leaving confirmation.
+        app = legacyRecentApp(ko + ["-uiTestExport=success", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "사진 앱에 저장하지 못했어요")
+        capture(app, name: "ko-05-photos-failed")
+        app.buttons["exportDone"].tap()
+        let discard = app.alerts["저장하지 않은 영상을 버릴까요?"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        capture(app, name: "ko-08-confirm-done-unsaved")
+        discard.buttons["취소"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 5))
+        swipeResultPanelAway(app)
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        app.buttons["toolDelete"].tap()
+        let deleteClip = app.alerts["클립을 삭제할까요?"]
+        XCTAssertTrue(deleteClip.waitForExistence(timeout: 5))
+        deleteClip.buttons["삭제"].tap()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let forNew = app.alerts["저장하지 않은 영상을 버릴까요?"]
+        XCTAssertTrue(forNew.waitForExistence(timeout: 5))
+        capture(app, name: "ko-09-confirm-discard-for-new-export")
+        forNew.buttons["취소"].tap()
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        let leave = app.buttons["editorLeave"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        leave.tap()
+        let leaving = app.alerts["저장하지 않은 영상이 있어요"]
+        XCTAssertTrue(leaving.waitForExistence(timeout: 5))
+        capture(app, name: "ko-10-confirm-leave")
+        leaving.buttons["취소"].tap()
+        app.terminate()
+
+        // Permission denied result.
+        app = legacyRecentApp(ko + ["-uiTestExport=success", "-uiTestExportPhotos=denied"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "사진 앱에 저장하지 못했어요")
+        capture(app, name: "ko-06-photos-not-authorized")
+        app.terminate()
+
+        // Render failures and the storage block.
+        for (outcome, title, name) in [("failure", "영상을 만들지 못했어요", "ko-11-render-failed"),
+                                       ("music", "영상을 만들지 못했어요", "ko-12-render-failed-music"),
+                                       ("storage", "저장 공간이 부족해요", "ko-13-storage-blocked")] {
+            app = legacyRecentApp(ko + ["-uiTestExport=\(outcome)"])
+            app.launch()
+            openReview(app)
+            app.buttons["reviewSaveVideo"].tap()
+            let alert = app.alerts[title]
+            XCTAssertTrue(alert.waitForExistence(timeout: 10), name)
+            capture(app, name: name)
+            app.terminate()
+        }
+
+        // Adding to Photos, then the app ends before the outcome: an uncertain save, recovered after relaunch.
+        app = legacyRecentApp(ko + ["-uiTestExport=success", "-uiTestExportPhotos=hang"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel("사진 앱에 추가하고 있어요", timeout: 10))
+        capture(app, name: "ko-02-progress-adding")
+        app.terminate()
+        app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        app.launch()
+        resultTitle(app, "저장됐는지 확인하지 못했어요")
+        capture(app, name: "ko-07-uncertain-recovered")
+        app.buttons["exportSaveAgain"].tap()
+        let retry = app.alerts["다시 저장할까요?"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        capture(app, name: "ko-07b-confirm-retry-uncertain")
+        retry.buttons["취소"].tap()
+        XCTAssertTrue(app.buttons["exportDiscard"].waitForExistence(timeout: 5))
+        app.buttons["exportDiscard"].tap()
+        let discardRecovered = app.alerts["저장하지 않은 영상을 버릴까요?"]
+        XCTAssertTrue(discardRecovered.waitForExistence(timeout: 5))
+        discardRecovered.buttons["버리기"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        // Relaunch recovery and the Projects-screen warnings.
+        leaveUnsavedExportOnDisk()
+        app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        let confirm = app.alerts["새 프로젝트를 시작할까요?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.buttons["새 프로젝트 만들기"].tap()
+        let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        capture(app, name: "ko-14-warning-project-replace")
+        warning.buttons["취소"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        app.buttons["projectsMoreMenu"].tap()
+        app.buttons["deleteProject"].tap()
+        let deleteProject = app.alerts["프로젝트를 삭제할까요?"]
+        XCTAssertTrue(deleteProject.waitForExistence(timeout: 5))
+        deleteProject.buttons["삭제"].tap()
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.buttons["버리고 삭제"].exists)
+        capture(app, name: "ko-15-warning-project-delete")
+        warning.buttons["취소"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "저장하지 않은 영상이 있어요")
+        capture(app, name: "ko-16-relaunch-recovery")
+        app.buttons["exportDiscard"].tap()
+        XCTAssertTrue(app.alerts["저장하지 않은 영상을 버릴까요?"].waitForExistence(timeout: 5))
+        capture(app, name: "ko-17-confirm-discard-recovered")
+        app.alerts["저장하지 않은 영상을 버릴까요?"].buttons["버리기"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// The approved round trip (ADR-059 §6): edit, Sound, back, a caption change, Sound again — every setting stays;
     /// Final Review shows the result; Undo works across the stages.
     @MainActor

@@ -33,6 +33,22 @@ enum ExportPhotosFailure: Equatable, Sendable {
     case failed
 }
 
+/// When a result may be removed without asking (owner-approved 2026-12-21, ADR-061): only after the Photos save was
+/// confirmed successful, and only while nothing still needs the file — the share sheet is not presented (its completion
+/// has not fired yet) and no Photos save is in flight. A failed, denied or uncertain save never allows it; such a result
+/// is removed only by an explicit user discard. Removal touches only Mellow's own export directory, never source media
+/// or Photos assets.
+enum ExportCleanupRule {
+    static func mayRemoveWithoutAsking(photos: ExportPhotosStatus, isShared: Bool, isSaving: Bool) -> Bool {
+        photos == .saved && !isShared && !isSaving
+    }
+
+    /// An explicit user discard (any Photos state) still waits until no share or save needs the file.
+    static func mayRemoveOnUserDiscard(isShared: Bool, isSaving: Bool) -> Bool {
+        !isShared && !isSaving
+    }
+}
+
 /// A successful render kept for this session (ADR-061 U-2 Option B), with its Photos state.
 struct ExportResult: Equatable, Sendable {
     let artifact: ExportArtifact
@@ -95,6 +111,8 @@ final class ExportFlowModel {
     var confirmation: ExportConfirmation?
     /// The file handed to the share sheet; non-nil while it is presented (the result is an active consumer).
     private(set) var sharingURL: URL?
+    /// The shown result was left by an earlier session (relaunch, reopened Editor) and is offered for recovery.
+    private(set) var isRecovered = false
 
     @ObservationIgnored private let store: ExportArtifactStore
     @ObservationIgnored private let renderer: any ExportRendering
@@ -106,6 +124,12 @@ final class ExportFlowModel {
     @ObservationIgnored private var previousIdleTimerDisabled: Bool?
     /// The snapshot a pending `discardForNewExport` will render.
     @ObservationIgnored private var pendingSnapshot: ExportSnapshot?
+    /// Further earlier-session results, offered one after another once the shown one is resolved.
+    @ObservationIgnored private var recoveryQueue: [ExportArtifact] = []
+    /// A saved result whose cleanup waits for the share sheet to close.
+    @ObservationIgnored private var cleanupAfterShare = false
+    /// The Editor is gone; a save that completes afterwards may still clean up its saved result.
+    @ObservationIgnored private var editorIsClosed = false
 
     init(store: ExportArtifactStore, renderer: any ExportRendering, photos: any ExportPhotosSaving, idleTimer: (any IdleTimerControlling)?) {
         self.store = store
@@ -130,6 +154,11 @@ final class ExportFlowModel {
 
     var hasUnsavedResult: Bool { result?.isUnsaved ?? false }
 
+    /// Earlier-session results still waiting behind the shown one (tests).
+    var pendingRecoveryCount: Int { recoveryQueue.count }
+
+    private var isSaving: Bool { stage == .addingToPhotos }
+
     /// Waits for the render and Photos work in flight (tests and UI-test seams).
     func settle() async {
         while let task = renderTask ?? saveTask { await task.value }
@@ -137,20 +166,51 @@ final class ExportFlowModel {
 
     // MARK: Restore (relaunch / reopened Editor)
 
-    /// Picks up the newest valid unresolved result left on disk (ADR-025 recovery classification). It is not shown; it
-    /// is reused or offered for discard at the next save / share, and leaving asks before discarding it.
+    /// Offers every valid unresolved result left on disk (ADR-025 recovery classification; owner-approved 2026-12-21),
+    /// newest first, one at a time on the result panel: save to Photos, share, or an explicit discard. `나중에` (or
+    /// swiping the panel away) keeps them all on disk and they are offered again the next time the Editor opens. A result
+    /// whose save outcome is unknown is never shown as saved and never retried without confirmation.
     func restore() async {
-        guard result == nil, let artifact = await store.unresolvedArtifacts().first else { return }
-        guard result == nil else { return }
-        await store.hold(operationID: artifact.operationID)
-        let status: ExportPhotosStatus
-        switch artifact.manifest.photos {
-        case .notSaved: status = .notSaved
-        case .saveFailed: status = .failed(.failed)
-        case .saveRequested: status = .uncertain
-        case .saved: status = .saved
+        guard result == nil, recoveryQueue.isEmpty else { return }
+        let artifacts = await store.unresolvedArtifacts()
+        guard result == nil, recoveryQueue.isEmpty, !editorIsClosed, !artifacts.isEmpty else { return }
+        for artifact in artifacts { await store.hold(operationID: artifact.operationID) }
+        guard result == nil, recoveryQueue.isEmpty, !editorIsClosed else {
+            for artifact in artifacts { await store.release(operationID: artifact.operationID) }
+            return
         }
-        result = ExportResult(artifact: artifact, photos: status)
+        recoveryQueue = artifacts
+        presentNextRecovered()
+    }
+
+    private static func status(_ record: ExportPhotosRecord) -> ExportPhotosStatus {
+        switch record {
+        case .notSaved: return .notSaved
+        case .saveFailed: return .failed(.failed)
+        case .saveRequested: return .uncertain
+        case .saved: return .saved
+        }
+    }
+
+    /// Shows the next earlier-session result when nothing else is on screen.
+    private func presentNextRecovered() {
+        guard result == nil, !isBusy, sharingURL == nil, confirmation == nil, !editorIsClosed, !recoveryQueue.isEmpty else { return }
+        let artifact = recoveryQueue.removeFirst()
+        result = ExportResult(artifact: artifact, photos: Self.status(artifact.manifest.photos))
+        isRecovered = true
+        stage = .result
+    }
+
+    /// `나중에` on a recovered result: nothing is removed; this one and the rest stay on disk and are offered again the
+    /// next time the Editor opens.
+    func postponeRecovery() {
+        guard stage == .result, isRecovered, sharingURL == nil, let result else { return }
+        let ids = [result.artifact.operationID] + recoveryQueue.map(\.operationID)
+        self.result = nil
+        recoveryQueue = []
+        isRecovered = false
+        stage = .idle
+        Task { [store] in for id in ids { await store.release(operationID: id) } }
     }
 
     // MARK: Start
@@ -196,6 +256,7 @@ final class ExportFlowModel {
         case .discardOnDone:
             discardResult()
             stage = .idle
+            presentNextRecovered()
         case .discardOnLeave:
             // The caller leaves after this.
             discardResult()
@@ -218,11 +279,13 @@ final class ExportFlowModel {
         stage = .preparing
         disableIdleTimer()
         let renderer = self.renderer
+        weak let model = self
+        let report: @Sendable (Double) -> Void = { fraction in
+            Task { @MainActor in model?.progressed(fraction, generation: current) }
+        }
         renderTask = Task { [weak self] in
             do {
-                let artifact = try await renderer.render(snapshot) { fraction in
-                    Task { @MainActor [weak self] in self?.progressed(fraction, generation: current) }
-                }
+                let artifact = try await renderer.render(snapshot, progress: report)
                 self?.rendered(artifact, intent: intent, generation: current)
             } catch {
                 self?.renderEnded(ExportFailure(error), generation: current)
@@ -240,6 +303,7 @@ final class ExportFlowModel {
         renderTask = nil
         guard generation == self.generation else { return }
         result = ExportResult(artifact: artifact, photos: .notSaved)
+        isRecovered = false
         stage = .idle
         proceed(intent)
     }
@@ -323,6 +387,8 @@ final class ExportFlowModel {
             await persist(.saveFailed, operationID: current.artifact.operationID)
         }
         stage = .result
+        // The Editor closed while Photos was adding the video: a confirmed save is no longer needed.
+        if editorIsClosed { cleanUpIfResolved() }
     }
 
     private func update(_ status: ExportPhotosStatus, operationID: UUID) {
@@ -347,9 +413,15 @@ final class ExportFlowModel {
         sharingURL = result.artifact.fileURL
     }
 
-    /// The share sheet closed (sent or cancelled — neither is an export failure, and no delivery is claimed).
+    /// The share sheet closed (sent or cancelled — neither is an export failure, and no delivery is claimed). A cleanup
+    /// that waited for it runs now.
     func shareEnded() {
         sharingURL = nil
+        if cleanupAfterShare {
+            cleanupAfterShare = false
+            cleanUpIfResolved()
+            if result == nil, stage == .idle { presentNextRecovered() }
+        }
     }
 
     // MARK: Done / leave
@@ -360,14 +432,20 @@ final class ExportFlowModel {
         if result.isUnsaved {
             confirmation = .discardOnDone
         } else {
-            discardResult()
             stage = .idle
+            cleanUpIfResolved()
+            presentNextRecovered()
         }
     }
 
-    /// Closes the result panel and keeps the result for this session (U-2 Option B).
+    /// Closes the result panel and keeps the result for this session (U-2 Option B). For a recovered result this is
+    /// `나중에`.
     func closeResultPanel() {
         guard stage == .result else { return }
+        if isRecovered, sharingURL == nil {
+            postponeRecovery()
+            return
+        }
         stage = .idle
     }
 
@@ -381,20 +459,44 @@ final class ExportFlowModel {
         return true
     }
 
-    /// The Editor is gone: a resolved (saved) result is no longer needed. An unsaved one is never removed here.
+    /// The Editor is gone: a resolved (saved) result is no longer needed. An unsaved one is never removed here; it stays
+    /// on disk for recovery.
     func editorClosed() {
+        editorIsClosed = true
         cancelRendering()
-        guard let result, !result.isUnsaved, sharingURL == nil else {
-            if let result { Task { [store] in await store.release(operationID: result.artifact.operationID) } }
-            return
+        let queued = recoveryQueue.map(\.operationID)
+        recoveryQueue = []
+        if !queued.isEmpty { Task { [store] in for id in queued { await store.release(operationID: id) } } }
+        guard let result else { return }
+        if result.isUnsaved {
+            Task { [store] in await store.release(operationID: result.artifact.operationID) }
+        } else {
+            cleanUpIfResolved()
         }
-        discardResult()
     }
 
-    /// Removes the retained result (only after a user decision, or when it is resolved). Deferred while shared.
+    /// Removes a saved result when `ExportCleanupRule` allows it; while the share sheet still has the file the cleanup
+    /// waits for its completion. A result that is not confirmed saved is never touched here.
+    private func cleanUpIfResolved() {
+        guard let result else { return }
+        if ExportCleanupRule.mayRemoveWithoutAsking(photos: result.photos, isShared: sharingURL != nil, isSaving: isSaving) {
+            remove(result)
+        } else if result.photos == .saved, sharingURL != nil {
+            cleanupAfterShare = true
+        }
+    }
+
+    /// Removes the retained result after an explicit user decision (or, for a saved result, when it is replaced by a
+    /// new export). Never while the share sheet or a Photos save still needs the file.
     private func discardResult() {
-        guard let result, sharingURL == nil else { return }
+        guard let result, ExportCleanupRule.mayRemoveOnUserDiscard(isShared: sharingURL != nil, isSaving: isSaving) else { return }
+        remove(result)
+    }
+
+    private func remove(_ result: ExportResult) {
         self.result = nil
+        isRecovered = false
+        cleanupAfterShare = false
         let id = result.artifact.operationID
         Task { [store] in await store.discard(operationID: id) }
     }

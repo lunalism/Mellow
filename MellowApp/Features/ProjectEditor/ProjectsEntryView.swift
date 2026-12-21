@@ -123,10 +123,11 @@ struct ProjectsEntryView: View {
         }
         .alert(L("새 프로젝트를 시작할까요?"), isPresented: $model.isReplacementConfirmationPresented) {
             Button(L("취소"), role: .cancel, action: model.cancelReplacement)
-            Button(L("새 프로젝트 만들기"), role: .destructive, action: model.confirmReplacement)
+            Button(L("새 프로젝트 만들기"), role: .destructive) { model.confirmReplacement() }
         } message: {
             Text(L("새 프로젝트를 만들면 마지막으로 저장한 프로젝트가 교체됩니다."))
         }
+        .modifier(UnsavedExportWarningAlert(model: model))
         // One message per finished operation (never for cancel): failures, save outcomes, or the exclusion notice
         // after a confirmed save (whose `확인` then opens the new Project).
         .alert(
@@ -154,6 +155,38 @@ struct ProjectsEntryView: View {
         }
         .modifier(SelectClipsPickerHost(selector: photosSelector))
         .onAppear(perform: model.load)
+    }
+}
+
+/// ADR-061 (owner-approved 2026-12-21): an unsaved completed video asks before the saved Project is replaced or deleted.
+/// `취소` keeps the video and changes nothing; the destructive action discards it and continues the confirmed change.
+private struct UnsavedExportWarningAlert: ViewModifier {
+    let model: ProjectsEntryModel
+
+    func body(content: Content) -> some View {
+        content.alert(L(ExportCopy.projectChangeTitle), isPresented: Binding(
+            get: { model.unsavedExportWarning != nil },
+            set: { if !$0, model.unsavedExportWarning != nil { model.keepUnsavedExport() } }
+        ), presenting: model.unsavedExportWarning) { warning in
+            Button(L(ExportCopy.keepVideo), role: .cancel, action: model.keepUnsavedExport)
+            Button(L(Self.discardAction(warning)), role: .destructive) { model.discardUnsavedExportAndContinue() }
+        } message: { warning in
+            Text(L(Self.warningMessage(warning)))
+        }
+    }
+
+    private static func discardAction(_ warning: ProjectsEntryModel.UnsavedExportWarning) -> String {
+        switch warning {
+        case .replace: return ExportCopy.discardAndReplace
+        case .delete: return ExportCopy.discardAndDelete
+        }
+    }
+
+    private static func warningMessage(_ warning: ProjectsEntryModel.UnsavedExportWarning) -> String {
+        switch warning {
+        case .replace: return ExportCopy.replaceMessage
+        case .delete: return ExportCopy.deleteMessage
+        }
     }
 }
 

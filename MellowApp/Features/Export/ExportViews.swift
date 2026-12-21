@@ -13,6 +13,31 @@ enum ExportCopy {
     static let shareAction = "공유하기"
     static let done = "완료"
     static let leave = "뒤로"
+    static let saveToPhotos = "사진 앱에 저장"
+    static let saveVideo = "영상 저장"
+    static let saveVideoHint = "영상을 만들어 사진 앱에 저장해요."
+    static let share = "공유"
+    static let shareHint = "영상을 만들어 공유해요."
+    static let cancelMaking = "영상 만들기 취소"
+    static let leaveHint = "저장하지 않은 영상이 있어요."
+    static let discard = "버리기"
+    static let later = "나중에"
+
+    // MARK: Recovery (an unsaved result left by an earlier session)
+
+    static let recoveredTitle = "저장하지 않은 영상이 있어요"
+    static let recoveredMessage = "이전에 만든 영상이 아직 사진 앱에 없어요. 저장하거나 공유할 수 있어요."
+
+    static func recoveryProgress(_ remaining: Int) -> String { L("저장하지 않은 영상이 %lld개 더 있어요.", remaining) }
+
+    // MARK: Project replace / delete warning (Projects screen)
+
+    static let projectChangeTitle = "저장하지 않은 완성 영상이 있어요"
+    static let replaceMessage = "새 프로젝트를 시작하면 이 영상이 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+    static let deleteMessage = "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+    static let keepVideo = "취소"
+    static let discardAndReplace = "버리고 새로 만들기"
+    static let discardAndDelete = "버리고 삭제"
 
     static func percent(_ fraction: Double) -> String { L("%lld%%", Int((fraction * 100).rounded(.down))) }
 
@@ -105,10 +130,10 @@ struct FinalReviewActions: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            action(L("영상 저장"), symbol: "square.and.arrow.down", identifier: "reviewSaveVideo", primary: true,
-                   hint: L("영상을 만들어 사진 앱에 저장해요."), perform: save)
-            action(L("공유"), symbol: "square.and.arrow.up", identifier: "reviewShare", primary: false,
-                   hint: L("영상을 만들어 공유해요."), perform: share)
+            action(L(ExportCopy.saveVideo), symbol: "square.and.arrow.down", identifier: "reviewSaveVideo", primary: true,
+                   hint: L(ExportCopy.saveVideoHint), perform: save)
+            action(L(ExportCopy.share), symbol: "square.and.arrow.up", identifier: "reviewShare", primary: false,
+                   hint: L(ExportCopy.shareHint), perform: share)
                 .frame(maxWidth: 120)
         }
         .padding(.horizontal, 8)
@@ -178,7 +203,7 @@ struct ExportProgressOverlay: View {
                     }
                     .buttonStyle(EditorTextButtonStyle())
                     .accessibilityIdentifier("exportCancel")
-                    .accessibilityLabel(L("영상 만들기 취소"))
+                    .accessibilityLabel(L(ExportCopy.cancelMaking))
                 }
             }
             .padding(24)
@@ -206,6 +231,15 @@ struct ExportProgressOverlay: View {
 struct ExportResultPanel: View {
     let flow: ExportFlowModel
 
+    /// A recovered result that is not in Photos yet has its own title; an unknown save outcome keeps its warning.
+    private func title(_ status: ExportPhotosStatus) -> String {
+        flow.isRecovered && status != .saved && status != .uncertain ? L(ExportCopy.recoveredTitle) : ExportCopy.resultTitle(status)
+    }
+
+    private func message(_ status: ExportPhotosStatus) -> String {
+        flow.isRecovered && status != .saved && status != .uncertain ? L(ExportCopy.recoveredMessage) : ExportCopy.resultMessage(status)
+    }
+
     var body: some View {
         let status = flow.result?.photos ?? .notSaved
         VStack(spacing: 14) {
@@ -213,24 +247,40 @@ struct ExportResultPanel: View {
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(status == .saved ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.primaryText)
                 .accessibilityHidden(true)
-            Text(ExportCopy.resultTitle(status))
+            Text(title(status))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("exportResultTitle")
                 .accessibilityAddTraits(.isHeader)
-            Text(ExportCopy.resultMessage(status))
+            Text(message(status))
                 .font(.subheadline)
                 .foregroundStyle(EditorWorkspace.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("exportResultMessage")
+            if flow.isRecovered, flow.pendingRecoveryCount > 0 {
+                Text(ExportCopy.recoveryProgress(flow.pendingRecoveryCount))
+                    .font(.footnote)
+                    .foregroundStyle(EditorWorkspace.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("exportRecoveryRemaining")
+            }
             VStack(spacing: 10) {
                 if status != .saved {
-                    button(L(ExportCopy.saveAgain), identifier: "exportSaveAgain", primary: true, action: flow.retrySave)
+                    button(L(status == .notSaved ? ExportCopy.saveToPhotos : ExportCopy.saveAgain), identifier: "exportSaveAgain",
+                           primary: true, action: flow.retrySave)
                 }
                 button(L(ExportCopy.shareAction), identifier: "exportShare", primary: status == .saved, action: flow.shareResult)
-                button(L(ExportCopy.done), identifier: "exportDone", primary: false, action: flow.done)
+                if flow.isRecovered && status != .saved {
+                    // Recovery: an explicit discard (asks first) or keep it for later; nothing is removed by `나중에`.
+                    HStack(spacing: 10) {
+                        button(L(ExportCopy.later), identifier: "exportLater", primary: false, action: flow.postponeRecovery)
+                        button(L(ExportCopy.discard), identifier: "exportDiscard", primary: false, action: flow.done)
+                    }
+                } else {
+                    button(L(ExportCopy.done), identifier: "exportDone", primary: false, action: flow.done)
+                }
             }
             .padding(.top, 6)
         }
@@ -322,7 +372,10 @@ struct ExportFlowPresentation: ViewModifier {
                 case (_, .making) where !Self.isMaking(old):
                     AccessibilityNotification.Announcement(L(ExportCopy.making)).post()
                 case (_, .result):
-                    if let status = flow.result?.photos { AccessibilityNotification.Announcement(ExportCopy.resultTitle(status)).post() }
+                    if let status = flow.result?.photos {
+                        let recovered = flow.isRecovered && status != .saved && status != .uncertain
+                        AccessibilityNotification.Announcement(recovered ? L(ExportCopy.recoveredTitle) : ExportCopy.resultTitle(status)).post()
+                    }
                 default: break
                 }
             }

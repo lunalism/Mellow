@@ -1088,7 +1088,7 @@ private struct EditorLeaveButton: View {
         .buttonStyle(EditorTextButtonStyle())
         .disabled(!isEnabled)
         .accessibilityIdentifier("editorLeave")
-        .accessibilityLabel(L("뒤로"))
-        .accessibilityHint(L("저장하지 않은 영상이 있어요."))
+        .accessibilityLabel(L(ExportCopy.leave))
+        .accessibilityHint(L(ExportCopy.leaveHint))
     }
 }

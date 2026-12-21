@@ -304,7 +304,8 @@ final class ExportFlowModelTests: XCTestCase {
         let flow = ExportFlowModel(store: relaunchedStore, renderer: renderer, photos: photos, idleTimer: FakeIdleTimer())
         await flow.restore()
         XCTAssertEqual(flow.result?.photos, .uncertain)
-        XCTAssertEqual(flow.stage, .idle, "restored quietly")
+        XCTAssertEqual(flow.stage, .result, "offered for recovery")
+        XCTAssertTrue(flow.isRecovered)
         flow.start(.saveToPhotos, project: project, availability: [:])
         XCTAssertEqual(flow.confirmation, .retryUncertain)
         XCTAssertTrue(photos.savedURLs.isEmpty, "no automatic retry")
@@ -324,5 +325,205 @@ final class ExportFlowModelTests: XCTestCase {
         flow.start(.saveToPhotos, project: try project(volume: 10), availability: [:])
         XCTAssertEqual(flow.confirmation, .discardForNewExport(.saveToPhotos))
         XCTAssertEqual(renderer.renderCount, 0)
+    }
+
+    // MARK: Cleanup rule (owner-approved 2026-12-21)
+
+    func testCleanupRuleAllowsOnlyAConfirmedSaveThatNothingStillUses() {
+        let rule = ExportCleanupRule.self
+        XCTAssertTrue(rule.mayRemoveWithoutAsking(photos: .saved, isShared: false, isSaving: false))
+        XCTAssertFalse(rule.mayRemoveWithoutAsking(photos: .saved, isShared: true, isSaving: false), "share sheet still has the file")
+        XCTAssertFalse(rule.mayRemoveWithoutAsking(photos: .saved, isShared: false, isSaving: true), "a save is in flight")
+        for status: ExportPhotosStatus in [.notSaved, .failed(.failed), .failed(.notAuthorized), .uncertain] {
+            XCTAssertFalse(rule.mayRemoveWithoutAsking(photos: status, isShared: false, isSaving: false), "\(status)")
+        }
+        XCTAssertTrue(rule.mayRemoveOnUserDiscard(isShared: false, isSaving: false))
+        XCTAssertFalse(rule.mayRemoveOnUserDiscard(isShared: true, isSaving: false))
+        XCTAssertFalse(rule.mayRemoveOnUserDiscard(isShared: false, isSaving: true))
+    }
+
+    func testSavedResultWaitsForTheShareSheetBeforeCleanup() async throws {
+        let (flow, _, _, _) = model()
+        flow.start(.saveToPhotos, project: try project(), availability: [:])
+        await flow.settle()
+        XCTAssertEqual(flow.result?.photos, .saved)
+        let file = try XCTUnwrap(flow.result?.artifact.fileURL)
+        flow.shareResult()
+        XCTAssertEqual(flow.sharingURL, file)
+        // `완료` while the share sheet is still up (its completion has not fired): the file stays.
+        flow.done()
+        flow.editorClosed()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "the share sheet still needs the file")
+        XCTAssertEqual(operationDirectories().count, 1)
+        // The share completion fires: now nothing needs it.
+        flow.shareEnded()
+        await waitUntil(self.operationDirectories().isEmpty)
+        XCTAssertEqual(operationDirectories(), [])
+        XCTAssertNil(flow.result)
+    }
+
+    func testSharingAnUnsavedResultNeverCleansItUp() async throws {
+        let (flow, _, _, _) = model()
+        flow.start(.share, project: try project(), availability: [:])
+        await flow.settle()
+        XCTAssertNotNil(flow.sharingURL)
+        flow.shareEnded()
+        flow.editorClosed()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(operationDirectories().count, 1, "shared but not saved: kept for recovery")
+    }
+
+    func testFailedOrUncertainSaveNeverCausesDeletion() async throws {
+        // Failed save, then the Editor closes: kept.
+        let (failed, _, _, _) = model(photos: FakeExportPhotosSaver(outcomes: [.failure]))
+        failed.start(.saveToPhotos, project: try project(), availability: [:])
+        await failed.settle()
+        XCTAssertEqual(failed.result?.photos, .failed(.failed))
+        failed.done()
+        XCTAssertEqual(failed.confirmation, .discardOnDone, "only an explicit discard removes it")
+        failed.dismissConfirmation()
+        failed.editorClosed()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(operationDirectories().count, 1)
+
+        // Uncertain outcome restored after a relaunch: never treated as saved, never removed without asking.
+        let id = try XCTUnwrap(failed.result?.artifact.operationID)
+        _ = try await store.setPhotos(.saveRequested, operationID: id)
+        let relaunched = ExportArtifactStore(root: root)
+        _ = await relaunched.sweep()
+        XCTAssertEqual(operationDirectories().count, 1, "the startup sweep keeps it")
+        let flow = ExportFlowModel(store: relaunched, renderer: FakeExportRenderer(store: relaunched), photos: FakeExportPhotosSaver(),
+                                   idleTimer: FakeIdleTimer())
+        await flow.restore()
+        XCTAssertEqual(flow.result?.photos, .uncertain)
+        flow.done()
+        XCTAssertEqual(flow.confirmation, .discardOnDone)
+        flow.dismissConfirmation()
+        flow.closeResultPanel()
+        flow.editorClosed()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(operationDirectories().count, 1)
+        let recorded = await manifestPhotos(id)
+        XCTAssertEqual(recorded, .saveRequested, "never rewritten as saved")
+    }
+
+    func testManifestRecordsEstimatedAndActualSize() async throws {
+        let (flow, _, _, _) = model()
+        flow.start(.share, project: try project(), availability: [:])
+        await flow.settle()
+        let manifest = try XCTUnwrap(flow.result?.artifact.manifest)
+        XCTAssertEqual(manifest.estimatedByteCount, try ExportStorageEstimator.estimatedOutputBytes(durationSeconds: 4))
+        XCTAssertEqual(manifest.byteCount, 4096)
+        let data = try Data(contentsOf: root.appendingPathComponent(manifest.operationID.uuidString).appendingPathComponent(ExportManifest.fileName))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(json["estimatedByteCount"])
+        XCTAssertNotNil(json["byteCount"])
+        // A manifest written without the field still decodes (older results stay recoverable).
+        var legacy = json
+        legacy.removeValue(forKey: "estimatedByteCount")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(ExportManifest.self, from: JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertNil(decoded.estimatedByteCount)
+    }
+
+    // MARK: Relaunch recovery (owner-approved 2026-12-21)
+
+    /// Three unsaved results and one saved one from an earlier session: each unsaved one is offered in turn (save,
+    /// explicit discard, later); the saved one is never offered; `나중에` removes nothing.
+    func testRelaunchOffersEveryUnsavedResultInTurn() async throws {
+        let earlier = FakeExportRenderer(store: store)
+        var ids: [UUID] = []
+        for volume in [10, 20, 30, 40] {
+            let artifact = try await earlier.render(try ExportSnapshot.make(project: try project(volume: volume), availability: [:]), progress: { _ in })
+            ids.append(artifact.operationID)
+            // Manifest dates are stored with whole seconds: keep the four results distinct in time.
+            try await Task.sleep(for: .milliseconds(1050))
+        }
+        _ = try await store.setPhotos(.saved, operationID: ids[0])
+        _ = try await store.setPhotos(.saveFailed, operationID: ids[1])
+
+        let relaunched = ExportArtifactStore(root: root)
+        let photos = FakeExportPhotosSaver()
+        let renderer = FakeExportRenderer(store: relaunched)
+        let flow = ExportFlowModel(store: relaunched, renderer: renderer, photos: photos, idleTimer: FakeIdleTimer())
+        await flow.restore()
+        // Newest first: ids[3], ids[2], ids[1]; ids[0] is saved and not offered.
+        XCTAssertEqual(flow.stage, .result)
+        XCTAssertTrue(flow.isRecovered)
+        XCTAssertEqual(flow.result?.artifact.operationID, ids[3])
+        XCTAssertEqual(flow.result?.photos, .notSaved)
+        XCTAssertEqual(flow.pendingRecoveryCount, 2)
+
+        // 1) Save to Photos, then `완료`: saved and cleaned up; the next one is offered.
+        flow.retrySave()
+        await flow.settle()
+        XCTAssertEqual(flow.result?.photos, .saved)
+        XCTAssertEqual(photos.savedURLs.count, 1)
+        flow.done()
+        XCTAssertEqual(flow.result?.artifact.operationID, ids[2])
+        XCTAssertEqual(flow.stage, .result)
+        XCTAssertEqual(flow.pendingRecoveryCount, 1)
+        await waitUntil(!self.operationDirectories().contains(ids[3].uuidString))
+        XCTAssertFalse(operationDirectories().contains(ids[3].uuidString))
+
+        // 2) Explicit discard (asks first).
+        flow.done()
+        XCTAssertEqual(flow.confirmation, .discardOnDone)
+        flow.confirm(.discardOnDone)
+        XCTAssertEqual(flow.result?.artifact.operationID, ids[1])
+        XCTAssertEqual(flow.result?.photos, .failed(.failed))
+        XCTAssertEqual(flow.pendingRecoveryCount, 0)
+        await waitUntil(!self.operationDirectories().contains(ids[2].uuidString))
+        XCTAssertFalse(operationDirectories().contains(ids[2].uuidString))
+
+        // 3) Later: nothing removed, nothing left on screen, leaving does not ask.
+        flow.postponeRecovery()
+        XCTAssertNil(flow.result)
+        XCTAssertEqual(flow.stage, .idle)
+        XCTAssertTrue(flow.requestLeave())
+        flow.editorClosed()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(operationDirectories().contains(ids[1].uuidString))
+        XCTAssertTrue(operationDirectories().contains(ids[0].uuidString), "the saved one is left to the startup sweep")
+        XCTAssertEqual(renderer.renderCount, 0, "recovery never re-renders")
+
+        // The next Editor session offers the postponed one again.
+        let again = ExportFlowModel(store: relaunched, renderer: renderer, photos: photos, idleTimer: FakeIdleTimer())
+        await again.restore()
+        XCTAssertEqual(again.result?.artifact.operationID, ids[1])
+        XCTAssertTrue(again.isRecovered)
+    }
+
+    func testRecoveredResultCanBeSharedAndSwipingItAwayKeepsItForLater() async throws {
+        let earlier = FakeExportRenderer(store: store)
+        let artifact = try await earlier.render(try ExportSnapshot.make(project: try project(), availability: [:]), progress: { _ in })
+        let (flow, _, photos, _) = model()
+        await flow.restore()
+        flow.shareResult()
+        XCTAssertEqual(flow.sharingURL, artifact.fileURL)
+        flow.postponeRecovery()
+        XCTAssertNotNil(flow.result, "not while the share sheet is up")
+        flow.shareEnded()
+        XCTAssertTrue(photos.savedURLs.isEmpty)
+        XCTAssertEqual(flow.result?.photos, .notSaved, "sharing is not saving")
+        flow.closeResultPanel()
+        XCTAssertNil(flow.result)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(operationDirectories(), [artifact.operationID.uuidString])
+    }
+
+    func testStoreDiscardUnresolvedRemovesOnlyUnsavedResults() async throws {
+        let earlier = FakeExportRenderer(store: store)
+        let saved = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 1), availability: [:]), progress: { _ in })
+        _ = try await store.setPhotos(.saved, operationID: saved.operationID)
+        _ = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 2), availability: [:]), progress: { _ in })
+        let uncertain = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 3), availability: [:]), progress: { _ in })
+        _ = try await store.setPhotos(.saveRequested, operationID: uncertain.operationID)
+        let live = try await store.beginOperation()
+        let removed = await store.discardUnresolved()
+        XCTAssertEqual(removed, 2)
+        XCTAssertEqual(Set(operationDirectories()), [saved.operationID.uuidString, live.id.uuidString])
     }
 }

@@ -563,6 +563,116 @@ final class ProjectsEntryModelTests: XCTestCase {
         XCTAssertEqual(model.savedProjectID, saved.id, "the entry still reports the same saved Project")
     }
 
+    // MARK: - Unsaved Export warning (ADR-061, owner-approved 2026-12-21)
+
+    private final class ExportsProbe {
+        var count: Int
+        var discards = 0
+        init(count: Int) { self.count = count }
+        var access: ProjectsEntryModel.UnsavedExports {
+            ProjectsEntryModel.UnsavedExports(count: { self.count }, discardAll: { self.discards += 1; self.count = 0 })
+        }
+    }
+
+    private func makeModel(repository: any ProjectRepository, recorder: Recorder, exports: ExportsProbe,
+                           deletion: ProjectDeletionCoordinator? = nil) -> ProjectsEntryModel {
+        let gate = FakeProjectStorageGate(verdict: .sufficient)
+        return ProjectsEntryModel(
+            composition: ProjectCompositionCoordinator(repository: repository, mediaStore: store,
+                                                       validator: Phase5ReadyMediaValidator(inspector: AVAssetProjectMediaInspector()),
+                                                       storage: gate, lifecycle: ProjectLifecycleOperationGate()),
+            mediaStore: store,
+            mediaSelector: FakeProjectMediaSelector(script: .cancel),
+            storageGate: gate,
+            deletion: deletion,
+            unsavedExports: exports.access,
+            onContinueEditing: { recorder.continued.append($0) },
+            onNewProject: { recorder.newProject.append($0) },
+            onProjectCommitted: { recorder.committed.append($0) })
+    }
+
+    func testReplaceWithAnUnsavedVideoWarnsAndCancelKeepsEverything() async throws {
+        let repository = InMemoryProjectRepository()
+        let saved = try VlogProject(orientation: .portrait9x16)
+        try repository.create(saved)
+        let recorder = Recorder(), exports = ExportsProbe(count: 2)
+        let model = makeModel(repository: repository, recorder: recorder, exports: exports)
+        model.load()
+        model.requestNewProject()
+        XCTAssertTrue(model.isReplacementConfirmationPresented)
+        let check = model.confirmReplacement()
+        XCTAssertTrue(model.isComposing, "locked while checking")
+        await check?.value
+        XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(saved.id)))
+        XCTAssertTrue(recorder.newProject.isEmpty, "nothing starts before the user decides")
+        XCTAssertFalse(model.canDeleteProject)
+
+        // `취소`: the video is kept and the Project is not replaced.
+        model.keepUnsavedExport()
+        XCTAssertNil(model.unsavedExportWarning)
+        XCTAssertEqual(exports.discards, 0)
+        XCTAssertEqual(exports.count, 2)
+        XCTAssertTrue(recorder.newProject.isEmpty)
+        XCTAssertEqual(try repository.recentProjects().map(\.id), [saved.id])
+        XCTAssertEqual(model.savedProjectID, saved.id)
+        XCTAssertFalse(model.isComposing)
+    }
+
+    func testReplaceDiscardRemovesTheUnsavedVideosThenContinues() async throws {
+        let repository = InMemoryProjectRepository()
+        let saved = try VlogProject(orientation: .portrait9x16)
+        try repository.create(saved)
+        let recorder = Recorder(), exports = ExportsProbe(count: 1)
+        let model = makeModel(repository: repository, recorder: recorder, exports: exports)
+        model.load()
+        model.requestNewProject()
+        await model.confirmReplacement()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(saved.id)))
+        await model.discardUnsavedExportAndContinue()?.value
+        XCTAssertEqual(exports.discards, 1)
+        XCTAssertEqual(recorder.newProject, [.replacingSaved(saved.id)], "the confirmed replacement continues")
+        XCTAssertNil(model.unsavedExportWarning)
+    }
+
+    func testReplaceWithoutUnsavedVideosDoesNotWarn() async throws {
+        let repository = InMemoryProjectRepository()
+        let saved = try VlogProject(orientation: .portrait9x16)
+        try repository.create(saved)
+        let recorder = Recorder(), exports = ExportsProbe(count: 0)
+        let model = makeModel(repository: repository, recorder: recorder, exports: exports)
+        model.load()
+        model.requestNewProject()
+        await model.confirmReplacement()?.value
+        XCTAssertNil(model.unsavedExportWarning)
+        XCTAssertEqual(recorder.newProject, [.replacingSaved(saved.id)])
+        XCTAssertEqual(exports.discards, 0)
+    }
+
+    func testDeletionWithAnUnsavedVideoWarnsFirst() async throws {
+        let repository = FailableProjectRepository()
+        let gate = ProjectLifecycleOperationGate()
+        let recorder = Recorder(), exports = ExportsProbe(count: 1)
+        let model = makeModel(repository: repository, recorder: recorder, exports: exports,
+                              deletion: ProjectDeletionCoordinator(repository: repository, store: FailableRecoveryStore(store), lifecycle: gate))
+        let project = try seedSavedProject(repository)
+        model.load()
+        model.requestProjectDeletion()
+        await model.confirmProjectDeletion()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .delete(project.id))
+        XCTAssertNotNil(try repository.project(id: project.id), "nothing deleted yet")
+
+        model.keepUnsavedExport()
+        XCTAssertNotNil(try repository.project(id: project.id), "취소 keeps the Project and the video")
+        XCTAssertEqual(exports.discards, 0)
+
+        model.requestProjectDeletion()
+        await model.confirmProjectDeletion()?.value
+        await model.discardUnsavedExportAndContinue()?.value
+        XCTAssertEqual(exports.discards, 1)
+        XCTAssertNil(try repository.project(id: project.id))
+        XCTAssertNil(model.savedProjectID)
+    }
+
     func testLoadFailureIsUnknownAndBlocksCreatingAndOpening() throws {
         let repository = FailingLookupRepository()
         let recorder = Recorder()

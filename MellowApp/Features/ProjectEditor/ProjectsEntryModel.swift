@@ -123,14 +123,42 @@ final class ProjectsEntryModel {
         static let reloadAction = L("다시 불러오기")
     }
 
+    /// The Export results a Project change could leave behind (ADR-061, owner-approved 2026-12-21). Nil = not checked.
+    struct UnsavedExports {
+        /// How many results are not known to be in Photos.
+        let count: () async -> Int
+        /// The user's explicit discard of all of them.
+        let discardAll: () async -> Void
+
+        init(count: @escaping () async -> Int, discardAll: @escaping () async -> Void) {
+            self.count = count
+            self.discardAll = discardAll
+        }
+
+        init(store: ExportArtifactStore) {
+            self.init(count: { await store.unresolvedArtifacts().count },
+                      discardAll: { await store.discardUnresolved() })
+        }
+    }
+
+    /// The confirmed Project change waiting for the unsaved-video warning: `취소` keeps the video and changes nothing.
+    enum UnsavedExportWarning: Equatable {
+        case replace(NewProjectIntent)
+        case delete(UUID)
+    }
+
     /// Refreshed by `load()`; never mutated by intents. The screen shows no Project metadata (ADR-036),
     /// so the lookup result alone is the whole state.
     private(set) var lookup: SavedProjectLookup = .notLoaded
     /// True while the ADR-034 replacement confirmation is on screen.
     var isReplacementConfirmationPresented = false
+    /// The unsaved-video warning on screen (after the replace / delete confirmation).
+    private(set) var unsavedExportWarning: UnsavedExportWarning?
+    /// True while the unsaved-video check runs (the screen is locked like an operation).
+    private(set) var isCheckingUnsavedExports = false
     /// True from picker presentation until the operation reaches a terminal state (including while it waits for an
     /// explicit Retry). Back is hidden meanwhile (D7b §4).
-    var isComposing: Bool { isSelecting || isDeletingProject || importPresenter.isActive }
+    var isComposing: Bool { isSelecting || isDeletingProject || isCheckingUnsavedExports || importPresenter.isActive }
     private var isSelecting = false
     /// ADR-058: the range step of the running Select Clips operation (presented full screen while non-nil).
     private(set) var rangeSelection: ImportRangeSelectionSession?
@@ -167,6 +195,7 @@ final class ProjectsEntryModel {
     private let composition: ProjectCompositionCoordinator
     private let deletion: ProjectDeletionCoordinator?
     private let onProjectDeleted: () -> Void
+    private let unsavedExports: UnsavedExports?
     private let importServices: ImportFlowServices?
     private let routeProbe: () -> () -> Bool
     private let mediaStore: any ProjectMediaStoring
@@ -184,6 +213,7 @@ final class ProjectsEntryModel {
         storageGate: any ProjectStorageGating,
         importServices: ImportFlowServices? = nil,
         deletion: ProjectDeletionCoordinator? = nil,
+        unsavedExports: UnsavedExports? = nil,
         routeProbe: @escaping () -> () -> Bool = { { true } },
         onContinueEditing: @escaping (UUID) -> Void,
         onNewProject: @escaping (NewProjectIntent) -> Void = { _ in },
@@ -192,6 +222,7 @@ final class ProjectsEntryModel {
     ) {
         self.composition = composition
         self.deletion = deletion
+        self.unsavedExports = unsavedExports
         self.onProjectDeleted = onProjectDeleted
         self.importServices = importServices
         self.routeProbe = routeProbe
@@ -223,7 +254,7 @@ final class ProjectsEntryModel {
     /// Deletion is offered only while the screen is idle: no operation running or waiting, no alert on screen.
     var canDeleteProject: Bool {
         showsProjectDeletion && !isComposing && compositionMessage == nil && retryPrompt == nil
-            && !isReplacementConfirmationPresented && pendingDeletionProjectID == nil
+            && !isReplacementConfirmationPresented && pendingDeletionProjectID == nil && unsavedExportWarning == nil
     }
     var isDeletionConfirmationPresented: Bool { pendingDeletionProjectID != nil }
 
@@ -246,10 +277,52 @@ final class ProjectsEntryModel {
     func confirmProjectDeletion() -> Task<Void, Never>? {
         guard let projectID = pendingDeletionProjectID else { return nil }
         pendingDeletionProjectID = nil
+        guard deletion != nil, !isComposing else { return nil }
+        guard let unsavedExports else { return startDeletion(projectID) }
+        // An unsaved completed video asks once more before the Project goes (ADR-061).
+        isCheckingUnsavedExports = true
+        return Task {
+            let count = await unsavedExports.count()
+            isCheckingUnsavedExports = false
+            if count > 0 {
+                unsavedExportWarning = .delete(projectID)
+            } else {
+                await startDeletion(projectID)?.value
+            }
+        }
+    }
+
+    private func startDeletion(_ projectID: UUID) -> Task<Void, Never>? {
         guard let deletion, !isComposing else { return nil }
         isDeletingProject = true
         let isRouteLive = routeProbe()
         return Task { await self.runConfirmedDeletion(projectID, deletion: deletion, isRouteLive: isRouteLive) }
+    }
+
+    // MARK: - Unsaved Export warning (ADR-061, owner-approved 2026-12-21)
+
+    /// `취소`: the unsaved video is kept and the Project is neither replaced nor deleted.
+    func keepUnsavedExport() {
+        unsavedExportWarning = nil
+    }
+
+    /// `버리고 새로 만들기` / `버리고 삭제`: the user's explicit discard of the unsaved videos, then the confirmed change.
+    @discardableResult
+    func discardUnsavedExportAndContinue() -> Task<Void, Never>? {
+        guard let warning = unsavedExportWarning, let unsavedExports else { return nil }
+        unsavedExportWarning = nil
+        isCheckingUnsavedExports = true
+        return Task {
+            await unsavedExports.discardAll()
+            isCheckingUnsavedExports = false
+            switch warning {
+            case .replace(let intent):
+                onNewProject(intent)
+                await runSelectClips(intent)
+            case .delete(let projectID):
+                await startDeletion(projectID)?.value
+            }
+        }
     }
 
     private func runConfirmedDeletion(_ projectID: UUID, deletion: ProjectDeletionCoordinator, isRouteLive: () -> Bool) async {
@@ -318,12 +391,28 @@ final class ProjectsEntryModel {
     /// `새 프로젝트 만들기`: closes the confirmation, delivers the confirmed intent and starts the
     /// Select-Clips flow. The saved Project is not touched here — Safe Atomic Replacement happens in
     /// the coordinator only after the replacement Project is fully committed.
-    func confirmReplacement() {
+    @discardableResult
+    func confirmReplacement() -> Task<Void, Never>? {
         isReplacementConfirmationPresented = false
-        guard case .loaded = lookup else { return }
+        guard case .loaded = lookup else { return nil }
         let intent: NewProjectIntent = savedProjectID.map(NewProjectIntent.replacingSaved) ?? .fresh
-        onNewProject(intent)
-        Task { await runSelectClips(intent) }
+        guard let unsavedExports else {
+            onNewProject(intent)
+            return Task { await runSelectClips(intent) }
+        }
+        guard !isComposing else { return nil }
+        // An unsaved completed video asks once more before the saved Project is replaced (ADR-061).
+        isCheckingUnsavedExports = true
+        return Task {
+            let count = await unsavedExports.count()
+            isCheckingUnsavedExports = false
+            if count > 0 {
+                unsavedExportWarning = .replace(intent)
+            } else {
+                onNewProject(intent)
+                await runSelectClips(intent)
+            }
+        }
     }
 
     /// Select Clips. With `importServices` (production and every DEBUG route since 2026-10-06) this is the Phase 6

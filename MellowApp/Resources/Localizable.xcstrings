@@ -7565,6 +7565,142 @@
           }
         }
       }
+    },
+    "사진 앱에 저장": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에 저장"
+          }
+        }
+      }
+    },
+    "나중에": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
+          }
+        }
+      }
+    },
+    "이전에 만든 영상이 아직 사진 앱에 없어요. 저장하거나 공유할 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A video you made earlier isn’t in Photos yet. You can save or share it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전에 만든 영상이 아직 사진 앱에 없어요. 저장하거나 공유할 수 있어요."
+          }
+        }
+      }
+    },
+    "저장하지 않은 영상이 %lld개 더 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more unsaved videos."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 영상이 %lld개 더 있어요."
+          }
+        }
+      }
+    },
+    "저장하지 않은 완성 영상이 있어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You Have an Unsaved Video"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 완성 영상이 있어요"
+          }
+        }
+      }
+    },
+    "새 프로젝트를 시작하면 이 영상이 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting a new project removes this video. To keep it, cancel, then save or share it from your current project."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 프로젝트를 시작하면 이 영상이 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+          }
+        }
+      }
+    },
+    "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting the project also removes this video. To keep it, cancel, then save or share it from your current project."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+          }
+        }
+      }
+    },
+    "버리고 삭제": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and Delete"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버리고 삭제"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
