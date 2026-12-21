@@ -3017,6 +3017,10 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 
 이 Lifecycle 계약은 ADR-025의 Result Artifact Lifecycle과 B03의 Source-media Lifetime 및 Project Validity를 함께 적용한다.
 
+2026-12-21 구현 기록 1(`phase/09-export`, Simulator Unit Test만): ADR-060 Export Profile 상수와 `Mellow_yyyyMMdd_HHmm.mp4` 파일 이름(같은 이름은 `_2`, `_3`)을 구현했다.
+2026-12-21 구현 기록 1: Task 24 · 25의 Storage 요구량 `추정 출력 크기 × 2 + 256 MiB`를 Fail-closed로 구현했고 추정 공식 상수(VBR 1.25, Header 1 MiB)는 Pending이라 한곳(`ExportStorageEstimator`)에 모았다.
+2026-12-21 구현 기록 1: Task 6 · 16의 Operation Directory(`Application Support/Mellow/Exports/<UUID>/`)와 Sidecar Manifest, `.sb-*` Sidecar를 포함한 Directory 단위 정리, 시작 시 Sweep(미완성 · 저장 완료 결과 삭제, 저장하지 않은 결과 유지)을 구현했다; 기기 검증은 하지 않았다.
+
 ## Unit Tests
 
 - Export Profile
