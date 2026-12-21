@@ -5774,6 +5774,15 @@ ADR-056은 자막 Burn-in이 Preview와 같은 `ClipCaptionLayout`과 같은 묶
 
 2026-12-21: 추정 출력 크기 공식의 상수(VBR 1.25, Header 1 MiB — 코드 한곳에 격리), 8 Mbps A/B, 정리용 짧은 Background Task, R4 · R6 실제 촬영본 검증은 여전히 Pending이다.
 
+2026-12-21 (소유자 승인, 추가): 추정 출력 크기 공식의 상수는 Accepted가 되었다.
+
+- VBR 여유 계수는 1.25, Header 여유는 1 MiB이며 `ExportStorageEstimator` 한곳에만 둔다(잠정 표시 제거).
+- 모든 성공 결과의 Sidecar Manifest에 추정 크기(`estimatedByteCount`)를 실제 크기(`byteCount`) 옆에 기록하고, Debug 빌드는 두 값과 비율을 개발 로그에 남겨 기기 실행에서 비교할 수 있게 한다.
+- iPhone 14 Pro 기기 실행(2026-12-21, 190.553초 Project)에서 실제 출력은 280,382,213 B로 추정 약 364 MB의 약 0.77배였다(추정이 보수적임을 확인; 다른 기기 · 촬영본에서의 비율은 계속 기록한다).
+- 같은 기기 실행에서 24 fps Clip 구간의 1/30 Tick 누락(5 Tick 중 1개)과 1초를 넘는 Keyframe 간격이 발견되었다; 렌더러가 모든 1/30 Tick에 정확히 한 Frame을 쓰도록(전달되지 않은 Tick은 직전 Frame 반복) 고쳤고 혼합 30 / 24 / 25 fps Simulator 통합 시험을 추가했다(커밋 `132639e`). 기기 Encoder의 Keyframe 간격은 다시 기기에서 확인해야 한다.
+
+8 Mbps A/B, 정리용 짧은 Background Task, R4 · R6 실제 촬영본 검증은 여전히 Pending이다.
+
 ## Consequences
 
 ### Benefits
@@ -5873,6 +5882,17 @@ Phase 9 Structural UX Gate는 Export UI 구현 전에 Action 배치, Progress, �
 - 성공 결과의 위치는 `Application Support/Mellow/Exports/<Operation UUID>/`이며 저장하지 않은 성공 결과는 조용히 지우지 않는다.
 
 2026-12-21: 사진 권한 설명 문구(`NSPhotoLibraryAddUsageDescription`, 현재 촬영 클립만 언급) 변경, 저장 완료 결과를 확인 없이 정리하는 정확한 시점(구현 초안: `완료`, 편집기 닫기, 다음 실행 Sweep), Durable Identity 형식(구현 초안: Sidecar Manifest와 Snapshot Fingerprint)은 여전히 Pending이다.
+
+2026-12-21 (소유자 승인, 추가): 위 Pending 중 다음 항목은 Accepted가 되었다.
+
+- **사진 권한 설명 문구:** `NSPhotoLibraryAddUsageDescription`은 촬영한 클립과 완성한 영상을 저장할 때 쓴다고 밝힌다(한국어 "촬영한 클립과 완성한 영상을 사진 보관함에 저장할 때 사용해요.", 영어 "Mellow saves your recorded clips and finished videos to your Photos library.").
+- **저장 완료 결과의 정리 조건:** 확인 없이 지우는 것은 다음을 모두 만족할 때만이다 — Photos 저장이 성공으로 확인됨, 공유 창이 열려 있지 않음(완료 콜백 전이면 공유 창이 닫힐 때까지 미룬다), Photos 저장이 진행 중이 아님. 실패하거나 결과를 알 수 없는 저장은 어떤 경우에도 삭제 사유가 되지 않으며, 그런 결과는 사용자의 명시적 버리기로만 지운다. 정리는 Mellow의 Export 작업 Directory만 지우고 원본 Media와 Photos Asset은 건드리지 않는다. 정리 시점은 `완료`, 편집기 닫기, 새 Export로 대체, 다음 실행 Sweep이다.
+- **재실행 후 복구:** 저장하지 않은 성공 결과는 재실행 후에도 남고, 다음에 편집기를 열면 하나씩(최신순) 결과 패널로 보여 준다 — `사진 앱에 저장`(또는 `다시 저장`), `공유하기`, `나중에`, `버리기`(확인 후). `나중에`나 패널을 내리는 것은 아무것도 지우지 않으며 다음에 편집기를 열 때 다시 보여 준다; 결과를 알 수 없는 저장은 저장됨으로 보이지 않고 다시 저장은 중복 가능성 확인 뒤에만 한다. 이에 따라 "저장하지 않은 결과는 한 번에 최대 하나"는 재실행 후 여러 개가 남을 수 있도록 완화되며, Non-goal의 "과거 Export 목록과 자동 복구 UI"는 이 최소 순차 복구 안내를 제외한 범위로 좁혀진다.
+- **Project 대체 · 삭제 경고:** 저장하지 않은 완성 영상이 있으면 `프로젝트` 화면의 ADR-033 대체(`새 프로젝트 만들기` 확인 뒤)와 프로젝트 삭제(`삭제` 확인 뒤) 전에 "저장하지 않은 완성 영상이 있어요" 확인을 한 번 더 보여 준다; `취소`는 영상과 Project를 그대로 두고, `버리고 새로 만들기` / `버리고 삭제`는 영상을 지운 뒤 확인한 변경을 계속한다. 저장된 Project가 없는 새 프로젝트 시작은 경고하지 않으며, 남은 결과는 다음 편집기에서 복구 안내된다.
+- **Durable Identity:** 구현 초안대로 Sidecar Manifest(`manifest.json`, Operation UUID · Project ID · Snapshot Fingerprint · 크기 · Photos 상태)를 쓰고 Schema는 바꾸지 않는다.
+- 한국어 문구는 모두 `ExportCopy`에 두며 최종 문구는 Simulator 화면 캡처로 소유자 검토를 받는다.
+
+남은 것: 한국어 최종 문구 검토, 실제 기기에서의 저장 · 공유 · 복구 확인은 아직 완료되지 않았다.
 
 ## Consequences
 
