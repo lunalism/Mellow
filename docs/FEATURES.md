@@ -862,6 +862,7 @@ Full Vlog Preview는 Raw Clip을 단순 연결하는 기능이 아니라 현재 
 HDR Source라는 이유로 Preview만 HDR로 재생하는 별도 기본 Pipeline을 두지 않는다.
 
 초기 MVP에서는 Clip Boundary에 Fade, Dissolve, Crossfade, Audio Fade 또는 Audio Crossfade를 자동 삽입하지 않고 현재 Clip Order를 직접 이어서 재생한다.
+(2026-12-21, ADR-057 Revision 3: Clip 경계에는 여전히 Audio Fade가 없고, 원본 소리는 Project 전체 끝에서만 `min(0.3초, Project 길이 ÷ 3)` 동안 한 번 Fade-out한다.)
 
 Full Vlog Preview는 하나 이상의 Usable Committed Clip, Unresolved Unavailable Clip 부재와 Valid Composition Source가 있을 때만 제공한다.
 
@@ -1209,6 +1210,7 @@ Phase 7은 Text 입력 / 수정 UI를 소유하고 Phase 8 Preview와 Phase 9 Ex
 - Preview와 Export는 같은 음량 Mixing 결과를 낸다.
 - 기본은 `음악 없음`; 처음 고르면 음량 40 %, 곡을 바꾸면 음량 유지; 음악 목록에서 곡별 미리 듣기(선택 · 저장하지 않음)를 한다. (2026-12-21 소유자 결정: 처음 고를 때의 음량을 50 %로 바꾼다 — 이미 저장된 Project의 음악 음량은 다시 쓰지 않으며, 50 %의 청취 적합성은 iPhone 14 Pro 확인 대상이다.)
 - 자동 Fade 1초 in / 2초 out(6초 미만 Project는 길이 ÷ 6 / ÷ 3), 곡보다 긴 Project는 2초 Crossfade로 반복한다; 사용자 설정은 없다.
+- (2026-12-21, ADR-057 Revision 3) 원본 소리는 Project 끝에서 `min(0.3초, Project 길이 ÷ 3)` 동안 저장 음량에서 0까지 선형으로 한 번 Fade-out한다; 마지막 Clip이 더 짧으면 앞 Clip까지 이어지고, Fade-in과 Clip 경계 Fade는 없으며, 사용자 설정은 없다.
 - 원본 소리와 배경음악 음량은 한 화면에 동시에 보이며 재생 중 즉시 들리게 바뀐다; `현재 클립 반복`(기본 켜짐, 저장 안 됨)으로 한 Clip을 반복해 균형을 맞춘다.
 - 한 번의 `적용`은 저장 한 번 · Undo 한 단계이고, `취소`는 모든 변경을 버리며, 변경 없는 `적용`은 저장하지 않는다.
 

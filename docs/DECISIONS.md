@@ -5377,6 +5377,7 @@ ADR-053(Trim), ADR-055(Framing)의 Clip Edit Mode와 ADR-054(수동 VoiceOver �
 **Date:** 2026-12-17
 **Status:** Accepted for the product direction (소유자 승인); 기술 Parameter와 UI 배치는 Proposed이며 구현 전에 소유자 승인이 필요하다.
 **Revision 1 (2026-12-17):** 통합 `소리` 화면(Mellow Audio V2 Prototype)과 아래 기술 Parameter가 소유자 승인으로 Accepted 되었고 구현되었다 — 상태 Needs Device Test(이 ADR 끝의 Revision 1 참고).
+**Revision 3 (2026-12-21):** 원본 소리는 Project 전체 끝에서 한 번만 `min(0.3초, Project 길이 ÷ 3)` 동안 선형으로 Fade-out한다 — 소유자 승인, 구현됨, Needs Device Test(이 ADR 끝의 Revision 3 참고).
 **ADR-059 (2026-12-18):** `소리` 진입점(Dock), `취소` / `적용`과 `현재 클립 반복` 기본 켜짐은 ADR-059의 세 단계 Workflow(`소리 편집`: `이전` / `다음`, 반복 기본 꺼짐)로 대체되었다; Audio 기술 규칙은 그대로다.
 
 ## Context
@@ -5486,6 +5487,50 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - 이후 Catalog에서 곡을 빼는 경우의 정책(현재는 식별자를 보존하고 재생 불가로 표시).
 
 **상태:** Revision 2 Implemented(실시간 변경을 유지형 Tap으로) · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+
+## Revision 3 — 2026-12-21: Project 끝 원본 소리 Fade-out
+
+**Status:** Accepted(소유자 승인, 2026-12-21) · Implemented(`feat/project-end-source-fade`) · Needs Device Test.
+
+### 승인된 규칙
+
+- 배경음악 규칙은 그대로다: 1초 Fade-in, 2초 Fade-out, 반복 시 2초 Crossfade.
+- 원본 소리(Clip의 Audio Track)는 Project 전체의 끝에서 한 번만 Fade-out한다.
+- Fade 길이는 `F = min(0.3초, Project 길이 ÷ 3)`이다.
+- Gain은 Fade 구간 시작의 저장된 Clip 음량에서 Project 끝의 0까지 연속 선형으로 내려간다.
+- Fade-in은 없고, 일반 Clip 경계에는 Fade를 넣지 않는다.
+- Fade 구간은 Clip이 아니라 Project Timeline 위에 있다.
+- 마지막 Clip이 F보다 짧으면(Trim 최소 0.1초) 구간이 앞 Clip(들)까지 이어지며, Fade 계수는 Clip 경계에서 끊기지 않는다.
+- 경계 양쪽의 Clip은 각자의 저장 음량에 같은 Fade 계수를 곱한다(음량이 다른 Clip 사이의 기존 계단은 그대로다).
+- 계단처럼 들리는 Gain 변화를 피하기 위해 변하는 부분은 음악 곡선과 같이 50 ms 이하 선형 조각으로 나누고, Clip 경계에서도 나눈다(측정된 AVFoundation Seek 동작, `MusicTimeline.maxChangingRamp`).
+
+### 짧은 마지막 Clip, 무음, 반복
+
+- 0.2초 마지막 Clip: 0.3초 구간 중 0.1초가 앞 Clip의 끝에 놓이며 연속으로 내려간다.
+- 0.9초 이하 Project는 F가 Project 길이의 ⅓이다(예: 0.2초 Project는 약 0.067초).
+- 무음 마지막 Clip(Audio Track 없음)이나 0 % Clip은 들리는 변화가 없고 재생 · Mix가 깨지지 않는다.
+- Clip Audio가 전혀 없으면 원본 소리 Track에 아무것도 더하지 않는다.
+- `현재 클립 반복`의 반복 시점은 바뀌지 않는다.
+- 마지막 Clip을 반복하면 그 Clip에 걸친 Fade 부분이 매 반복마다 들린다 — 끝까지 이어 재생할 때와 같다.
+- Trim 화면 미리보기와 사용할 수 없는 Clip 때문에 선택 Clip만 재생하는 Preview는 Project 끝이 아니므로 Fade를 적용하지 않는다(`PreviewCompositionRequest.fadesAtProjectEnd = false`).
+
+### 구현과 Preview · Export 일치
+
+- 정의는 한 곳뿐이다: `SourceEndFade`와 `ProjectAudioMixPlan.clipRamps`(Clip 상수 구간 × 끝 Fade).
+- 저장 Mix(`PreviewAudioLayout.audioMix(levels:)`)와 Phase 9 Export(ADR-060)는 같은 Plan을 사용하므로 Preview와 Export가 같은 Fade를 갖는다; 별도 구현을 두지 않는다.
+- 실시간 Preview(Revision 2의 유지형 Tap)는 Mix를 계속 한 번만 설치한다: 원본 소리 Track에 같은 분할의 단위 Gain 끝 곡선을 고정으로 넣고, Clip별 음량은 Tap이 계속 맡는다.
+- 값이 자리 잡으면 곡선 × Tap Gain은 같은 값의 저장 Plan과 같다(Unit Test로 Ramp 단위와 표본 시각마다 확인).
+- `audioMix(levels:)`는 Clip이 있는 Project라면 모든 Clip 100 %이고 음악이 없어도 더 이상 nil을 반환하지 않는다 — 끝 Fade가 항상 적용되기 때문이다.
+- 구현 중 측정(Simulator Offline Render): 한 Ramp가 앞 Ramp의 끝 시각에서 다른 값으로 시작하고 뒤에 Ramp가 더 이어지면 AVFoundation이 새 Ramp의 시작 값을 무시하고 앞 값에서 보간하는 경우가 있었다(0.16 → 0.5 Clip 경계 100 ms 뒤 0.19).
+- 그래서 이런 계단은 48 kHz 한 Tick(약 21 µs) 뒤에서 시작하게 했고, 그러면 정확한 계단으로 렌더링된다; 연속 이음(Fade · Crossfade · 끝 Fade 조각)은 바뀌지 않는다.
+- Clip 음량 계단이 있는 Track에서는 저장 Mix의 끝 Fade가 실시간 Mix보다 약 2 ms 일찍 렌더링되는 것이 측정되었다(계단이 없으면 동일) — 0.3초 Fade의 1/150 수준으로 들리는 차이로 보지 않으며 Export 구현에서 PCM으로 다시 확인한다.
+
+### 검증
+
+- Unit · Offline Render Test(`ProjectAudioTests`): 긴 · 0.9초 · 0.2초 Project의 F, 경계 연속성, 구간 밖 변화 Ramp 없음, 조각 ≤ 50 ms, 끝 이전과 모든 Clip 경계의 수준 2 % 이내 불변, 구간 안 선형 하강 2 % 이내, 끝 무음, 40 % 마지막 Clip이 0.16에서 시작, 무음 · 0 % 마지막 Clip, 0.2초 마지막 Clip, 구간 안 Seek가 이어 재생과 같음, 실시간 곡선 × Tap = Plan.
+- 기기 청취는 아직 하지 않았다.
+
+**상태:** Revision 3 Implemented · Needs Device Test — iPhone 14 Pro Test Project 청취 확인 대기(말소리 · 주변음 끝 처리, 반복 재생, 짧은 마지막 Clip).
 
 ---
 
