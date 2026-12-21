@@ -17,16 +17,21 @@ struct ProjectEditorDestination: View {
     @State private var preview: EditorPreviewController?
     /// Trim preview (Phase 7): one Clip over its editable range, used only while the edit mode is open.
     @State private var trimPreview: TrimPreviewController?
+    /// Phase 9 Export · Photos save · Share for this Editor session (ADR-061).
+    @State private var exportFlow: ExportFlowModel?
     @State private var unavailable = false
 
     var body: some View {
         Group {
             if let model {
-                ProjectEditorView(model: model, preview: preview, trimPreview: trimPreview, photosSelector: environment.editorPhotosSelector) {
-                    // Reconciliation (ADR-050 050-D D8.5a P2): back to the screen below; reopening goes
-                    // through this gated load again with an empty session history.
-                    environment.router.leaveProjectEditor(projectID)
-                }
+                ProjectEditorView(model: model, preview: preview, trimPreview: trimPreview, photosSelector: environment.editorPhotosSelector,
+                                  returnToProjects: {
+                                      // Reconciliation (ADR-050 050-D D8.5a P2): back to the screen below; reopening goes
+                                      // through this gated load again with an empty session history.
+                                      environment.router.leaveProjectEditor(projectID)
+                                  },
+                                  exportFlow: exportFlow,
+                                  leaveEditor: { environment.router.leaveProjectEditor(projectID) })
             } else if unavailable {
                 ProjectEditorUnavailableView()
             } else {
@@ -67,6 +72,10 @@ struct ProjectEditorDestination: View {
                         }
                     }
                     preview = controller
+                    let flow = environment.makeExportFlow()
+                    exportFlow = flow
+                    // An unresolved result left by an earlier session (relaunch, reopened Editor) is kept, not deleted.
+                    Task { await flow.restore() }
                     #if DEBUG
                     if let hold = environment.uiTestEditorGateHoldMilliseconds {
                         let gate = environment.projectLifecycle
@@ -126,6 +135,10 @@ struct ProjectEditorView: View {
     var photosSelector: PhotosVideoSelector? = nil
     /// `프로젝트 화면으로`: leaves the Editor (reconciliation required).
     var returnToProjects: () -> Void = {}
+    /// Phase 9 export flow; nil where no export is wanted (tests).
+    var exportFlow: ExportFlowModel? = nil
+    /// Leaves the Editor for the Projects screen (after a confirmed discard of an unsaved export).
+    var leaveEditor: () -> Void = {}
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -202,7 +215,9 @@ struct ProjectEditorView: View {
         .onDisappear {
             preview?.suspend()
             trimPreview?.suspend()
+            exportFlow?.editorClosed()
         }
+        .modifier(OptionalExportPresentation(flow: exportFlow, leave: leaveEditor))
         // `.contain` keeps the preview / dock / timeline individually queryable under the container
         // identifier (a bare identifier would swallow them).
         .accessibilityElement(children: .contain)
@@ -270,7 +285,7 @@ struct ProjectEditorView: View {
         // Leaving the Editor is unavailable while an edit is being committed or an import operation runs / waits
         // (D7b §4; not a general late-result policy).
         .navigationBarBackButtonHidden(model.isNavigationLocked || model.editSession != nil || model.soundSession != nil
-                                       || model.stage != .video || model.orderDraft != nil)
+                                       || model.stage != .video || model.orderDraft != nil || exportFlow?.hasUnsavedResult == true)
         .toolbar(model.stage == .review && reviewExpanded ? .hidden : .visible, for: .navigationBar)
         .statusBarHidden(model.stage == .review && reviewExpanded)
         // ADR-059 dock `삭제`: confirmed first; Undo restores the Clip.
@@ -348,7 +363,8 @@ struct ProjectEditorView: View {
                     PreviewTransportBar(controller: preview)
                 }
                 if !reviewExpanded {
-                    FinalReviewActions()
+                    FinalReviewActions(isEnabled: exportFlow != nil && exportFlow?.isBusy == false && model.canLeaveReview,
+                                       save: { startExport(.saveToPhotos) }, share: { startExport(.share) })
                         .padding(.horizontal, 10)
                         .padding(.bottom, 6)
                 }
@@ -514,6 +530,10 @@ struct ProjectEditorView: View {
             } else {
             // `영상 편집` (ADR-059): Back (to Projects) and Undo / Redo / `영상 편집` (`클립 n / N`) / `다음`.
             ToolbarItemGroup(placement: .topBarLeading) {
+                if exportFlow?.hasUnsavedResult == true {
+                    // ADR-061: with an unsaved export the system Back is replaced so leaving can ask first.
+                    EditorLeaveButton(isEnabled: !model.isNavigationLocked, action: requestLeave)
+                }
                 EditorHistoryButton(symbol: "arrow.uturn.backward", label: L("실행 취소"), identifier: "editorUndo",
                                     hint: model.undoTarget.map { L("%@ 실행 취소", $0.description) }, isEnabled: model.canUndo, action: undo)
                 EditorHistoryButton(symbol: "arrow.uturn.forward", label: L("다시 실행"), identifier: "editorRedo",
@@ -556,6 +576,17 @@ struct ProjectEditorView: View {
     }
 
     #endif
+    /// `영상 저장` / `공유`: the preview stops where it is; the export starts from a fresh snapshot of the committed state.
+    private func startExport(_ intent: ExportIntent) {
+        preview?.pause()
+        exportFlow?.start(intent, project: model.project, availability: model.availabilityByClipID)
+    }
+
+    private func requestLeave() {
+        guard let exportFlow else { return leaveEditor() }
+        if exportFlow.requestLeave() { leaveEditor() }
+    }
+
     private var previewPlan: PreviewPlan {
         // The Sound screen previews its draft music; otherwise the committed one (ADR-057).
         let music = model.soundSession != nil ? model.soundSession?.musicTrackID : model.project.music?.trackID
@@ -1024,5 +1055,40 @@ struct ProjectEditorUnavailableView: View {
         }
         .padding()
         .accessibilityIdentifier("projectEditorUnavailable")
+    }
+}
+
+/// Applies the export presentation when the Editor has an export flow.
+private struct OptionalExportPresentation: ViewModifier {
+    let flow: ExportFlowModel?
+    let leave: () -> Void
+
+    func body(content: Content) -> some View {
+        if let flow {
+            content.modifier(ExportFlowPresentation(flow: flow, leave: leave))
+        } else {
+            content
+        }
+    }
+}
+
+/// Back to Projects while an unsaved export exists (the system Back cannot ask first).
+private struct EditorLeaveButton: View {
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(isEnabled ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EditorTextButtonStyle())
+        .disabled(!isEnabled)
+        .accessibilityIdentifier("editorLeave")
+        .accessibilityLabel(L("뒤로"))
+        .accessibilityHint(L("저장하지 않은 영상이 있어요."))
     }
 }

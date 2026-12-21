@@ -189,46 +189,6 @@ struct ClipOrderPanel: View {
     }
 }
 
-/// `최종 확인` bottom actions (ADR-059): `영상 저장` and `공유` are Phase 9 work. Until then they are shown disabled with
-/// an honest note; nothing is encoded, saved or shared.
-struct FinalReviewActions: View {
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                action(L("영상 저장"), symbol: "square.and.arrow.down", identifier: "reviewSaveVideo")
-                action(L("공유"), symbol: "square.and.arrow.up", identifier: "reviewShare")
-                    .frame(maxWidth: 120)
-            }
-            Text(L("영상 저장과 공유는 아직 준비 중이에요."))
-                .font(.footnote)
-                .foregroundStyle(EditorWorkspace.secondaryText)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("reviewExportNotice")
-        }
-        .padding(.horizontal, 8)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
-    private func action(_ title: String, symbol: String, identifier: String) -> some View {
-        Button {} label: {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).font(.body.weight(.semibold))
-                Text(title).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            // Readable although unavailable: the disabled trait and the notice say it is not ready yet.
-            .foregroundStyle(EditorWorkspace.secondaryText)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(EditorWorkspace.dock, in: Capsule())
-            .overlay(Capsule().strokeBorder(EditorWorkspace.hairline, lineWidth: 1))
-        }
-        .buttonStyle(EditorTextButtonStyle())
-        .disabled(true)
-        .accessibilityIdentifier(identifier)
-        .accessibilityLabel(title)
-        .accessibilityHint(L("영상 저장과 공유는 아직 준비 중이에요."))
-    }
-}
-
 /// `크게 보기` / `원래 크기로` of `최종 확인`.
 struct ReviewExpandButton: View {
     let isExpanded: Bool

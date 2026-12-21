@@ -1650,7 +1650,7 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
-    /// `최종 확인` (ADR-059): from the start, no tools / timeline / selection chrome, honest disabled export actions, the
+    /// `최종 확인` (ADR-059): from the start, no tools / timeline / selection chrome, the Phase 9 export actions, the
     /// expanded preview, and `이전` back to `소리 편집` with every setting kept.
     @MainActor
     private func captureReview(_ app: XCUIApplication, prefix: String, copy t: SoundCopy) throws {
@@ -1666,9 +1666,9 @@ final class MellowUITests: XCTestCase {
         let save = app.buttons["reviewSaveVideo"], share = app.buttons["reviewShare"]
         XCTAssertEqual(save.label, t.saveVideo)
         XCTAssertEqual(share.label, t.share)
-        XCTAssertFalse(save.isEnabled, "Phase 9: not available yet")
-        XCTAssertFalse(share.isEnabled)
-        XCTAssertTrue(app.staticTexts["reviewExportNotice"].exists)
+        XCTAssertTrue(save.isEnabled, "Phase 9 export")
+        XCTAssertTrue(share.isEnabled)
+        XCTAssertFalse(app.staticTexts["reviewExportNotice"].exists, "the not-ready notice is gone")
         XCTAssertTrue(app.staticTexts["previewTime"].label.hasPrefix(t.zeroTime), "starts at the beginning: \(app.staticTexts["previewTime"].label)")
         try auditAndCapture(app, name: "\(prefix)-final-review")
         app.buttons["reviewExpand"].tap()
@@ -1684,6 +1684,152 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["soundTitle"].waitForExistence(timeout: 5))
         capture(app, name: "\(prefix)-review-back-to-sound")
         soundBackToVideo(app)
+    }
+
+    // MARK: - Phase 9 Export (ADR-060 / ADR-061; scripted renderer and Photos boundary on the seeded Editor)
+
+    @MainActor
+    private func openReview(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5), file: file, line: line)
+        openSound(app, file: file, line: line)
+        app.buttons["stageNext"].tap()
+        XCTAssertTrue(app.staticTexts["reviewTitle"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+
+    @MainActor
+    private func resultTitle(_ app: XCUIApplication, _ expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        let title = app.staticTexts["exportResultTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), file: file, line: line)
+        XCTAssertEqual(title.label, expected, file: file, line: line)
+    }
+
+    /// `영상 저장`: progress (real fraction) → adding to Photos → `사진 앱에 저장했어요` with `공유하기` / `완료`; `완료` closes it
+    /// and the Editor stays on `최종 확인` with the Project unchanged.
+    @MainActor
+    func testExportSaveShowsProgressThenSaved() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestExport=success", "-uiTestExportSlow"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["exportCancel"].exists, "making the video can be cancelled")
+        capture(app, name: "export-progress")
+        resultTitle(app, "사진 앱에 저장했어요")
+        XCTAssertTrue(app.buttons["exportShare"].exists)
+        XCTAssertFalse(app.buttons["exportSaveAgain"].exists)
+        try auditAndCapture(app, name: "export-saved")
+        app.buttons["exportDone"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["reviewTitle"].exists)
+        XCTAssertTrue(app.buttons["reviewSaveVideo"].isEnabled)
+        app.buttons["stagePrevious"].tap()
+        XCTAssertTrue(app.staticTexts["soundTitle"].waitForExistence(timeout: 5))
+        soundBackToVideo(app)
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "export changes nothing in the Project or its history")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// A Photos failure keeps the result: `다시 저장` saves the same video without making it again.
+    @MainActor
+    func testExportPhotosFailureKeepsResultForRetry() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestExport=success,failure", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "사진 앱에 저장하지 못했어요")
+        XCTAssertTrue(app.buttons["exportShare"].exists, "share stays available")
+        try auditAndCapture(app, name: "export-photos-failed")
+        app.buttons["exportSaveAgain"].tap()
+        // A second render would fail (`failure` is scripted next): reaching "saved" proves the result was reused.
+        resultTitle(app, "사진 앱에 저장했어요")
+        app.buttons["exportDone"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// `취소` while making the video ends it quietly (no failure message) and leaves the Editor as it was.
+    @MainActor
+    func testExportCancelReturnsToReview() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestExport=success", "-uiTestExportSlow"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewShare"].tap()
+        let cancel = app.buttons["exportCancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists, "cancel is not a failure")
+        XCTAssertFalse(app.staticTexts["exportResultTitle"].exists)
+        XCTAssertTrue(app.buttons["reviewSaveVideo"].isEnabled)
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        XCTAssertFalse(app.buttons["editorLeave"].exists, "no result was kept")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// A render failure is a typed message (never a framework string) and starts nothing else.
+    @MainActor
+    func testExportRenderFailureShowsMessage() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestExport=music"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let alert = app.alerts["영상을 만들지 못했어요"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '배경 음악'")).firstMatch.exists)
+        capture(app, name: "export-render-failed")
+        alert.buttons["확인"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["exportResultTitle"].exists)
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// U-2 Option B: an unsaved result is never dropped silently — `완료` asks, closing the panel keeps it, and leaving
+    /// the Editor asks before discarding it.
+    @MainActor
+    func testUnsavedExportAsksBeforeDoneAndLeaving() throws {
+        let app = legacyRecentApp(Self.editorArguments + ["-uiTestExport=success", "-uiTestExportPhotos=denied"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "사진 앱에 저장하지 못했어요")
+        XCTAssertTrue(app.staticTexts["exportResultMessage"].label.contains("설정"), "permission guidance")
+        app.buttons["exportDone"].tap()
+        let discard = app.alerts["저장하지 않은 영상을 버릴까요?"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        capture(app, name: "export-discard-confirmation")
+        discard.buttons["취소"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 5), "cancel keeps the result panel")
+        // Swipe the panel away: the result stays for this session.
+        let top = app.staticTexts["exportResultTitle"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        let leave = app.buttons["editorLeave"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5), "Back asks first while an unsaved video exists")
+        leave.tap()
+        let leaving = app.alerts["저장하지 않은 영상이 있어요"]
+        XCTAssertTrue(leaving.waitForExistence(timeout: 5))
+        leaving.buttons["취소"].tap()
+        XCTAssertTrue(app.staticTexts["videoStageTitle"].waitForExistence(timeout: 5), "cancel stays in the Editor")
+        leave.tap()
+        XCTAssertTrue(leaving.waitForExistence(timeout: 5))
+        leaving.buttons["버리고 나가기"].tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
     }
 
     /// The approved round trip (ADR-059 §6): edit, Sound, back, a caption change, Sound again — every setting stays;

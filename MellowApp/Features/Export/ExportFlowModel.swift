@@ -106,8 +106,6 @@ final class ExportFlowModel {
     @ObservationIgnored private var previousIdleTimerDisabled: Bool?
     /// The snapshot a pending `discardForNewExport` will render.
     @ObservationIgnored private var pendingSnapshot: ExportSnapshot?
-    /// Whether closing the share sheet returns to the result panel.
-    @ObservationIgnored private var shareReturnsToResult = false
 
     init(store: ExportArtifactStore, renderer: any ExportRendering, photos: any ExportPhotosSaving, idleTimer: (any IdleTimerControlling)?) {
         self.store = store
@@ -278,7 +276,7 @@ final class ExportFlowModel {
             case .notSaved, .failed: beginSave()
             }
         case .share:
-            beginShare(returnsToResult: stage == .result)
+            beginShare()
         }
     }
 
@@ -340,22 +338,18 @@ final class ExportFlowModel {
     /// `공유하기` on the result panel.
     func shareResult() {
         guard stage == .result else { return }
-        beginShare(returnsToResult: true)
+        beginShare()
     }
 
-    private func beginShare(returnsToResult: Bool) {
+    /// The share sheet is presented over whatever is showing (the result panel stays underneath).
+    private func beginShare() {
         guard let result else { return }
-        shareReturnsToResult = returnsToResult
-        stage = .idle
         sharingURL = result.artifact.fileURL
     }
 
     /// The share sheet closed (sent or cancelled — neither is an export failure, and no delivery is claimed).
     func shareEnded() {
-        guard sharingURL != nil else { return }
         sharingURL = nil
-        if shareReturnsToResult, result != nil { stage = .result }
-        shareReturnsToResult = false
     }
 
     // MARK: Done / leave

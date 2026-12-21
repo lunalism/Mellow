@@ -6868,6 +6868,703 @@
           }
         }
       }
+    },
+    "영상을 만들고 있어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making your video"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들고 있어요"
+          }
+        }
+      }
+    },
+    "사진 앱에 추가하고 있어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding to Photos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에 추가하고 있어요"
+          }
+        }
+      }
+    },
+    "다시 저장": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Again"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 저장"
+          }
+        }
+      }
+    },
+    "공유하기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유하기"
+          }
+        }
+      }
+    },
+    "사진 앱에 저장했어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에 저장했어요"
+          }
+        }
+      }
+    },
+    "사진 앱에 저장하지 못했어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Save to Photos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "저장됐는지 확인하지 못했어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Confirm the Save"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장됐는지 확인하지 못했어요"
+          }
+        }
+      }
+    },
+    "영상을 만들었어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Video Is Ready"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들었어요"
+          }
+        }
+      }
+    },
+    "프로젝트는 그대로 남아 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your project stays as it is."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트는 그대로 남아 있어요."
+          }
+        }
+      }
+    },
+    "설정에서 Mellow의 사진 추가를 허용한 뒤 다시 저장해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Mellow to add photos in Settings, then save again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정에서 Mellow의 사진 추가를 허용한 뒤 다시 저장해 주세요."
+          }
+        }
+      }
+    },
+    "만든 영상은 그대로 있어요. 다시 저장하거나 공유할 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your video is still here. You can save it again or share it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만든 영상은 그대로 있어요. 다시 저장하거나 공유할 수 있어요."
+          }
+        }
+      }
+    },
+    "사진 앱에서 먼저 확인해 주세요. 다시 저장하면 같은 영상이 하나 더 생길 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Photos first. Saving again may add a second copy of the same video."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에서 먼저 확인해 주세요. 다시 저장하면 같은 영상이 하나 더 생길 수 있어요."
+          }
+        }
+      }
+    },
+    "아직 사진 앱에 저장하지 않았어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It hasn't been saved to Photos yet."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 사진 앱에 저장하지 않았어요."
+          }
+        }
+      }
+    },
+    "내보낼 클립이 없어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Clips to Export"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내보낼 클립이 없어요"
+          }
+        }
+      }
+    },
+    "사용할 수 없는 클립이 있어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Clip Can't Be Used"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용할 수 없는 클립이 있어요"
+          }
+        }
+      }
+    },
+    "저장 공간을 확인하지 못했어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Check Storage"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장 공간을 확인하지 못했어요"
+          }
+        }
+      }
+    },
+    "영상을 만들지 못했어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Make the Video"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들지 못했어요"
+          }
+        }
+      }
+    },
+    "클립을 추가한 뒤 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a clip and try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립을 추가한 뒤 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "읽을 수 없는 클립이 있어요. 클립을 교체하거나 삭제한 뒤 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A clip can't be read. Replace or delete it, then try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽을 수 없는 클립이 있어요. 클립을 교체하거나 삭제한 뒤 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "영상을 만들려면 %@가 더 필요해요. 공간을 확보한 뒤 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need %@ more to make this video. Free up space and try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들려면 %@가 더 필요해요. 공간을 확보한 뒤 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "만드는 중에 공간이 부족해졌어요. 공간을 확보한 뒤 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage ran out while making the video. Free up space and try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만드는 중에 공간이 부족해졌어요. 공간을 확보한 뒤 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "잠시 후 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please try again in a moment."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠시 후 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "클립 소리를 읽지 못해 영상을 만들지 않았어요. 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A clip's sound couldn't be read, so the video wasn't made. Please try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립 소리를 읽지 못해 영상을 만들지 않았어요. 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "배경 음악을 읽지 못해 영상을 만들지 않았어요. 다시 시도하거나 소리 편집에서 음악을 바꿔 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The background music couldn't be read, so the video wasn't made. Try again, or change the music in Sound Editing."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배경 음악을 읽지 못해 영상을 만들지 않았어요. 다시 시도하거나 소리 편집에서 음악을 바꿔 주세요."
+          }
+        }
+      }
+    },
+    "다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "저장하지 않은 영상을 버릴까요?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard the Unsaved Video?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 영상을 버릴까요?"
+          }
+        }
+      }
+    },
+    "이미 사진 앱에 저장한 영상이에요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already Saved to Photos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 사진 앱에 저장한 영상이에요"
+          }
+        }
+      }
+    },
+    "다시 저장할까요?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Again?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 저장할까요?"
+          }
+        }
+      }
+    },
+    "저장하지 않은 영상이 있어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You Have an Unsaved Video"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 영상이 있어요"
+          }
+        }
+      }
+    },
+    "바뀐 내용으로 새로 만들려면 이전에 만든 영상을 버려야 해요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To make a new video with your changes, the earlier video will be discarded."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바뀐 내용으로 새로 만들려면 이전에 만든 영상을 버려야 해요."
+          }
+        }
+      }
+    },
+    "사진 앱에 저장하지 않은 영상은 사라져요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A video not saved to Photos will be removed."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 앱에 저장하지 않은 영상은 사라져요."
+          }
+        }
+      }
+    },
+    "한 번 더 저장할까요?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save it once more?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번 더 저장할까요?"
+          }
+        }
+      }
+    },
+    "이전 저장이 끝났는지 확인하지 못했어요. 이미 저장됐다면 같은 영상이 하나 더 생겨요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mellow couldn't confirm the earlier save. If it was saved, Photos will have a second copy."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 저장이 끝났는지 확인하지 못했어요. 이미 저장됐다면 같은 영상이 하나 더 생겨요."
+          }
+        }
+      }
+    },
+    "나가면 만든 영상이 사라져요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you leave, the video you made will be removed."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가면 만든 영상이 사라져요."
+          }
+        }
+      }
+    },
+    "버리고 새로 만들기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and Make New"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버리고 새로 만들기"
+          }
+        }
+      }
+    },
+    "버리기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버리기"
+          }
+        }
+      }
+    },
+    "버리고 나가기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and Leave"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버리고 나가기"
+          }
+        }
+      }
+    },
+    "영상을 만들어 사진 앱에 저장해요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes the video and saves it to Photos."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들어 사진 앱에 저장해요."
+          }
+        }
+      }
+    },
+    "영상을 만들어 공유해요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes the video and shares it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상을 만들어 공유해요."
+          }
+        }
+      }
+    },
+    "영상 만들기 취소": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Making the Video"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영상 만들기 취소"
+          }
+        }
+      }
+    },
+    "저장하지 않은 영상이 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have an unsaved video."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 영상이 있어요."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

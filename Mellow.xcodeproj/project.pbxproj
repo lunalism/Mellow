@@ -209,6 +209,7 @@
 		E9BC45E2E74D267842C3CADA /* ExportTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DF45F591E36865F13E5D1B /* ExportTestDoubles.swift */; };
 		E907E164825B215C78AA9D29 /* ExportFlowModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9383358288DEFB86C5C7254 /* ExportFlowModel.swift */; };
 		E974C20B4F6A06BE91C0845C /* ExportFlowModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94B6258C76596970DB9D1F2 /* ExportFlowModelTests.swift */; };
+		E976DE9807DF37E8337A08A0 /* ExportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98D271F3B0FB0520E78A504 /* ExportViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -434,6 +435,7 @@
 		E9DF45F591E36865F13E5D1B /* ExportTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportTestDoubles.swift; sourceTree = "<group>"; };
 		E9383358288DEFB86C5C7254 /* ExportFlowModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportFlowModel.swift; sourceTree = "<group>"; };
 		E94B6258C76596970DB9D1F2 /* ExportFlowModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportFlowModelTests.swift; sourceTree = "<group>"; };
+		E98D271F3B0FB0520E78A504 /* ExportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -738,6 +740,7 @@
 		000000000000000000000313 /* Export */ = {
 			isa = PBXGroup;
 			children = (
+				E98D271F3B0FB0520E78A504 /* ExportViews.swift */,
 				E9383358288DEFB86C5C7254 /* ExportFlowModel.swift */,
 			);
 			path = Export;
@@ -1088,6 +1091,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E976DE9807DF37E8337A08A0 /* ExportViews.swift in Sources */,
 				E907E164825B215C78AA9D29 /* ExportFlowModel.swift in Sources */,
 				E9BC45E2E74D267842C3CADA /* ExportTestDoubles.swift in Sources */,
 				E9B97DA9AD701A8047C06D43 /* ExportRenderService.swift in Sources */,

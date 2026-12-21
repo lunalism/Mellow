@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import SwiftData
 import Observation
+import UIKit
 
 @Observable
 @MainActor
@@ -41,6 +42,16 @@ final class AppEnvironment {
     let previewMediaUsage = PreviewMediaUsageRegistry()
     /// Phase 9 export results and operation directories (ADR-025 / ADR-060 / ADR-061).
     let exportArtifacts = ExportArtifactStore()
+    /// Phase 9 render boundary: the Reader / Writer export over committed media, or a scripted placeholder on the
+    /// seeded UI-test Editor routes (whose Clips never have files).
+    let exportRenderer: any ExportRendering
+    /// Add-only, non-moving Photos save for export results (ADR-061).
+    let exportPhotos: any ExportPhotosSaving
+
+    /// One Editor session's export flow (ADR-061 U-2 Option B).
+    func makeExportFlow() -> ExportFlowModel {
+        ExportFlowModel(store: exportArtifacts, renderer: exportRenderer, photos: exportPhotos, idleTimer: UIApplication.shared)
+    }
     /// Production Select-Clips boundary (system Photos picker) hosted by the Projects screen.
     let photosVideoSelector: PhotosVideoSelector
     /// Production Add-Clips picker hosted by the Editor (ADR-037); its own instance so the Projects
@@ -426,17 +437,22 @@ final class AppEnvironment {
             clipAvailability = FakeClipAvailabilityChecker(unavailableClipIDs: unavailable)
             previewCompositionBuilder = SyntheticPreviewCompositionBuilder()
             clipTrimMedia = SyntheticClipTrimMediaProvider()
+            exportRenderer = Self.makeFakeExportRenderer(arguments: arguments, store: exportArtifacts)
         } else {
             clipThumbnails = ClipThumbnailService(resolver: projectMediaStore)
             clipAvailability = CommittedMediaAvailabilityChecker(resolver: projectMediaStore)
             previewCompositionBuilder = VideoCompositionBuilder(resolver: projectMediaStore)
             clipTrimMedia = AVClipTrimMediaProvider(resolver: projectMediaStore)
+            exportRenderer = Self.makeExportRenderer(store: exportArtifacts, mediaStore: projectMediaStore, usage: previewMediaUsage)
         }
+        exportPhotos = fakeMode ? Self.makeFakeExportPhotos(arguments: arguments) : PHPhotosLibrarySaver()
         #else
         clipThumbnails = ClipThumbnailService(resolver: projectMediaStore)
         clipAvailability = CommittedMediaAvailabilityChecker(resolver: projectMediaStore)
         previewCompositionBuilder = VideoCompositionBuilder(resolver: projectMediaStore)
         clipTrimMedia = AVClipTrimMediaProvider(resolver: projectMediaStore)
+        exportRenderer = Self.makeExportRenderer(store: exportArtifacts, mediaStore: projectMediaStore, usage: previewMediaUsage)
+        exportPhotos = PHPhotosLibrarySaver()
         #endif
 
         // Phase 5 STEP 14: representative thumbnail of the saved Project. Same saved-Project rule as the
@@ -603,6 +619,34 @@ final class AppEnvironment {
         fake.grantOnRequest = !arguments.contains("-micDenyOnRequest")
         return fake
     }
+    /// `-uiTestExport=<outcome>[,<outcome>…]` (`success`, `failure`, `storage`, `music`), one per render, the last
+    /// repeating; `-uiTestExportSlow` makes the render slow enough to cancel or background.
+    private static func makeFakeExportRenderer(arguments: [String], store: ExportArtifactStore) -> any ExportRendering {
+        let script = arguments.first { $0.hasPrefix("-uiTestExport=") }?.replacingOccurrences(of: "-uiTestExport=", with: "")
+            .split(separator: ",").map { token -> FakeExportRenderer.Outcome in
+                switch token {
+                case "failure": return .failure(.renderFailed)
+                case "storage": return .failure(.insufficientStorage(requiredBytes: 600_000_000, usableBytes: 100_000_000))
+                case "music": return .failure(.musicUnavailable)
+                default: return .success
+                }
+            } ?? [.success]
+        let slow = arguments.contains("-uiTestExportSlow")
+        return FakeExportRenderer(store: store, outcomes: script, steps: slow ? 60 : 6, stepDelay: .milliseconds(slow ? 100 : 60))
+    }
+
+    /// `-uiTestExportPhotos=<failure|denied|notDetermined|notDeterminedDeny>` scripts the export Photos boundary.
+    private static func makeFakeExportPhotos(arguments: [String]) -> any ExportPhotosSaving {
+        let mode = arguments.first { $0.hasPrefix("-uiTestExportPhotos=") }?.replacingOccurrences(of: "-uiTestExportPhotos=", with: "")
+        switch mode {
+        case "failure": return FakeExportPhotosSaver(outcomes: [.failure, .success])
+        case "denied": return FakeExportPhotosSaver(authorization: .denied)
+        case "notDetermined": return FakeExportPhotosSaver(authorization: .notDetermined, accessAnswer: .authorized)
+        case "notDeterminedDeny": return FakeExportPhotosSaver(authorization: .notDetermined, accessAnswer: .denied)
+        default: return FakeExportPhotosSaver()
+        }
+    }
+
     private static func makeFakePhotosSaver(arguments: [String]) -> any PhotosLibrarySaving {
         let status: PhotosAddAuthorization = arguments.contains("-photosAddDenied") ? .denied
             : arguments.contains("-photosAddRestricted") ? .restricted
@@ -613,6 +657,15 @@ final class AppEnvironment {
         return fake
     }
     #endif
+
+    /// Production export: the shared builder over committed media, media usage registered for the render, and the
+    /// usable capacity of the volume that holds Application Support (where results are written).
+    private static func makeExportRenderer(store: ExportArtifactStore, mediaStore: ProjectMediaStore,
+                                           usage: PreviewMediaUsageRegistry) -> any ExportRendering {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return ExportRenderService(store: store, builder: VideoCompositionBuilder(resolver: mediaStore), usage: usage,
+                                   capacity: { ExportStorageEstimator.usableCapacity(forVolumeOf: support) })
+    }
 
     private static func fakeCameraAuthorization(arguments: [String]) -> CameraAuthorization {
         #if DEBUG
@@ -711,6 +764,10 @@ final class AppEnvironment {
         // Start from a clean store so the seeded editor project is deterministic and independent of
         // any leftover shared-container state from earlier tests.
         clearProjectStoreForUITest(repository: repository)
+        // Export results of earlier UI tests (the seeded Project is new, so they could only confuse a test).
+        let exports = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Mellow/\(ExportArtifactStore.exportsComponent)", isDirectory: true)
+        try? FileManager.default.removeItem(at: exports)
         let projectID = UUID()
         // Default three clips; `-uiTestSeedEditorClips=N` seeds N (cycling the same durations) so the
         // timeline's horizontal overflow can be exercised deterministically.
