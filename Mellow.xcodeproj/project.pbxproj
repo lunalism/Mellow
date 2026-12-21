@@ -201,6 +201,11 @@
 		E901A4164B0F6D1DCFEF41B2 /* ExportStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E967167FBBD8E32572022C2B /* ExportStorage.swift */; };
 		E98E55B05D3561BE5CF18D3A /* ExportArtifactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E915A43E69F287C2957BA2F2 /* ExportArtifactStore.swift */; };
 		E98323B1A8C5BD781326E790 /* ExportFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98261EDEA0A3C7522A4695A /* ExportFoundationTests.swift */; };
+		E9DC6E74D57BC71CF834B5F9 /* ExportSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = E97ADFB29A2DBD30CBD14BD9 /* ExportSnapshot.swift */; };
+		E907C5B9A1FD7767FCD522A3 /* ExportCaptionOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95FB609DC98287AC9E5AC59 /* ExportCaptionOverlay.swift */; };
+		E99EB82D47F775E13699E665 /* ExportRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DEADDD8C3DCB1DAF5E1920 /* ExportRenderer.swift */; };
+		E9B97DA9AD701A8047C06D43 /* ExportRenderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92A3AD69ED62C56361BE634 /* ExportRenderService.swift */; };
+		E95A18D34AAB077F3D93AE0E /* ExportRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E99F7F95544D64C047E8649B /* ExportRenderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -418,6 +423,11 @@
 		E967167FBBD8E32572022C2B /* ExportStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportStorage.swift; sourceTree = "<group>"; };
 		E915A43E69F287C2957BA2F2 /* ExportArtifactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportArtifactStore.swift; sourceTree = "<group>"; };
 		E98261EDEA0A3C7522A4695A /* ExportFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportFoundationTests.swift; sourceTree = "<group>"; };
+		E97ADFB29A2DBD30CBD14BD9 /* ExportSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportSnapshot.swift; sourceTree = "<group>"; };
+		E95FB609DC98287AC9E5AC59 /* ExportCaptionOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportCaptionOverlay.swift; sourceTree = "<group>"; };
+		E9DEADDD8C3DCB1DAF5E1920 /* ExportRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportRenderer.swift; sourceTree = "<group>"; };
+		E92A3AD69ED62C56361BE634 /* ExportRenderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportRenderService.swift; sourceTree = "<group>"; };
+		E99F7F95544D64C047E8649B /* ExportRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportRenderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -485,6 +495,7 @@
 		000000000000000000000304 /* MellowTests */ = {
 			isa = PBXGroup;
 			children = (
+				E99F7F95544D64C047E8649B /* ExportRenderTests.swift */,
 				E98261EDEA0A3C7522A4695A /* ExportFoundationTests.swift */,
 				00000000000000000000019F /* EditorPreviewControllerTests.swift */,
 				0000000000000000000001A8 /* TrimPreviewControllerTests.swift */,
@@ -915,6 +926,10 @@
 		E9E62B88322EBC6A6F613CD4 /* Export */ = {
 			isa = PBXGroup;
 			children = (
+				E92A3AD69ED62C56361BE634 /* ExportRenderService.swift */,
+				E9DEADDD8C3DCB1DAF5E1920 /* ExportRenderer.swift */,
+				E95FB609DC98287AC9E5AC59 /* ExportCaptionOverlay.swift */,
+				E97ADFB29A2DBD30CBD14BD9 /* ExportSnapshot.swift */,
 				E915A43E69F287C2957BA2F2 /* ExportArtifactStore.swift */,
 				E967167FBBD8E32572022C2B /* ExportStorage.swift */,
 				E91E15D656AD02DF859FBDB1 /* ExportProfile.swift */,
@@ -1064,6 +1079,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E9B97DA9AD701A8047C06D43 /* ExportRenderService.swift in Sources */,
+				E99EB82D47F775E13699E665 /* ExportRenderer.swift in Sources */,
+				E907C5B9A1FD7767FCD522A3 /* ExportCaptionOverlay.swift in Sources */,
+				E9DC6E74D57BC71CF834B5F9 /* ExportSnapshot.swift in Sources */,
 				E98E55B05D3561BE5CF18D3A /* ExportArtifactStore.swift in Sources */,
 				E901A4164B0F6D1DCFEF41B2 /* ExportStorage.swift in Sources */,
 				E9B7B2B41F3D022C9A38167B /* ExportProfile.swift in Sources */,
@@ -1189,6 +1208,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E95A18D34AAB077F3D93AE0E /* ExportRenderTests.swift in Sources */,
 				E98323B1A8C5BD781326E790 /* ExportFoundationTests.swift in Sources */,
 				00000000000000000000029F /* EditorPreviewControllerTests.swift in Sources */,
 				0000000000000000000002A8 /* TrimPreviewControllerTests.swift in Sources */,

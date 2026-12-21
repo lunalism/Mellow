@@ -26,6 +26,13 @@ enum PreviewCompositionError: Error, Equatable {
     case emptyRequest
     /// AVFoundation refused to assemble the composition.
     case assemblyFailed
+    /// Export strict mode (ADR-060): a Clip's audio track exists but could not be laid into the composition.
+    case clipAudioUnavailable(clipID: UUID)
+    /// Export strict mode (ADR-060): the chosen music is missing or unreadable.
+    case musicUnavailable
+    /// Export strict mode (ADR-060): the Clip's video is more than one frame shorter than its segment, which the
+    /// tolerant build would fill with black.
+    case clipVideoIncomplete(clipID: UUID)
 }
 
 protocol PreviewCompositionBuilding: Sendable {
@@ -48,6 +55,9 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
     let resolver: any ProjectMediaURLResolving
     var musicResolver: any BundledMusicResolving = BundleMusicResolver()
     var peaks: ClipAudioPeakCache = .shared
+    /// ADR-060 Export strict mode: anything the tolerant preview build would silently leave out (a Clip's sound, the
+    /// chosen music, video replaced by black) fails the build with a typed error instead. Preview keeps `false`.
+    var isStrict = false
 
     func build(_ request: PreviewCompositionRequest) async throws -> BuiltPreviewComposition {
         guard !request.clips.isEmpty else { throw PreviewCompositionError.emptyRequest }
@@ -104,6 +114,9 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
             let wanted = CMTimeRange(start: clip.trimStart.asCMTime, duration: segment.duration)
             let video = wanted.intersection(videoRange)
             guard video.duration > .zero else { throw PreviewCompositionError.mediaUnreadable(clipID: clip.clipID) }
+            if isStrict, CMTimeCompare(CMTimeSubtract(wanted.duration, video.duration), Self.frameDuration) > 0 {
+                throw PreviewCompositionError.clipVideoIncomplete(clipID: clip.clipID)
+            }
             do {
                 try videoTrack.insertTimeRange(video, of: sourceVideo, at: CMTimeAdd(segment.start, CMTimeSubtract(video.start, wanted.start)))
             } catch {
@@ -116,8 +129,9 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
                         audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
                     }
                     // An audio track that cannot be inserted leaves the Clip silent rather than failing the
-                    // whole preview; the video (the Clip's identity) is intact.
-                    try? audioTrack?.insertTimeRange(audio, of: sourceAudio, at: CMTimeAdd(segment.start, CMTimeSubtract(audio.start, wanted.start)))
+                    // whole preview; the video (the Clip's identity) is intact. Export (strict) fails instead.
+                    let inserted: Void? = try? audioTrack?.insertTimeRange(audio, of: sourceAudio, at: CMTimeAdd(segment.start, CMTimeSubtract(audio.start, wanted.start)))
+                    if isStrict, inserted == nil { throw PreviewCompositionError.clipAudioUnavailable(clipID: clip.clipID) }
                 }
             }
 
@@ -140,6 +154,7 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
 
         let audio = await layAudio(request: request, composition: composition, timeline: timeline,
                                    clipTrackID: audioTrack?.trackID, clipAudio: clipAudio)
+        if isStrict, audio.isMusicUnavailable { throw PreviewCompositionError.musicUnavailable }
 
         let videoComposition = AVMutableVideoComposition()
         videoComposition.renderSize = canvas
