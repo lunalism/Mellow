@@ -7600,19 +7600,19 @@
         }
       }
     },
-    "아직 저장하지 않은 영상이 있어요.\n저장하거나 공유할 수 있어요.": {
+    "저장하거나 공유할 수 있어요.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have a video you haven’t saved yet.\nYou can save or share it."
+            "value": "You can save or share it."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아직 저장하지 않은 영상이 있어요.\n저장하거나 공유할 수 있어요."
+            "value": "저장하거나 공유할 수 있어요."
           }
         }
       }
@@ -7668,19 +7668,19 @@
         }
       }
     },
-    "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요.": {
+    "프로젝트를 삭제하면 이전에 만든 영상도 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting the project also removes this video. To keep it, cancel, then save or share it from your current project."
+            "value": "Deleting the project also deletes the video you made earlier.\nTo keep it, save or share it first."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+            "value": "프로젝트를 삭제하면 이전에 만든 영상도 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요."
           }
         }
       }

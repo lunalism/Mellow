@@ -1965,6 +1965,56 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
     }
 
+    static let deleteWarningMessage = "프로젝트를 삭제하면 이전에 만든 영상도 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요."
+
+    /// The deletion warning (ko-15) and the relaunch recovery panel (ko-16) at the largest accessibility text size: the
+    /// final wording is exposed in full and every action stays reachable (attachments named `ax-…`).
+    @MainActor
+    func testUnsavedExportWarningAndRecoveryAtLargestTextSize() throws {
+        leaveUnsavedExportOnDisk()
+        let app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline",
+                                                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.buttons["projectsMoreMenu"].tap()
+        app.buttons["deleteProject"].tap()
+        let deleteProject = app.alerts["프로젝트를 삭제할까요?"]
+        XCTAssertTrue(deleteProject.waitForExistence(timeout: 5))
+        deleteProject.buttons["삭제"].tap()
+        let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.staticTexts[Self.deleteWarningMessage].exists, "the full body is exposed")
+        XCTAssertTrue(warning.buttons["취소"].exists)
+        XCTAssertTrue(warning.buttons["버리고 삭제"].exists)
+        capture(app, name: "ax-ko-15-warning-project-delete")
+        warning.buttons["취소"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled, "nothing deleted")
+
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "저장하지 않은 영상이 있어요")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label, "저장하거나 공유할 수 있어요.")
+        XCTAssertTrue(app.staticTexts["exportResultMessage"].isHittable, "the body is on screen")
+        capture(app, name: "ax-ko-16-relaunch-recovery")
+        for identifier in ["exportSaveAgain", "exportShare", "exportLater", "exportDiscard"] {
+            let button = app.buttons[identifier]
+            XCTAssertTrue(button.exists, identifier)
+            if !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.isHittable, "\(identifier) is reachable")
+        }
+        capture(app, name: "ax-ko-16-relaunch-recovery-actions")
+        app.buttons["exportDiscard"].tap()
+        let discard = app.alerts["저장하지 않은 영상을 버릴까요?"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.buttons["버리기"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// Owner wording review: every Export screen in Korean (attachments named `ko-…`).
     @MainActor
     func testExportScreensInKoreanForWordingReview() throws {
@@ -2060,6 +2110,8 @@ final class MellowUITests: XCTestCase {
         app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
         app.launch()
         resultTitle(app, "저장됐는지 확인하지 못했어요")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label,
+                       "사진 앱에서 먼저 확인해 주세요. 다시 저장하면 같은 영상이 하나 더 생길 수 있어요.", "the uncertain save keeps its warning")
         capture(app, name: "ko-07-uncertain-recovered")
         app.buttons["exportSaveAgain"].tap()
         let retry = app.alerts["다시 저장할까요?"]
@@ -2095,11 +2147,15 @@ final class MellowUITests: XCTestCase {
         deleteProject.buttons["삭제"].tap()
         XCTAssertTrue(warning.waitForExistence(timeout: 5))
         XCTAssertTrue(warning.buttons["버리고 삭제"].exists)
+        XCTAssertTrue(warning.staticTexts[Self.deleteWarningMessage].exists, "ko-15 final wording (2026-12-21)")
         capture(app, name: "ko-15-warning-project-delete")
         warning.buttons["취소"].tap()
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
         app.buttons["loadExistingProject"].tap()
         resultTitle(app, "저장하지 않은 영상이 있어요")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label, "저장하거나 공유할 수 있어요.", "ko-16 final wording (2026-12-21)")
+        // This fixture's result was refused by Photos (`.saveFailed`), so its save action reads `다시 저장`.
+        XCTAssertEqual(app.buttons["exportSaveAgain"].label, "다시 저장")
         capture(app, name: "ko-16-relaunch-recovery")
         app.buttons["exportDiscard"].tap()
         XCTAssertTrue(app.alerts["저장하지 않은 영상을 버릴까요?"].waitForExistence(timeout: 5))

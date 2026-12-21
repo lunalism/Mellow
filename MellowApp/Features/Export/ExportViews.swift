@@ -26,7 +26,7 @@ enum ExportCopy {
     // MARK: Recovery (an unsaved result left by an earlier session)
 
     static let recoveredTitle = "저장하지 않은 영상이 있어요"
-    static let recoveredMessage = "아직 저장하지 않은 영상이 있어요.\n저장하거나 공유할 수 있어요."
+    static let recoveredMessage = "저장하거나 공유할 수 있어요."
 
     static func recoveryProgress(_ remaining: Int) -> String { L("저장하지 않은 영상이 %lld개 더 있어요.", remaining) }
 
@@ -34,7 +34,7 @@ enum ExportCopy {
 
     static let projectChangeTitle = "저장하지 않은 완성 영상이 있어요"
     static let replaceMessage = "새 프로젝트를 만들면 이전에 만든 영상이 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요."
-    static let deleteMessage = "프로젝트를 삭제하면 이 영상도 사라져요. 남기려면 취소하고 기존 프로젝트에서 저장하거나 공유해 주세요."
+    static let deleteMessage = "프로젝트를 삭제하면 이전에 만든 영상도 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요."
     static let keepVideo = "취소"
     static let discardAndReplace = "버리고 새로 만들기"
     static let discardAndDelete = "버리고 삭제"

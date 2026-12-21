@@ -95,6 +95,20 @@ final class MellowLocalizationTests: XCTestCase {
         XCTAssertEqual(String(format: try XCTUnwrap(korean["%.1fs"]), 2.5), "2.5초")
     }
 
+    /// Owner-approved final copy 2026-12-21 (ADR-061): the recovery body (ko-16) and the deletion warning (ko-15).
+    func testFinalRecoveryAndDeletionWarningCopyInBothLanguages() throws {
+        let english = try table("en"), korean = try table("ko")
+        XCTAssertEqual(ExportCopy.recoveredTitle, "저장하지 않은 영상이 있어요")
+        XCTAssertEqual(korean[ExportCopy.recoveredMessage], "저장하거나 공유할 수 있어요.")
+        XCTAssertEqual(english[ExportCopy.recoveredMessage], "You can save or share it.")
+        XCTAssertEqual(ExportCopy.projectChangeTitle, "저장하지 않은 완성 영상이 있어요")
+        XCTAssertEqual(korean[ExportCopy.deleteMessage], "프로젝트를 삭제하면 이전에 만든 영상도 삭제돼요.\n남기려면 먼저 저장하거나 공유해 주세요.")
+        XCTAssertEqual(english[ExportCopy.deleteMessage], "Deleting the project also deletes the video you made earlier.\nTo keep it, save or share it first.")
+        XCTAssertEqual([ExportCopy.keepVideo, ExportCopy.discardAndDelete], ["취소", "버리고 삭제"])
+        // The uncertain save keeps its own warning.
+        XCTAssertNotEqual(ExportCopy.resultTitle(.uncertain), ExportCopy.recoveredTitle)
+    }
+
     func testPermissionUsageDescriptionsExistInBothLanguages() throws {
         for language in ["en", "ko"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
