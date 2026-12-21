@@ -624,20 +624,81 @@ final class GravityPostureClassifierTests: XCTestCase {
         GravityPostureClassifier.classify(g, current: current)
     }
 
-    func testTiltBoundariesFromAnUnconfirmedStart() {
-        for tilt in [0.0, 30, 55, 60, 62, 65] { XCTAssertEqual(classify(gravity(tilt: tilt)), .portrait, "\(tilt)°") }
-        for tilt in [65.5, 66, 89, 90] { XCTAssertEqual(classify(gravity(tilt: tilt)), .faceUp, "\(tilt)°") }
-        for tilt in [-66.0, -89] { XCTAssertEqual(classify(gravity(tilt: tilt)), .faceDown, "\(tilt)°") }
+    private static let tilts: [Double] = [0, 60, 70, 75, 76, 79, 80, 81, 89, 90]
+
+    /// A sample whose tilt is the boundary itself: the fixture's sin → asin round trip can land one ulp above an exact
+    /// 75° / 80°, so the boundary sample sits 1e-9° below it (the classifier compares with a strict `>`).
+    private func sample(tilt: Double, direction: Double = 0) -> GravityVector {
+        let atBoundary = abs(tilt) == GravityPostureClassifier.confidentDirectionTilt || abs(tilt) == GravityPostureClassifier.nearFlatEntryTilt
+        return gravity(tilt: atBoundary ? tilt - (tilt > 0 ? 1e-9 : -1e-9) : tilt, direction: direction)
     }
 
-    func testTiltHysteresisKeepsUprightUntil65AndFlatUntil60() {
-        XCTAssertEqual(classify(gravity(tilt: 65), .portrait), .portrait, "exactly 65° keeps upright")
-        XCTAssertEqual(classify(gravity(tilt: 65.5), .portrait), .faceUp)
-        XCTAssertEqual(classify(gravity(tilt: 62), .faceUp), .faceUp, "flat stays flat above 60°")
-        XCTAssertEqual(classify(gravity(tilt: 60.5), .faceUp), .faceUp)
-        XCTAssertEqual(classify(gravity(tilt: 60), .faceUp), .portrait, "exactly 60° is upright again")
-        XCTAssertEqual(classify(gravity(tilt: -62), .faceDown), .faceDown)
-        XCTAssertEqual(classify(gravity(tilt: -55), .faceDown), .portrait)
+    /// ADR-033 Amendment 3: the expected posture for an upright-direction (φ = 0°) sample at `tilt`, by current posture.
+    private func expected(tilt: Double, current: CameraDeviceOrientation?, flatSide: CameraDeviceOrientation) -> CameraDeviceOrientation {
+        switch current {
+        case .some(.portrait):
+            return .portrait
+        case .some(.landscapeLeft), .some(.landscapeRight), .some(.portraitUpsideDown):
+            return tilt > 80 ? current! : .portrait            // φ decides up to 80°, the confirmed posture is held beyond
+        case .some(.faceUp), .some(.faceDown):
+            return tilt > 75 ? flatSide : .portrait            // a near-horizontal reading leaves only at θ ≤ 75°
+        default:
+            return tilt > 80 ? flatSide : .portrait            // no confirmed posture: near horizontal from θ > 80°
+        }
+    }
+
+    func testOrientationConfidenceBoundariesForEveryCurrentPosture() {
+        let currents: [CameraDeviceOrientation?] = [nil, .unknown, .unstable, .portrait, .landscapeLeft, .landscapeRight,
+                                                    .portraitUpsideDown, .faceUp, .faceDown]
+        for current in currents {
+            for tilt in Self.tilts {
+                XCTAssertEqual(classify(sample(tilt: tilt), current), expected(tilt: tilt, current: current, flatSide: .faceUp),
+                               "screen up, \(tilt)°, current \(String(describing: current))")
+                XCTAssertEqual(classify(sample(tilt: -tilt), current), expected(tilt: tilt, current: current, flatSide: .faceDown),
+                               "screen down, \(tilt)°, current \(String(describing: current))")
+            }
+        }
+    }
+
+    func testAConfirmedDirectionHeldAlongItsOwnAxisIsKeptAtEveryTilt() {
+        let centers: [(CameraDeviceOrientation, Double)] = [(.portrait, 0), (.landscapeRight, 90), (.portraitUpsideDown, 180), (.landscapeLeft, -90)]
+        for (posture, direction) in centers {
+            for tilt in Self.tilts {
+                XCTAssertEqual(classify(sample(tilt: tilt, direction: direction), posture), posture, "\(posture) \(tilt)°")
+                XCTAssertEqual(classify(sample(tilt: -tilt, direction: direction), posture), posture, "\(posture) −\(tilt)°")
+            }
+            // Unconfirmed, the same direction is classified by φ up to 80°.
+            XCTAssertEqual(classify(sample(tilt: 80, direction: direction)), posture)
+            XCTAssertEqual(classify(sample(tilt: 81, direction: direction)), .faceUp)
+        }
+    }
+
+    func testNearFlatHysteresisBetween75And80() {
+        // Entering near horizontal without a confirmed posture happens only past 80°.
+        XCTAssertEqual(classify(sample(tilt: 80)), .portrait, "exactly 80° still trusts φ")
+        XCTAssertEqual(classify(sample(tilt: 80.5)), .faceUp)
+        XCTAssertEqual(classify(sample(tilt: -80.5)), .faceDown)
+        // Leaving near horizontal happens only at 75°.
+        XCTAssertEqual(classify(sample(tilt: 79), .faceUp), .faceUp, "near horizontal stays until 75°")
+        XCTAssertEqual(classify(sample(tilt: 75.5), .faceUp), .faceUp)
+        XCTAssertEqual(classify(sample(tilt: 75), .faceUp), .portrait, "exactly 75° trusts φ again")
+        XCTAssertEqual(classify(sample(tilt: -77), .faceDown), .faceDown)
+        XCTAssertEqual(classify(sample(tilt: -70), .faceDown), .portrait)
+        XCTAssertEqual(classify(sample(tilt: 70, direction: -90), .faceUp), .landscapeLeft, "leaving near horizontal classifies by φ")
+        // The sign of z decides the flat side.
+        XCTAssertEqual(classify(sample(tilt: 85), .faceDown), .faceUp, "z < 0 is Face Up")
+        XCTAssertEqual(classify(sample(tilt: -85), .faceUp), .faceDown, "z > 0 is Face Down")
+    }
+
+    func testNearHorizontalIgnoresInPlaneRotationForAConfirmedPosture() {
+        // Documented limitation 1 / 2: φ is not trusted near horizontal, so an in-plane turn is not detected.
+        XCTAssertEqual(classify(sample(tilt: 89, direction: 90), .portrait), .portrait)
+        XCTAssertEqual(classify(sample(tilt: -89, direction: 180), .portrait), .portrait)
+        XCTAssertEqual(classify(sample(tilt: 89, direction: 0), .landscapeLeft), .landscapeLeft)
+        XCTAssertEqual(classify(sample(tilt: 89, direction: 0), .portraitUpsideDown), .portraitUpsideDown)
+        // Back inside 80° the turn is seen.
+        XCTAssertEqual(classify(sample(tilt: 79, direction: 90), .portrait), .landscapeRight)
+        XCTAssertEqual(classify(sample(tilt: 79, direction: 0), .landscapeLeft), .portrait)
     }
 
     func testInPlaneDirectionsAndHysteresis() {
@@ -653,8 +714,13 @@ final class GravityPostureClassifierTests: XCTestCase {
         XCTAssertEqual(classify(gravity(tilt: 10, direction: -39), .landscapeLeft), .portrait, "the switch happens 5° past the 45° boundary")
         XCTAssertEqual(classify(gravity(tilt: 10, direction: 134), .landscapeRight), .landscapeRight)
         XCTAssertEqual(classify(gravity(tilt: 10, direction: 141), .landscapeRight), .portraitUpsideDown)
-        // A landscape phone tilted back keeps its in-plane direction until it is flat.
-        XCTAssertEqual(classify(gravity(tilt: 64, direction: -90), .landscapeLeft), .landscapeLeft)
+        // The 50° keep applies throughout the confident region (θ ≤ 80° for a confirmed direction).
+        XCTAssertEqual(classify(sample(tilt: 75, direction: 50), .portrait), .portrait)
+        XCTAssertEqual(classify(sample(tilt: 75, direction: 51), .portrait), .landscapeRight)
+        XCTAssertEqual(classify(gravity(tilt: 79, direction: -40), .landscapeLeft), .landscapeLeft)
+        XCTAssertEqual(classify(gravity(tilt: 79, direction: -39), .landscapeLeft), .portrait)
+        XCTAssertEqual(classify(gravity(tilt: 70, direction: 46)), .landscapeRight, "unconfirmed: the 45° boundary")
+        XCTAssertEqual(classify(gravity(tilt: -70, direction: 44)), .portrait)
     }
 
     func testInvalidSamplesAreRejected() {
@@ -701,17 +767,84 @@ final class GravityCameraOrientationSourceTests: XCTestCase {
         let (source, provider, _) = make()
         var reports: [CameraDeviceOrientation] = []
         source.start { reports.append($0) }
-        provider.send(gravity(tilt: 58))
-        await wait { reports.last == .portrait }
-        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 64.5 : 59)) }
-        try? await Task.sleep(for: .milliseconds(80))
-        XCTAssertEqual(reports, [.unstable, .portrait], "tilt jitter between 59° and 64.5° keeps Portrait")
-        // Once flat, the same jitter keeps it flat.
-        provider.send(gravity(tilt: 70))
+        provider.send(gravity(tilt: 85))
         await wait { reports.last == .faceUp }
-        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 64.5 : 61)) }
+        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 84 : 76)) }
         try? await Task.sleep(for: .milliseconds(80))
-        XCTAssertEqual(reports, [.unstable, .portrait, .unstable, .faceUp])
+        XCTAssertEqual(reports, [.unstable, .faceUp], "tilt jitter between 76° and 84° keeps the near-horizontal reading")
+        provider.send(gravity(tilt: 74))
+        await wait { reports.last == .portrait }
+        for i in 0..<60 { provider.send(gravity(tilt: i.isMultiple(of: 2) ? 79 : 89)) }
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .faceUp, .unstable, .portrait], "a confirmed Portrait is kept across 80°")
+        source.stop()
+    }
+
+    func testANearFlatHoldOfAConfirmedPostureReportsNoUnstable() async {
+        let (source, provider, _) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 20))
+        await wait { reports.last == .portrait }
+        // Looking down at a table, then up at the sky, with in-plane noise that φ would otherwise read as sideways.
+        for (i, tilt) in [82.0, 86, 89, 90, -90, -89, -85, -81].enumerated() {
+            provider.send(gravity(tilt: tilt, direction: i.isMultiple(of: 2) ? 70 : -110))
+        }
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .portrait], "the near-horizontal hold never reports Unstable")
+        XCTAssertEqual(source.current, .portrait)
+        source.stop()
+    }
+
+    func testColdStartFlatNeedsOneUprightReadingThenTiltingKeepsPortrait() async {
+        let (source, provider, _) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 89))                       // opened lying on a desk
+        await wait { reports.last == .faceUp }
+        XCTAssertEqual(source.current, .faceUp)
+        provider.send(gravity(tilt: 78))                       // not yet confident
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .faceUp])
+        provider.send(gravity(tilt: 70))                       // raised once
+        await wait { reports.last == .portrait }
+        provider.send(gravity(tilt: 89))                       // then tilted toward the food
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .faceUp, .unstable, .portrait])
+        XCTAssertEqual(source.current, .portrait)
+        source.stop()
+    }
+
+    func testALandscapePostureIsHeldNearHorizontal() async {
+        let (source, provider, _) = make()
+        var reports: [CameraDeviceOrientation] = []
+        source.start { reports.append($0) }
+        provider.send(gravity(tilt: 10, direction: -90))
+        await wait { reports.last == .landscapeLeft }
+        provider.send(gravity(tilt: 89, direction: -90))
+        provider.send(gravity(tilt: 89, direction: 0))         // limitation 2: an in-plane turn near horizontal is not seen
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(reports, [.unstable, .landscapeLeft])
+        XCTAssertEqual(source.current, .landscapeLeft)
+        provider.send(gravity(tilt: 70))                       // upright Portrait inside the confident region
+        await wait { reports.last == .portrait }
+        XCTAssertEqual(reports, [.unstable, .landscapeLeft, .unstable, .portrait])
+        source.stop()
+    }
+
+    func testARestartBeginsWithoutAConfirmedPosture() async {
+        let (source, provider, _) = make()
+        var first: [CameraDeviceOrientation] = []
+        source.start { first.append($0) }
+        provider.send(gravity(tilt: 20))
+        await wait { first.last == .portrait }
+        source.stop()
+        XCTAssertEqual(source.current, .unknown)
+        var second: [CameraDeviceOrientation] = []
+        source.start { second.append($0) }
+        provider.send(gravity(tilt: 89))                       // a new visit near horizontal is a cold start
+        await wait { second.last == .faceUp }
+        XCTAssertEqual(second, [.unstable, .faceUp], "the earlier visit's Portrait is not carried over")
         source.stop()
     }
 
@@ -814,7 +947,7 @@ final class GravityCameraOrientationSourceTests: XCTestCase {
                            recording: recording, microphone: FakeMicrophoneAuthorization())
     }
 
-    func testAStandLaunchEnablesTheShutterAndFlatOrSidewaysDoNot() async {
+    func testAStandLaunchEnablesTheShutterTiltingKeepsItAndSidewaysDoesNot() async {
         let provider = FakeGravityProvider(), service = FakeCameraCaptureService()
         let camera = model(provider, service: service)
         camera.enter(active: true); await camera.waitForLifecycle()
@@ -826,11 +959,11 @@ final class GravityCameraOrientationSourceTests: XCTestCase {
         XCTAssertTrue(camera.shutterEnabled, "a stationary stand is confirmed from its first sample")
         XCTAssertFalse(camera.postureHoldsShutter)
 
-        provider.send(gravity(tilt: 80))
-        await wait { camera.deviceOrientation == .faceUp }
-        XCTAssertFalse(camera.shutterEnabled)
-        XCTAssertEqual(camera.readiness, .ready, "flat is not a Rotate mismatch")
-        XCTAssertTrue(camera.postureHoldsShutter, "flat presents Hold your iPhone upright")
+        provider.send(gravity(tilt: 89))
+        provider.send(gravity(tilt: -89))
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(camera.shutterEnabled, "looking down or up from a confirmed Portrait keeps the shutter (Amendment 3)")
+        XCTAssertEqual(camera.deviceOrientation, .portrait)
 
         provider.send(gravity(tilt: 10, direction: -90))
         await wait { camera.deviceOrientation == .landscapeLeft }
@@ -848,6 +981,26 @@ final class GravityCameraOrientationSourceTests: XCTestCase {
         XCTAssertTrue(camera.shutterEnabled, "switching cameras does not change the posture decision")
         await camera.shutterTapped()
         XCTAssertEqual(service.calls.last, "startRecording")
+        camera.leave(); await camera.waitForLifecycle()
+    }
+
+    func testAFlatLaunchHoldsTheShutterUntilRaisedOnce() async {
+        let provider = FakeGravityProvider(), service = FakeCameraCaptureService()
+        let camera = model(provider, service: service)
+        camera.enter(active: true); await camera.waitForLifecycle()
+        camera.updateInterface(.portrait)
+        provider.send(gravity(tilt: 85))
+        await wait { camera.deviceOrientation == .faceUp }
+        XCTAssertFalse(camera.shutterEnabled)
+        XCTAssertEqual(camera.readiness, .ready, "flat is not a Rotate mismatch")
+        XCTAssertTrue(camera.postureHoldsShutter, "flat presents Hold your iPhone upright")
+        provider.send(gravity(tilt: 70))
+        await wait { camera.shutterEnabled }
+        provider.send(gravity(tilt: 89))
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(camera.shutterEnabled)
+        await camera.shutterTapped()
+        XCTAssertEqual(service.calls.last, "startRecording", "a top-down shot starts once Portrait was confirmed")
         camera.leave(); await camera.waitForLifecycle()
     }
 
