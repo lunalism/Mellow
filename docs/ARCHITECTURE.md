@@ -2754,7 +2754,7 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 - Preview: Composition을 불러올 때 `PreviewLiveAudio`가 Mix 하나(고정 곡선 + Track마다 유지되는 Tap)를 설치하고, `EditorPreviewController.setAudioLevels`는 절대 Gain을 `LiveGainProcessor`로 보낸다(Mix 교체 · Composition 재구성 없음; Tap이 없을 때만 40 ms 병합 Mix 교체). `LiveGainProcessor`는 Clip 경계를 시간으로 미리 갖고 구간 단위로 vDSP 곱셈과 15 ms 선형 Glide를 하며, 실시간 Thread에서 할당 · 대기하는 Lock · Log가 없다(목표값은 Try-lock으로 받음). `setLoopClip`이 한 Clip 구간 반복을 맡는다. Trim Preview는 그 Clip의 음량을 Build 때 한 번 적용한다.
 - Editor: `ProjectEditorModel`의 `SoundEditSession`이 모든 Clip 음량과 음악을 한 초안으로 들고, `applySound`가 변경이 있을 때만 한 번 저장 · History 항목 `.sound` 하나를 기록한다(Undo / Redo는 모든 Clip 음량과 음악을 함께 되돌림); 저장 실패 시 Session과 초안을 유지한다.
 - 미리 듣기: `MusicAuditionPlayer`(AVAudioPlayer, Main Actor)는 Preview Player와 별개이며 목록이 열린 동안 Preview를 멈춘다.
-- Asset: 원본 WAV는 Repository 밖; `Tools/prepare-bundled-music.sh`가 Git 제외 `LocalAssets/BundledMusic/`에 변환하고 Build Phase `Embed Local Bundled Music`이 App에 복사한다(없으면 경고와 함께 음악 없이 Build).
+- Asset: 원본 WAV는 Repository 밖; `Tools/prepare-bundled-music.sh`가 Git 제외 `LocalAssets/BundledMusic/`에 변환하고 Build Phase `Embed Local Bundled Music`(`Tools/embed-bundled-music.sh`)가 SHA-256 목록 `Tools/bundled-music.sha256`과 모두 일치할 때만 App에 복사한다 — Release Build는 누락 · 추가 · 불일치에서 실패하고, Debug Build는 경고와 함께 음악 없이 Build한다.
 - 검증: Offline Render(`AVAssetReaderAudioMixOutput`)로 Clip 구간 음량, 무음, Fade · Crossfade · Seek 수준, Peak ≤ 0 dBFS를 수치 확인한다(`ProjectAudioTests`). Preview와 Export의 PCM 비교는 Phase 9에서 한다.
 
 ### Three-Stage Editor Workflow (ADR-059 — Implemented, Needs Device Test)
