@@ -43,7 +43,8 @@ final class FakeExportRenderer: ExportRendering, @unchecked Sendable {
             if case .failure(let failure) = outcome { throw failure }
             try Data(repeating: 0, count: 4096).write(to: operation.outputURL)
             return try await store.commit(operation, projectID: snapshot.projectID, fingerprint: snapshot.fingerprint,
-                                          durationSeconds: snapshot.durationSeconds)
+                                          durationSeconds: snapshot.durationSeconds,
+                                          estimatedByteCount: try? ExportStorageEstimator.estimatedOutputBytes(durationSeconds: snapshot.durationSeconds))
         } catch {
             await store.discard(operationID: operation.id)
             throw ExportFailure(error)
@@ -54,7 +55,8 @@ final class FakeExportRenderer: ExportRendering, @unchecked Sendable {
 /// Scripted add-only Photos boundary for export saves. Records every saved file and never touches it.
 @MainActor
 final class FakeExportPhotosSaver: ExportPhotosSaving {
-    enum Outcome { case success, failure }
+    /// `hang` never answers (the app is ended meanwhile: the save outcome becomes unknown).
+    enum Outcome { case success, failure, hang }
 
     var authorization: PhotosAddAuthorization
     var accessAnswer: PhotosAddAuthorization
@@ -79,6 +81,7 @@ final class FakeExportPhotosSaver: ExportPhotosSaving {
     func saveCopy(videoAt url: URL) async throws {
         guard authorization == .authorized else { throw PhotosSaveError.notAuthorized(authorization) }
         let outcome = outcomes.count > 1 ? outcomes.removeFirst() : (outcomes.first ?? .success)
+        if outcome == .hang { try await Task.sleep(for: .seconds(3600)) }
         guard outcome == .success else { throw PhotosSaveError.saveFailed("fake") }
         savedURLs.append(url)
         fileExistedAfterSave.append(FileManager.default.fileExists(atPath: url.path))

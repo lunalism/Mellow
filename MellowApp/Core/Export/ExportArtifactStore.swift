@@ -26,6 +26,9 @@ struct ExportManifest: Codable, Hashable, Sendable {
     let durationSeconds: Double
     let createdAt: Date
     var photos: ExportPhotosRecord = .notSaved
+    /// The storage precheck's estimated output size (ADR-060 formula), kept next to `byteCount` so device runs can
+    /// compare estimate and actual size. Nil for results made without an estimate (tests, older manifests).
+    var estimatedByteCount: Int64? = nil
 }
 
 /// A validated export result on disk.
@@ -118,14 +121,14 @@ actor ExportArtifactStore {
     /// Turns a finished, validated output into a result: sweeps the writer's sidecars, then writes the manifest. The
     /// result is held for this session.
     func commit(_ operation: ExportOperation, projectID: UUID, fingerprint: String, durationSeconds: Double,
-                now: Date = .now) throws -> ExportArtifact {
+                estimatedByteCount: Int64? = nil, now: Date = .now) throws -> ExportArtifact {
         guard liveOperationIDs.contains(operation.id) else { throw ExportArtifactStoreError.operationNotLive }
         removeSidecars(in: operation.directory)
         guard let size = try? fileManager.attributesOfItem(atPath: operation.outputURL.path)[.size] as? NSNumber,
               size.int64Value > 0 else { throw ExportArtifactStoreError.outputMissing }
         let manifest = ExportManifest(operationID: operation.id, projectID: projectID, fingerprint: fingerprint,
                                       fileName: operation.outputURL.lastPathComponent, byteCount: size.int64Value,
-                                      durationSeconds: durationSeconds, createdAt: now)
+                                      durationSeconds: durationSeconds, createdAt: now, estimatedByteCount: estimatedByteCount)
         try write(manifest, in: operation.directory)
         liveOperationIDs.remove(operation.id)
         heldOperationIDs.insert(operation.id)
@@ -144,6 +147,18 @@ actor ExportArtifactStore {
 
     func hold(operationID: UUID) { heldOperationIDs.insert(operationID) }
     func release(operationID: UUID) { heldOperationIDs.remove(operationID) }
+
+    /// The user chose to discard every result that is not known to be in Photos (the unsaved-result warning before a
+    /// Project is replaced or deleted). Operations still rendering are left alone. Returns how many were removed.
+    @discardableResult
+    func discardUnresolved() -> Int {
+        var removed = 0
+        for artifact in unresolvedArtifacts() where !liveOperationIDs.contains(artifact.operationID) {
+            discard(operationID: artifact.operationID)
+            removed += 1
+        }
+        return removed
+    }
 
     // MARK: Queries
 

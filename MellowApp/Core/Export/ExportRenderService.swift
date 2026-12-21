@@ -64,6 +64,7 @@ struct ExportRenderService: ExportRendering {
     let capacity: @Sendable () async -> Int64?
 
     func render(_ snapshot: ExportSnapshot, progress: @escaping @Sendable (Double) -> Void) async throws -> ExportArtifact {
+        let estimatedBytes = try? ExportStorageEstimator.estimatedOutputBytes(durationSeconds: snapshot.durationSeconds)
         switch ExportStorageEstimator.check(durationSeconds: snapshot.durationSeconds, usableCapacityBytes: await capacity()) {
         case .sufficient: break
         case .insufficient(let required, let usable): throw ExportFailure.insufficientStorage(requiredBytes: required, usableBytes: usable)
@@ -91,8 +92,15 @@ struct ExportRenderService: ExportRendering {
             try await ExportOutputValidator.validate(operation.outputURL, expectedDuration: built.timeline.duration)
             try Task.checkCancellation()
             let artifact = try await store.commit(operation, projectID: snapshot.projectID, fingerprint: snapshot.fingerprint,
-                                                  durationSeconds: built.timeline.duration.seconds)
+                                                  durationSeconds: built.timeline.duration.seconds,
+                                                  estimatedByteCount: estimatedBytes)
             await usage?.release(token)
+            #if DEBUG
+            // Owner-approved 2026-12-21: estimate vs. actual output size for device runs (also in the manifest).
+            let estimate = estimatedBytes ?? 0
+            let ratio = estimate > 0 ? Double(artifact.manifest.byteCount) / Double(estimate) : 0
+            MellowLog.app.info("Export size estimated=\(estimate, privacy: .public) actual=\(artifact.manifest.byteCount, privacy: .public) ratio=\(String(format: "%.3f", ratio), privacy: .public) duration=\(String(format: "%.3f", snapshot.durationSeconds), privacy: .public)")
+            #endif
             return artifact
         } catch {
             await store.discard(operationID: operation.id)

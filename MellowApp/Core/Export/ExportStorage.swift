@@ -18,14 +18,14 @@ enum ExportStorageCheck: Equatable, Sendable {
 /// ADR-060 initial Export storage requirement: `estimated output × 2 + 256 MiB`. The × 2 covers the fast-start
 /// rewrite's temporary copy and, after success, keeping the result while Photos gets its own copy (ADR-061).
 ///
-/// The estimate's constants (VBR margin, header allowance) are still Pending in ADR-060 (Level 1, to be fixed after
-/// device measurement): they live only here so a later decision changes one place.
+/// The estimate's constants (VBR allowance 1.25, header allowance 1 MiB) are owner-approved (2026-12-21, ADR-060); they
+/// live only here, and every result's manifest records the estimate next to the actual size for device comparison.
 enum ExportStorageEstimator {
     /// ADR-060 Export reserve (268,435,456 B). Same value as the ADR-050 Import reserve, but a separate policy.
     static let reserveBytes: Int64 = 256 * 1024 * 1024
-    /// PROVISIONAL (ADR-060 Pending): margin for the encoder exceeding its average bitrate (draft 1.25).
+    /// VBR allowance (owner-approved 2026-12-21): margin for the encoder exceeding its average bitrate.
     static let variableBitRateMargin = 1.25
-    /// PROVISIONAL (ADR-060 Pending): container / sample-table allowance.
+    /// Header allowance (owner-approved 2026-12-21): container / sample-table bytes.
     static let headerAllowanceBytes: Int64 = 1024 * 1024
     /// Longer than any plausible Project (24 h): anything above is treated as an invalid estimate.
     static let maximumDurationSeconds = 86_400.0
