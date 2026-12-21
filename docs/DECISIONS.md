@@ -5719,6 +5719,16 @@ ADR-056은 자막 Burn-in이 Preview와 같은 `ClipCaptionLayout`과 같은 묶
 - Rendering 중 자동 잠금 방지(`isIdleTimerDisabled`)와 정리용 짧은 Background Task 사용 여부.
 - R4 · R6 실제 촬영본 검증과 S03 · S09 · S15 Open 항목.
 
+2026-12-21 (소유자 승인): 위 Pending 중 다음 항목은 Accepted가 되었다.
+
+- `moov` 앞 배치(Fast-start MP4, `shouldOptimizeForNetworkUse`)를 켠다.
+- 파일 이름은 `Mellow_yyyyMMdd_HHmm.mp4`이고, 남아 있는 결과에 같은 이름이 있으면 `_2`, `_3` 순서의 접미사를 붙인다.
+- 위치 · 기기 식별 Metadata는 넣지 않는다(`metadata = []`); Container의 `creation_time`은 AVFoundation이 쓰므로 지울 수 없고 이 사실을 문서로 남긴다.
+- 자동 잠금 방지(`isIdleTimerDisabled`)는 Rendering 중에만 켜고 완료 · 실패 · 취소 · Background 모든 경로에서 이전 값으로 되돌린다.
+- 성공 결과는 ADR-025와 ADR-061 U-2 Option B에 따라 Application Support 아래에 둔다.
+
+2026-12-21: 추정 출력 크기 공식의 상수(VBR 1.25, Header 1 MiB — 코드 한곳에 격리), 8 Mbps A/B, 정리용 짧은 Background Task, R4 · R6 실제 촬영본 검증은 여전히 Pending이다.
+
 ## Consequences
 
 ### Benefits
@@ -5810,6 +5820,14 @@ Phase 9 Structural UX Gate는 Export UI 구현 전에 Action 배치, Progress, �
 - Photos 저장에 성공한 결과를 언제 확인 없이 정리하는지의 정확한 시점(ADR-025 Resolved 조건 안에서).
 - Empty / Unavailable / 음악 불가 · Clip 소리 읽기 실패 · 저장 공간 부족의 차단 상태 배치와 문구.
 - ADR-060 Pending 항목(`moov` 앞 배치, 파일 이름 · Metadata, 추정 공식 상수, 8 Mbps A/B).
+
+2026-12-21 (소유자 승인): 위 Pending 중 다음 항목은 Accepted가 되었다.
+
+- 사용자 문구는 간결하고 자연스러운 한국어로 쓴다(초안은 코드의 `ExportCopy` 한곳에 모았고 소유자 검토 대상이다).
+- 공유 창에서 중복되는 동영상 저장 항목(`.saveToCameraRoll`)을 제외한다.
+- 성공 결과의 위치는 `Application Support/Mellow/Exports/<Operation UUID>/`이며 저장하지 않은 성공 결과는 조용히 지우지 않는다.
+
+2026-12-21: 사진 권한 설명 문구(`NSPhotoLibraryAddUsageDescription`, 현재 촬영 클립만 언급) 변경, 저장 완료 결과를 확인 없이 정리하는 정확한 시점(구현 초안: `완료`, 편집기 닫기, 다음 실행 Sweep), Durable Identity 형식(구현 초안: Sidecar Manifest와 Snapshot Fingerprint)은 여전히 Pending이다.
 
 ## Consequences
 

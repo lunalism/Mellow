@@ -3020,6 +3020,10 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 2026-12-21 구현 기록 1(`phase/09-export`, Simulator Unit Test만): ADR-060 Export Profile 상수와 `Mellow_yyyyMMdd_HHmm.mp4` 파일 이름(같은 이름은 `_2`, `_3`)을 구현했다.
 2026-12-21 구현 기록 1: Task 24 · 25의 Storage 요구량 `추정 출력 크기 × 2 + 256 MiB`를 Fail-closed로 구현했고 추정 공식 상수(VBR 1.25, Header 1 MiB)는 Pending이라 한곳(`ExportStorageEstimator`)에 모았다.
 2026-12-21 구현 기록 1: Task 6 · 16의 Operation Directory(`Application Support/Mellow/Exports/<UUID>/`)와 Sidecar Manifest, `.sb-*` Sidecar를 포함한 Directory 단위 정리, 시작 시 Sweep(미완성 · 저장 완료 결과 삭제, 저장하지 않은 결과 유지)을 구현했다; 기기 검증은 하지 않았다.
+2026-12-21 구현 기록 2: Task 1 · 2 · 5 · 9 · 17 · 21 — 확정된 Project 상태 하나에서 만든 Immutable Export Snapshot(Fingerprint 포함)과 공유 `VideoCompositionBuilder`의 Export 전용 Strict Mode(Clip 소리 · 음악 누락, 한 Frame 넘게 짧은 Video를 Typed Error로; Preview는 그대로)를 구현했다.
+2026-12-21 구현 기록 2: ADR-060 Render Path(`AVAssetReader` + `AVAssetWriter`, C1 자막, 저장값 기반 Audio Mix, 빈 구간과 소리 없는 Project의 무음 AAC, 출력 검증)를 구현했고 Simulator Integration Test로 1080 × 1920, 30 fps Grid, H.264 High, BT.709, Keyframe 1초 이내, AAC 48 kHz Stereo 약 192 kbps, 길이, 자막 위치, 누락 Media 실패, 취소 정리를 확인했다.
+2026-12-21 구현 기록 3: Task 10 – 14 · 22 · 28 — Export 상태 기계(준비 → 영상 만들기 → 사진 앱에 추가 → 결과), Session 결과 보존과 재사용, 편집 후 · `완료` · 나가기 · 재실행 때의 확인, Background 취소, Rendering 중 자동 잠금 방지와 복원, 이동하지 않는 Photos 저장과 결과를 알 수 없는 저장의 확인 후 재시도를 Fake를 쓴 Unit Test로 확인했다.
+2026-12-21 구현 기록 4: Task 7 · 8 · 23 — `최종 확인`의 `영상 저장` / `공유`, 진행 화면(실제 비율, `취소`), 결과 화면, 실패 · 확인 Alert, 공유 창(`.saveToCameraRoll` 제외)을 연결하고 UI Test(Scripted Renderer)로 확인했다; 실제 Encoding의 iPhone 12 확인과 Photos 실제 저장 확인은 하지 않았다(Needs Device Test).
 
 ## Unit Tests
 
