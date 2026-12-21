@@ -223,7 +223,7 @@ private final class StreamPump: @unchecked Sendable {
     init(input: AVAssetWriterInput, label: String, step: @escaping () -> StreamStep) {
         self.input = input
         self.step = step
-        queue = DispatchQueue(label: "com.mellow.export.\(label)")
+        queue = DispatchQueue(label: "com.mellow.export.\(label)", qos: .userInitiated)
     }
 
     private var isResolved: Bool { lock.withLock { outcome != nil } }

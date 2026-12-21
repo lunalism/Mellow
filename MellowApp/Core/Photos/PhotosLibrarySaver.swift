@@ -54,3 +54,33 @@ final class PHPhotosLibrarySaver: PhotosLibrarySaving {
         }
     }
 }
+
+/// ADR-061 export save: adds a COPY of a finished export to the user's library (add-only, no library reads). The file
+/// stays where it is, so the same result can be saved again or shared; the capture path's moving `save` is unchanged.
+/// Only a change request that completes without an error is a success.
+@MainActor
+protocol ExportPhotosSaving: AnyObject {
+    var authorization: PhotosAddAuthorization { get }
+    func requestAccess() async -> PhotosAddAuthorization
+    /// Throws `PhotosSaveError`; the file at `url` is never moved or deleted.
+    func saveCopy(videoAt url: URL) async throws
+}
+
+extension PHPhotosLibrarySaver: ExportPhotosSaving {
+    func saveCopy(videoAt url: URL) async throws {
+        let status = authorization
+        guard status == .authorized else { throw PhotosSaveError.notAuthorized(status) }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                let options = PHAssetResourceCreationOptions()
+                // The export result is kept for Save Retry and Share (ADR-061): copy, never move.
+                options.shouldMoveFile = false
+                options.originalFilename = url.lastPathComponent
+                let request = PHAssetCreationRequest.forAsset()
+                request.addResource(with: .video, fileURL: url, options: options)
+            }
+        } catch {
+            throw PhotosSaveError.saveFailed((error as NSError).domain)
+        }
+    }
+}
