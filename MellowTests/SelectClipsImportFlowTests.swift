@@ -24,6 +24,8 @@ final class SelectClipsImportFlowTests: XCTestCase {
     private var normalizer: NormalizerScript!
     private var capacity: CapacityScript!
     private var committed: [UUID] = []
+    /// How many unsaved-export discards had happened when each commit navigated (ADR-061 D1 ordering).
+    private var discardsAtCommit: [Int] = []
     private var routeLive = true
     private var legacyGuard: ScriptedCapacityGate!
 
@@ -39,6 +41,7 @@ final class SelectClipsImportFlowTests: XCTestCase {
         normalizer = NormalizerScript()
         capacity = CapacityScript()
         committed = []
+        discardsAtCommit = []
         routeLive = true
         // The legacy commit-time final guard: would refuse everything, so any use of it on this path would show.
         legacyGuard = ScriptedCapacityGate(capacities: [0, 0, 0, 0])
@@ -61,7 +64,8 @@ final class SelectClipsImportFlowTests: XCTestCase {
     }
 
     private func makeModel(_ fixtures: [URL], selector: (any ProjectMediaSelecting)? = nil,
-                           realNormalizer: (any WorkingMediaNormalizing)? = nil) -> ProjectsEntryModel {
+                           realNormalizer: (any WorkingMediaNormalizing)? = nil,
+                           exports: ProjectsEntryModelTests.ExportsProbe? = nil) -> ProjectsEntryModel {
         let capacity = self.capacity!
         let coordinator = ImportAttemptCoordinator(repository: repository, mediaStore: store, normalizer: realNormalizer ?? FakeNormalizer(script: normalizer),
                                                    lifecycle: gate, capacity: { await capacity.next() })
@@ -72,9 +76,13 @@ final class SelectClipsImportFlowTests: XCTestCase {
             mediaSelector: selector ?? FakeProjectMediaSelector(script: .fixtures(fixtures)),
             storageGate: FakeProjectStorageGate(verdict: .sufficient),
             importServices: ImportFlowServices(store: store, preflight: ImportSelectionPreflight(inspector: AVAssetImportSourceInspector()), attempts: coordinator),
+            unsavedExports: exports?.access,
             routeProbe: { [unowned self] in { self.routeLive } },
             onContinueEditing: { _ in },
-            onProjectCommitted: { [unowned self] id in self.committed.append(id) })
+            onProjectCommitted: { [unowned self] id in
+                self.committed.append(id)
+                self.discardsAtCommit.append(exports?.discarded.count ?? 0)
+            })
         model.load()
         return model
     }
@@ -424,6 +432,133 @@ final class SelectClipsImportFlowTests: XCTestCase {
         XCTAssertEqual(model.compositionMessage, .cleanupUnresolved)
         XCTAssertNil(model.retryPrompt)
         XCTAssertEqual(workspaceCount(), 1, "retained for the process lifetime (D7a)")
+    }
+
+    // MARK: - Unsaved Export results across a replacement (ADR-061 D1, owner-approved 2026-12-21)
+
+    /// Confirms the replacement through the unsaved-video warning and `버리고 새로 만들기`; returns the warned IDs.
+    private func confirmReplacementDiscardingExports(_ model: ProjectsEntryModel, _ exports: ProjectsEntryModelTests.ExportsProbe,
+                                                     previous: VlogProject) async throws -> (Set<UUID>, Task<Void, Never>?) {
+        model.requestNewProject()
+        await model.confirmReplacement()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(previous.id)))
+        let warned = Set(exports.ids)
+        // A result that appears after the warning was shown is not part of the user's discard.
+        exports.ids.append(UUID())
+        return (warned, model.discardUnsavedExportAndContinue())
+    }
+
+    /// (a) The replacement is committed: exactly the warned results are removed, before the new Editor opens.
+    func testCommittedReplacementDiscardsTheWarnedUnsavedExportsBeforeNavigation() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 2)
+        let model = makeModel([try await fixture("a", seconds: 2)], exports: exports)
+        let (warned, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await run?.value
+        XCTAssertNil(model.compositionMessage, "\(String(describing: model.compositionMessage))")
+        XCTAssertEqual(committed.count, 1)
+        XCTAssertEqual(discardsAtCommit, [1], "discarded before the new Project's Editor could offer them")
+        XCTAssertEqual(exports.discarded, [warned])
+        XCTAssertEqual(exports.count, 1, "the later result is kept")
+        XCTAssertTrue(Set(exports.ids).isDisjoint(with: warned))
+        XCTAssertEqual(try savedProjects().map(\.id), committed)
+        XCTAssertFalse(model.isComposing)
+    }
+
+    /// (a) after a Retry: the commit settles later, and the discard still follows it.
+    func testReplacementCommittedOnRetryDiscardsTheWarnedUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([try await fixture("a", seconds: 2)], exports: exports)
+        repository.replaceFails = true
+        let (warned, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await run?.value
+        XCTAssertEqual(model.retryPrompt, .preparationFailed)
+        XCTAssertTrue(exports.discarded.isEmpty, "nothing is discarded while the replacement is not committed")
+        repository.replaceFails = false
+        model.retryPreparation()
+        let settled = await eventually { self.committed.count == 1 }
+        XCTAssertTrue(settled)
+        XCTAssertEqual(discardsAtCommit, [1])
+        XCTAssertEqual(exports.discarded, [warned])
+    }
+
+    /// (b) The selection is cancelled: the results stay and are offered again.
+    func testCancelledSelectionKeepsTheUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([], selector: FakeProjectMediaSelector(script: .cancel), exports: exports)
+        let (_, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await run?.value
+        XCTAssertTrue(exports.discarded.isEmpty)
+        XCTAssertEqual(exports.count, 2)
+        XCTAssertTrue(committed.isEmpty)
+        XCTAssertEqual(try savedProjects().map(\.id), [previous.id])
+        model.requestNewProject()
+        await model.confirmReplacement()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(previous.id)), "offered again")
+    }
+
+    /// (b) Cancel on the Preparation Sheet: the results stay.
+    func testCancelledPreparationKeepsTheUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([try await fixture("n1", seconds: 2, fps: 60)], exports: exports)
+        await normalizer.script([.park])
+        let (_, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await normalizer.waitUntilParked()
+        model.cancelPreparation()
+        await normalizer.release()
+        await run?.value
+        XCTAssertNil(model.compositionMessage)
+        XCTAssertTrue(exports.discarded.isEmpty)
+        XCTAssertEqual(try savedProjects().map(\.id), [previous.id])
+    }
+
+    /// (c) Creation fails (the replace commit is refused, then the Retry prompt is cancelled): the results stay.
+    func testFailedReplacementKeepsTheUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([try await fixture("a", seconds: 2)], exports: exports)
+        repository.replaceFails = true
+        let (_, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await run?.value
+        XCTAssertEqual(model.retryPrompt, .preparationFailed)
+        model.cancelPreparation()
+        let ended = await eventually { !model.isComposing }
+        XCTAssertTrue(ended)
+        XCTAssertTrue(exports.discarded.isEmpty)
+        XCTAssertEqual(exports.count, 2)
+        XCTAssertTrue(committed.isEmpty)
+        XCTAssertEqual(try savedProjects().map(\.id), [previous.id])
+    }
+
+    /// (c) A target that disappears mid-attempt ends the operation without a Project: the results stay.
+    func testInvalidatedReplacementTargetKeepsTheUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([try await fixture("n1", seconds: 2, fps: 60)], exports: exports)
+        await normalizer.script([.park])
+        let (_, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await normalizer.waitUntilParked()
+        try swiftData.deleteProject(id: previous.id)
+        await normalizer.release()
+        await run?.value
+        XCTAssertEqual(model.compositionMessage, .replacementTargetInvalidated)
+        XCTAssertTrue(exports.discarded.isEmpty)
+    }
+
+    /// A save whose outcome cannot be confirmed is not a confirmed commit: the results stay.
+    func testUnverifiedReplacementSaveKeepsTheUnsavedExports() async throws {
+        let previous = try seedSavedProject()
+        let exports = ProjectsEntryModelTests.ExportsProbe(count: 1)
+        let model = makeModel([try await fixture("a", seconds: 2)], exports: exports)
+        repository.replaceThrowsAfterCommit = true
+        repository.stateObservationOverride = { _, observed in PersistedStateObservation(projects: observed.projects, createdIdentityHolders: nil) }
+        let (_, run) = try await confirmReplacementDiscardingExports(model, exports, previous: previous)
+        await run?.value
+        XCTAssertTrue([.saveIndeterminate, .saveUnverified].contains(model.compositionMessage), "\(String(describing: model.compositionMessage))")
+        XCTAssertTrue(exports.discarded.isEmpty)
     }
 
     // MARK: - Targets

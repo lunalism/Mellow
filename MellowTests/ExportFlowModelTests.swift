@@ -526,4 +526,16 @@ final class ExportFlowModelTests: XCTestCase {
         XCTAssertEqual(removed, 2)
         XCTAssertEqual(Set(operationDirectories()), [saved.operationID.uuidString, live.id.uuidString])
     }
+
+    /// ADR-061 D1: the deferred discard removes only the results the user was warned about, and only while unresolved.
+    func testStoreDiscardOfWarnedIDsKeepsLaterAndSavedResults() async throws {
+        let earlier = FakeExportRenderer(store: store)
+        let warned = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 1), availability: [:]), progress: { _ in })
+        let warnedThenSaved = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 2), availability: [:]), progress: { _ in })
+        let later = try await earlier.render(try ExportSnapshot.make(project: try project(volume: 3), availability: [:]), progress: { _ in })
+        _ = try await store.setPhotos(.saved, operationID: warnedThenSaved.operationID)
+        let removed = await store.discardUnresolved(operationIDs: [warned.operationID, warnedThenSaved.operationID])
+        XCTAssertEqual(removed, 1)
+        XCTAssertEqual(Set(operationDirectories()), [warnedThenSaved.operationID.uuidString, later.operationID.uuidString])
+    }
 }

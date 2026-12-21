@@ -93,6 +93,13 @@ final class UITestDestructiveSetupGateTests: XCTestCase {
         XCTAssertEqual(try withSeed.recentProjects().map(\.id), seeded, "the editor seed's Project is the saved Project")
     }
 
+    func testAllowedProjectsRouteKeepsTheStoreWhenReopening() throws {
+        let (reopened, saved) = try repositoryWithSavedProjects(count: 1)
+        XCTAssertTrue(AppEnvironment.prepareUITestProjectsEntryStore(
+            arguments: [uiTest, "-uiTestProjectsEntry", "-uiTestReopenProjectsEntry"], repository: reopened, allowsDestructiveSetup: true))
+        XCTAssertEqual(try reopened.recentProjects().map(\.id), saved, "the previous launch's Project stays the saved Project")
+    }
+
     // MARK: - Orientation seeds (`-uiTestSeedPortrait` / `-uiTestSeedLandscape`)
 
     func testAllowedOrientationSeedReplacesTheStoreWithExactlyTheSeededSet() throws {

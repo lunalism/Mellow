@@ -714,10 +714,12 @@ final class AppEnvironment {
 
     /// The store step of the scripted `-uiTestProjectsEntry` route. Refused (returns false, store untouched) unless
     /// the gate allows destructive setup; when allowed it starts from an empty store unless the editor seed provides
-    /// the saved Project.
+    /// the saved Project, or `-uiTestReopenProjectsEntry` keeps the previous launch's store (and its Export results).
     static func prepareUITestProjectsEntryStore(arguments: [String], repository: any ProjectRepository, allowsDestructiveSetup: Bool) -> Bool {
         guard allowsDestructiveSetup else { return false }
-        if !arguments.contains("-uiTestSeedEditorProject") { clearProjectStoreForUITest(repository: repository) }
+        if !arguments.contains("-uiTestSeedEditorProject"), !arguments.contains("-uiTestReopenProjectsEntry") {
+            clearProjectStoreForUITest(repository: repository)
+        }
         return true
     }
 

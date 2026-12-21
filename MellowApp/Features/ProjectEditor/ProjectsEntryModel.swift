@@ -125,19 +125,19 @@ final class ProjectsEntryModel {
 
     /// The Export results a Project change could leave behind (ADR-061, owner-approved 2026-12-21). Nil = not checked.
     struct UnsavedExports {
-        /// How many results are not known to be in Photos.
-        let count: () async -> Int
-        /// The user's explicit discard of all of them.
-        let discardAll: () async -> Void
+        /// The results that are not known to be in Photos.
+        let unresolvedIDs: () async -> [UUID]
+        /// The user's explicit discard of exactly these results (captured when the warning was shown).
+        let discard: (Set<UUID>) async -> Void
 
-        init(count: @escaping () async -> Int, discardAll: @escaping () async -> Void) {
-            self.count = count
-            self.discardAll = discardAll
+        init(unresolvedIDs: @escaping () async -> [UUID], discard: @escaping (Set<UUID>) async -> Void) {
+            self.unresolvedIDs = unresolvedIDs
+            self.discard = discard
         }
 
         init(store: ExportArtifactStore) {
-            self.init(count: { await store.unresolvedArtifacts().count },
-                      discardAll: { await store.discardUnresolved() })
+            self.init(unresolvedIDs: { await store.unresolvedArtifacts().map(\.operationID) },
+                      discard: { await store.discardUnresolved(operationIDs: $0) })
         }
     }
 
@@ -154,6 +154,9 @@ final class ProjectsEntryModel {
     var isReplacementConfirmationPresented = false
     /// The unsaved-video warning on screen (after the replace / delete confirmation).
     private(set) var unsavedExportWarning: UnsavedExportWarning?
+    /// The results the warning on screen is about, captured when it was shown: only these are ever discarded, so a
+    /// result made later is never removed by this warning.
+    private var warnedExportIDs: Set<UUID> = []
     /// True while the unsaved-video check runs (the screen is locked like an operation).
     private(set) var isCheckingUnsavedExports = false
     /// True from picker presentation until the operation reaches a terminal state (including while it waits for an
@@ -282,9 +285,10 @@ final class ProjectsEntryModel {
         // An unsaved completed video asks once more before the Project goes (ADR-061).
         isCheckingUnsavedExports = true
         return Task {
-            let count = await unsavedExports.count()
+            let ids = await unsavedExports.unresolvedIDs()
             isCheckingUnsavedExports = false
-            if count > 0 {
+            if !ids.isEmpty {
+                warnedExportIDs = Set(ids)
                 unsavedExportWarning = .delete(projectID)
             } else {
                 await startDeletion(projectID)?.value
@@ -292,11 +296,14 @@ final class ProjectsEntryModel {
         }
     }
 
-    private func startDeletion(_ projectID: UUID) -> Task<Void, Never>? {
+    /// `discardingExports` go only together with a confirmed deletion; a deletion that did not happen keeps them.
+    private func startDeletion(_ projectID: UUID, discardingExports: Set<UUID> = []) -> Task<Void, Never>? {
         guard let deletion, !isComposing else { return nil }
         isDeletingProject = true
         let isRouteLive = routeProbe()
-        return Task { await self.runConfirmedDeletion(projectID, deletion: deletion, isRouteLive: isRouteLive) }
+        return Task {
+            await self.runConfirmedDeletion(projectID, deletion: deletion, discardingExports: discardingExports, isRouteLive: isRouteLive)
+        }
     }
 
     // MARK: - Unsaved Export warning (ADR-061, owner-approved 2026-12-21)
@@ -304,29 +311,33 @@ final class ProjectsEntryModel {
     /// `취소`: the unsaved video is kept and the Project is neither replaced nor deleted.
     func keepUnsavedExport() {
         unsavedExportWarning = nil
+        warnedExportIDs = []
     }
 
-    /// `버리고 새로 만들기` / `버리고 삭제`: the user's explicit discard of the unsaved videos, then the confirmed change.
+    /// `버리고 새로 만들기` / `버리고 삭제`: the confirmed change, carrying the user's discard of the videos the warning was
+    /// about (ADR-061 D1, owner-approved 2026-12-21). They are removed only once the change itself is done — after the
+    /// replacement Project is committed, or after the deletion is confirmed. A cancelled selection, a failed creation or
+    /// a failed deletion keeps them, and they are offered for recovery again.
     @discardableResult
     func discardUnsavedExportAndContinue() -> Task<Void, Never>? {
-        guard let warning = unsavedExportWarning, let unsavedExports else { return nil }
+        guard let warning = unsavedExportWarning, unsavedExports != nil else { return nil }
+        let ids = warnedExportIDs
         unsavedExportWarning = nil
-        isCheckingUnsavedExports = true
-        return Task {
-            await unsavedExports.discardAll()
-            isCheckingUnsavedExports = false
-            switch warning {
-            case .replace(let intent):
-                onNewProject(intent)
-                await runSelectClips(intent)
-            case .delete(let projectID):
-                await startDeletion(projectID)?.value
-            }
+        warnedExportIDs = []
+        switch warning {
+        case .replace(let intent):
+            guard !isComposing else { return nil }
+            onNewProject(intent)
+            return Task { await runSelectClips(intent, discardingExportsOnCommit: ids) }
+        case .delete(let projectID):
+            return startDeletion(projectID, discardingExports: ids)
         }
     }
 
-    private func runConfirmedDeletion(_ projectID: UUID, deletion: ProjectDeletionCoordinator, isRouteLive: () -> Bool) async {
+    private func runConfirmedDeletion(_ projectID: UUID, deletion: ProjectDeletionCoordinator, discardingExports: Set<UUID>,
+                                      isRouteLive: () -> Bool) async {
         let outcome = await deletion.delete(projectID: projectID)
+        if case .deleted = outcome, !discardingExports.isEmpty { await unsavedExports?.discard(discardingExports) }
         isDeletingProject = false
         load()
         switch outcome {
@@ -404,9 +415,10 @@ final class ProjectsEntryModel {
         // An unsaved completed video asks once more before the saved Project is replaced (ADR-061).
         isCheckingUnsavedExports = true
         return Task {
-            let count = await unsavedExports.count()
+            let ids = await unsavedExports.unresolvedIDs()
             isCheckingUnsavedExports = false
-            if count > 0 {
+            if !ids.isEmpty {
+                warnedExportIDs = Set(ids)
                 unsavedExportWarning = .replace(intent)
             } else {
                 onNewProject(intent)
@@ -417,8 +429,16 @@ final class ProjectsEntryModel {
 
     /// Select Clips. With `importServices` (production and every DEBUG route since 2026-10-06) this is the Phase 6
     /// path; without it the legacy Phase 5 composition path runs, which is now reachable only from its existing tests.
-    func runSelectClips(_ intent: NewProjectIntent) async {
-        if let importServices { await runPhase6SelectClips(intent, services: importServices) } else { await runLegacySelectClips(intent) }
+    ///
+    /// `discardingExportsOnCommit` are the unsaved Export results the user chose to discard with this replacement
+    /// (ADR-061 D1): they are removed only after the replacement Project is committed — before the new Editor opens —
+    /// and kept on every other outcome (cancel, failure, an unverifiable save).
+    func runSelectClips(_ intent: NewProjectIntent, discardingExportsOnCommit: Set<UUID> = []) async {
+        if let importServices {
+            await runPhase6SelectClips(intent, services: importServices, discardingExportsOnCommit: discardingExportsOnCommit)
+        } else {
+            await runLegacySelectClips(intent, discardingExportsOnCommit: discardingExportsOnCommit)
+        }
     }
 
     /// Phase 6 Select Clips (ADR-042 R2–R4, ADR-043 R1, ADR-044 R1, ADR-046, ADR-050 050-C / 050-D D7a / D7b / D8.5b):
@@ -426,7 +446,7 @@ final class ProjectsEntryModel {
     /// excluded sources are removed → `ImportRetryController` (C1, preparation with C2, commit with C3, Retry with
     /// CR) → presentation. The legacy commit-time final guard does not run on this path (D7b §3). Cancel goes
     /// through the controller, which waits for the attempt's safe outcome processing.
-    private func runPhase6SelectClips(_ intent: NewProjectIntent, services: ImportFlowServices) async {
+    private func runPhase6SelectClips(_ intent: NewProjectIntent, services: ImportFlowServices, discardingExportsOnCommit: Set<UUID>) async {
         guard !isComposing else { return }
         isSelecting = true
         let isRouteLive = routeProbe()
@@ -519,8 +539,24 @@ final class ProjectsEntryModel {
         await importPresenter.run(
             controller: ImportRetryController(coordinator: services.attempts, workspaces: services.store, request: request),
             normalizationIDs: normalizationIDs, isRouteLive: isRouteLive,
-            onSettle: { [weak self] settlement, live in self?.present(settlement, notice: notice, replacing: replacing, live: live) })
+            onSettle: { [weak self] settlement, live in
+                guard let self else { return }
+                guard case .succeeded = settlement, !discardingExportsOnCommit.isEmpty, let unsavedExports = self.unsavedExports else {
+                    return self.present(settlement, notice: notice, replacing: replacing, live: live)
+                }
+                // The replacement is committed: the discarded results go before the new Editor can offer them.
+                self.pendingExportDiscard = Task {
+                    await unsavedExports.discard(discardingExportsOnCommit)
+                    self.present(settlement, notice: notice, replacing: replacing, live: live)
+                    self.pendingExportDiscard = nil
+                }
+            })
+        await pendingExportDiscard?.value
+        pendingExportDiscard = nil
     }
+
+    /// The post-commit discard of a replacement (ADR-061 D1) while it runs; the operation waits for it.
+    private var pendingExportDiscard: Task<Void, Never>?
 
     /// `다시 시도` on a Retry prompt.
     func retryPreparation() { importPresenter.retry() }
@@ -620,7 +656,7 @@ final class ProjectsEntryModel {
     /// a non-`completed` save outcome the saved-Project lookup runs exactly once more (D8.5a P5 / D8.5b); a
     /// failed lookup becomes `unknown`, and composition is never retried automatically. App
     /// launch, opening this screen and presenting the picker never create a Project.
-    private func runLegacySelectClips(_ intent: NewProjectIntent) async {
+    private func runLegacySelectClips(_ intent: NewProjectIntent, discardingExportsOnCommit: Set<UUID>) async {
         guard !isComposing else { return }
         isSelecting = true
         defer { isSelecting = false }
@@ -646,6 +682,7 @@ final class ProjectsEntryModel {
             }
             switch await composition.compose(coordinatorIntent, sources: sources, workspace: workspace) {
             case .committed(let projectID):
+                if !discardingExportsOnCommit.isEmpty { await unsavedExports?.discard(discardingExportsOnCommit) }
                 load()
                 onProjectCommitted(projectID)
             case .requiresImportPreparation(let reason):

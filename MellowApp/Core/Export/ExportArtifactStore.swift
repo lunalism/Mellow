@@ -152,8 +152,16 @@ actor ExportArtifactStore {
     /// Project is replaced or deleted). Operations still rendering are left alone. Returns how many were removed.
     @discardableResult
     func discardUnresolved() -> Int {
+        discardUnresolved(operationIDs: nil)
+    }
+
+    /// Discards exactly the given results — the ones the user was warned about — if they are still unresolved; a result
+    /// made later (e.g. in the replacement Project) or one that reached Photos meanwhile is kept (ADR-061 D1).
+    @discardableResult
+    func discardUnresolved(operationIDs: Set<UUID>?) -> Int {
         var removed = 0
-        for artifact in unresolvedArtifacts() where !liveOperationIDs.contains(artifact.operationID) {
+        for artifact in unresolvedArtifacts() where !liveOperationIDs.contains(artifact.operationID)
+            && operationIDs.map({ $0.contains(artifact.operationID) }) ?? true {
             discard(operationID: artifact.operationID)
             removed += 1
         }

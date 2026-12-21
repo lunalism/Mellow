@@ -565,12 +565,15 @@ final class ProjectsEntryModelTests: XCTestCase {
 
     // MARK: - Unsaved Export warning (ADR-061, owner-approved 2026-12-21)
 
-    private final class ExportsProbe {
-        var count: Int
-        var discards = 0
-        init(count: Int) { self.count = count }
+    /// The unsaved results as IDs; `discard` removes only the IDs it is given (like `ExportArtifactStore`).
+    final class ExportsProbe {
+        var ids: [UUID]
+        private(set) var discarded: [Set<UUID>] = []
+        init(count: Int) { ids = (0..<count).map { _ in UUID() } }
+        var count: Int { ids.count }
         var access: ProjectsEntryModel.UnsavedExports {
-            ProjectsEntryModel.UnsavedExports(count: { self.count }, discardAll: { self.discards += 1; self.count = 0 })
+            ProjectsEntryModel.UnsavedExports(unresolvedIDs: { self.ids },
+                                              discard: { set in self.discarded.append(set); self.ids.removeAll { set.contains($0) } })
         }
     }
 
@@ -610,7 +613,7 @@ final class ProjectsEntryModelTests: XCTestCase {
         // `취소`: the video is kept and the Project is not replaced.
         model.keepUnsavedExport()
         XCTAssertNil(model.unsavedExportWarning)
-        XCTAssertEqual(exports.discards, 0)
+        XCTAssertTrue(exports.discarded.isEmpty)
         XCTAssertEqual(exports.count, 2)
         XCTAssertTrue(recorder.newProject.isEmpty)
         XCTAssertEqual(try repository.recentProjects().map(\.id), [saved.id])
@@ -618,7 +621,8 @@ final class ProjectsEntryModelTests: XCTestCase {
         XCTAssertFalse(model.isComposing)
     }
 
-    func testReplaceDiscardRemovesTheUnsavedVideosThenContinues() async throws {
+    /// ADR-061 D1 (b): `버리고 새로 만들기` followed by a cancelled selection keeps the videos; the next replace warns again.
+    func testReplaceDiscardThenCancelledSelectionKeepsTheUnsavedVideos() async throws {
         let repository = InMemoryProjectRepository()
         let saved = try VlogProject(orientation: .portrait9x16)
         try repository.create(saved)
@@ -628,10 +632,18 @@ final class ProjectsEntryModelTests: XCTestCase {
         model.requestNewProject()
         await model.confirmReplacement()?.value
         XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(saved.id)))
-        await model.discardUnsavedExportAndContinue()?.value
-        XCTAssertEqual(exports.discards, 1)
-        XCTAssertEqual(recorder.newProject, [.replacingSaved(saved.id)], "the confirmed replacement continues")
+        await model.discardUnsavedExportAndContinue()?.value   // the fake selector cancels
+        XCTAssertEqual(recorder.newProject, [.replacingSaved(saved.id)], "the confirmed replacement continues to the picker")
         XCTAssertNil(model.unsavedExportWarning)
+        XCTAssertTrue(exports.discarded.isEmpty, "nothing is discarded before the replacement is committed")
+        XCTAssertEqual(exports.count, 1)
+        XCTAssertEqual(model.savedProjectID, saved.id)
+        XCTAssertFalse(model.isComposing)
+
+        // Still offered: the next replace asks again.
+        model.requestNewProject()
+        await model.confirmReplacement()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .replace(.replacingSaved(saved.id)))
     }
 
     func testReplaceWithoutUnsavedVideosDoesNotWarn() async throws {
@@ -645,13 +657,14 @@ final class ProjectsEntryModelTests: XCTestCase {
         await model.confirmReplacement()?.value
         XCTAssertNil(model.unsavedExportWarning)
         XCTAssertEqual(recorder.newProject, [.replacingSaved(saved.id)])
-        XCTAssertEqual(exports.discards, 0)
+        XCTAssertTrue(exports.discarded.isEmpty)
     }
 
     func testDeletionWithAnUnsavedVideoWarnsFirst() async throws {
         let repository = FailableProjectRepository()
         let gate = ProjectLifecycleOperationGate()
         let recorder = Recorder(), exports = ExportsProbe(count: 1)
+        let warned = Set(exports.ids)
         let model = makeModel(repository: repository, recorder: recorder, exports: exports,
                               deletion: ProjectDeletionCoordinator(repository: repository, store: FailableRecoveryStore(store), lifecycle: gate))
         let project = try seedSavedProject(repository)
@@ -663,14 +676,36 @@ final class ProjectsEntryModelTests: XCTestCase {
 
         model.keepUnsavedExport()
         XCTAssertNotNil(try repository.project(id: project.id), "취소 keeps the Project and the video")
-        XCTAssertEqual(exports.discards, 0)
+        XCTAssertTrue(exports.discarded.isEmpty)
 
         model.requestProjectDeletion()
         await model.confirmProjectDeletion()?.value
         await model.discardUnsavedExportAndContinue()?.value
-        XCTAssertEqual(exports.discards, 1)
+        XCTAssertEqual(exports.discarded, [warned], "discarded together with the confirmed deletion")
+        XCTAssertEqual(exports.count, 0)
         XCTAssertNil(try repository.project(id: project.id))
         XCTAssertNil(model.savedProjectID)
+    }
+
+    /// ADR-061 D1: a deletion that did not happen keeps the unsaved videos.
+    func testFailedDeletionKeepsTheUnsavedVideos() async throws {
+        let repository = FailableProjectRepository()
+        let gate = ProjectLifecycleOperationGate()
+        let recorder = Recorder(), exports = ExportsProbe(count: 1)
+        let model = makeModel(repository: repository, recorder: recorder, exports: exports,
+                              deletion: ProjectDeletionCoordinator(repository: repository, store: FailableRecoveryStore(store), lifecycle: gate))
+        let project = try seedSavedProject(repository)
+        model.load()
+        repository.deleteFails = true
+        model.requestProjectDeletion()
+        await model.confirmProjectDeletion()?.value
+        XCTAssertEqual(model.unsavedExportWarning, .delete(project.id))
+        await model.discardUnsavedExportAndContinue()?.value
+        XCTAssertEqual(model.compositionMessage, .projectDeletionFailed)
+        XCTAssertNotNil(try repository.project(id: project.id))
+        XCTAssertTrue(exports.discarded.isEmpty, "the deletion failed, so nothing is discarded")
+        XCTAssertEqual(exports.count, 1)
+        XCTAssertFalse(model.isComposing)
     }
 
     func testLoadFailureIsUnknownAndBlocksCreatingAndOpening() throws {

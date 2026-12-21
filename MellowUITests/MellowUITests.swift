@@ -1905,13 +1905,56 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
-    /// `버리고 새로 만들기` is the explicit discard: the unsaved result is gone and the next Editor offers nothing.
+    /// `버리고 새로 만들기` discards the unsaved result only once the replacement Project is committed (ADR-061 D1,
+    /// owner-approved 2026-12-21): a cancelled selection keeps it and it is offered again; a committed replacement removes
+    /// it before the new Project's Editor opens. The fake selector stands in for the system picker.
     @MainActor
-    func testProjectReplaceDiscardRemovesTheUnsavedExport() throws {
+    func testProjectReplaceDiscardRemovesTheUnsavedExportOnlyAfterCommit() throws {
         leaveUnsavedExportOnDisk()
-        let app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        // (b) The selection is cancelled: the result stays and the Projects screen still warns.
+        var app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestReopenProjectsEntry",
+                                                          "-uiTestProductionTimeline", "-uiTestMediaSelection=cancel"])
         app.launch()
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        confirmReplaceDiscardingUnsavedExport(app)
+        XCTAssertTrue(app.staticTexts["projectsEntryIntent"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled)
+        app.buttons["startNewProject"].tap()
+        let confirm = app.alerts["새 프로젝트를 시작할까요?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.buttons["새 프로젝트 만들기"].tap()
+        let warning = app.alerts["저장하지 않은 완성 영상이 있어요"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "the kept result is still offered")
+        warning.buttons["취소"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "저장하지 않은 영상이 있어요")
+        app.buttons["exportLater"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        // (a) The replacement is committed: the result is gone and the new Project's Editor offers nothing.
+        app = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestReopenProjectsEntry",
+                                                      "-uiTestProductionTimeline", "-uiTestMediaSelection=ready"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        confirmReplaceDiscardingUnsavedExport(app)
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["editorClip-1"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 3), "the discarded result is gone")
+        app.terminate()
+        let reopened = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        reopened.launch()
+        XCTAssertTrue(reopened.otherElements["projectEditor"].waitForExistence(timeout: 10))
+        XCTAssertFalse(reopened.staticTexts["exportResultTitle"].waitForExistence(timeout: 3), "nothing left to recover after relaunch")
+        reopened.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(reopened.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: reopened)
+    }
+
+    @MainActor
+    private func confirmReplaceDiscardingUnsavedExport(_ app: XCUIApplication) {
         app.buttons["startNewProject"].tap()
         let confirm = app.alerts["새 프로젝트를 시작할까요?"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -1920,16 +1963,6 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(warning.waitForExistence(timeout: 5))
         warning.buttons["버리고 새로 만들기"].tap()
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
-        // The system picker that follows is not automated; the saved Project is unchanged until a selection commits.
-        sleep(2)
-        app.terminate()
-        let reopened = legacyRecentApp(Self.koreanArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
-        reopened.launch()
-        XCTAssertTrue(reopened.otherElements["projectEditor"].waitForExistence(timeout: 10))
-        XCTAssertFalse(reopened.staticTexts["exportResultTitle"].waitForExistence(timeout: 3), "the discarded result is gone")
-        reopened.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(reopened.otherElements["cameraShell"].waitForExistence(timeout: 5))
-        removeProjects(in: reopened)
     }
 
     /// Owner wording review: every Export screen in Korean (attachments named `ko-…`).
