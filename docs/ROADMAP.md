@@ -1905,7 +1905,7 @@ ADR-050 필수 Integration Gate의 "Rollback-to-Workspace: 부분 Materialize, S
 6. Save 실패 흐름 Test는 Ready 파일이 Workspace로 돌아왔는지와 `Projects/`가 그대로인지를 단언하지 않는다.
 7. 확인된(`verifiedClean`) 새 Project Rollback 뒤 남는 빈 `Projects/<B>/`를 다음 실행이 회수하는 Test가 없다(D7a 1항 명확화가 이 처리를 Startup Cleanup에 맡겼다).
 
-문서 불일치(소유자 확인 필요, 이 대조는 어느 쪽도 고르지 않는다): DECISIONS D4 5항은 Restoration 실패 때 Materialize 경로의 파일 제거를 시도한다고 적지만, 뒤의 D7a 1항과 "미해결 후보의 보존 범위" 명확화(2026-10-06)는 풀리지 않은 파일을 보존한다고 적으며 코드와 Test는 보존을 따른다; D4 머리말은 5항이 D7a와 일치한다고 적는다.
+문서 불일치(소유자 확인 필요, 이 대조는 어느 쪽도 고르지 않는다): DECISIONS D4 5항은 Restoration 실패 때 Materialize 경로의 파일 제거를 시도한다고 적지만, 뒤의 D7a 1항과 "미해결 후보의 보존 범위" 명확화(2026-10-06)는 풀리지 않은 파일을 보존한다고 적으며 코드와 Test는 보존을 따른다; D4 머리말은 5항이 D7a와 일치한다고 적는다. (2026-12-21 문서 정리, G-0 A7 소유자 승인: D7a를 기준으로 정리했다 — DECISIONS D4 머리말과 5항에 날짜 주석을 달았고 원문은 보존한다.)
 
 기기 공백: 부분 Materialize, Restoration 실패, Mixed Set Retry, Save 실패 뒤 Retry 성공, U2는 기기 기록이 없다; 이 Gate 줄은 기기를 요구하지 않는다.
 
@@ -2726,7 +2726,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - Trim Handle Interaction
 - Framing Drag
 - 9:16 Project
-- 16:9 Project (2026-12-21 대조: ADR-032로 V1은 16:9 Project를 만들거나 촬영하지 않으므로 기기에서 시험할 수 없다; 이 항목을 V1에서 적용 제외로 볼지는 소유자 확인 사항이며 이 대조에서 바꾸지 않는다.)
+- 16:9 Project (2026-12-21 대조: ADR-032로 V1은 16:9 Project를 만들거나 촬영하지 않으므로 기기에서 시험할 수 없다; 이 항목을 V1에서 적용 제외로 볼지는 소유자 확인 사항이며 이 대조에서 바꾸지 않는다.) (2026-12-21 문서 정리, G-0 A18 소유자 승인: ADR-032에 따라 이 항목은 V1에서 적용 제외다 — V1은 16:9 Project를 만들거나 촬영하지 않으므로 V1 Exit 근거에 들어가지 않으며, Domain · 저장 형식의 Landscape 표현은 바뀌지 않고 이후 버전에서 Landscape 생성이 다시 생기면 이 항목도 다시 적용된다.)
 - Trim 또는 Framing 변경 후 Individual Clip Preview
 - Representative Clip의 Framing 또는 Transform 변경 뒤 Recent Thumbnail 재생성
 - iPhone 12 UI Responsiveness
@@ -2878,7 +2878,7 @@ Phase 12에는 승인된 Preview 구조의 시각적 Refinement만 남기며 UI 
 6. Direct-recorded Front Clip의 Mirrored Appearance를 Shared Composition Semantics로 적용하고 Double-mirroring 또는 Accidental Un-mirroring을 방지한다.
 7. valid Audio Track을 유지하고 Audio가 없는 Imported Clip을 valid Silent Clip으로 처리한다.
 8. HDR / Dolby Vision Source에서 시작한 Clip을 포함하여 AVPlayer로 SDR Composition Preview를 구현하고 Export와 같은 SDR Interpretation을 적용한다.
-9. 현재 Clip Order를 Direct Concatenation Semantics로 연결하고 Clip Boundary에 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는다.
+9. 현재 Clip Order를 Direct Concatenation Semantics로 연결하고 Clip Boundary에 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는다. (2026-12-21 문서 정리, G-0 A25 소유자 승인: 이 문장은 Clip 경계의 자동 전환에만 해당한다 — 배경음악 Fade-in · Fade-out과 반복 Crossfade(ADR-057), Project 끝 300 ms 원본 소리 Fade(ADR-057 개정, 2026-12-21 소유자 승인, 구현 · 검증 중)는 Preview와 Export에 포함된다.)
 10. Full Preview Eligibility를 Domain / Composition Boundary에서 판단하여 0 Clip Project에는 Individual Clip Preview 대상이 없고 Full Preview Composition을 생성하지 않으며 Unresolved Unavailable Clip이 있는 Project에서는 Silent Omission 결과를 재생하지 않고 Healthy Clip의 Individual Preview는 계속 허용한다.
 11. Clip Add, Delete, Replace, Reorder, Trim, Framing, Transform 또는 Media Availability 변경 시 Stale Composition을 Invalidate하고 다음 유효 Preview가 최신 Project State를 반영하도록 안전하게 Rebuild한다.
 12. Composition Build는 Main Actor를 장시간 Block하지 않고 Full Preview를 위해 매번 완성 Video File을 사전 Render하지 않는다.
@@ -3057,7 +3057,7 @@ Preview Baseline Measurement는 M01 Canonical Composition Semantics를 유지하
 
 - Preview 결과가 Current Project Metadata의 Clip Order와 effective edited state에 일치한다.
 - Preview는 SDR을 사용하고 HDR Source라는 이유로 HDR Preview / SDR Export의 이중 기본 Pipeline을 만들지 않는다.
-- Clip 사이 재생은 현재 Order를 직접 연결하고 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는다.
+- Clip 사이 재생은 현재 Order를 직접 연결하고 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는다. (2026-12-21 문서 정리, G-0 A25 소유자 승인: 이 문장은 Clip 경계의 자동 전환에만 해당한다 — 배경음악 Fade-in · Fade-out과 반복 Crossfade(ADR-057), Project 끝 300 ms 원본 소리 Fade(ADR-057 개정, 2026-12-21 소유자 승인, 구현 · 검증 중)는 Preview와 Export에 포함된다.)
 - Audio Sync가 유지된다.
 - Preview를 위해 매번 하나의 완성 Video를 미리 Render하지 않는다.
 - Individual Clip Preview와 Full Vlog Preview는 Raw Asset 기본 경로가 아니라 Shared Composition Semantics를 사용하며 Full Vlog Preview와 Export는 Clip Order, Trim, Framing / Scale / Position, Transform, Orientation, Front Mirroring, SDR과 Audio Inclusion을 같은 의미로 적용한다.
@@ -3210,7 +3210,7 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 - Output Frame Rate 확인
 - SDR Output 확인 및 HDR Export 경로 제외
 - SDR / HDR / Dolby Vision에서 시작한 Clip을 포함한 동일한 Snapshot State의 Full Vlog Preview / Export Clip Order, Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, Audio Inclusion과 SDR Parity
-- Full Vlog Preview와 Export가 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는지 확인
+- Full Vlog Preview와 Export가 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는지 확인 (2026-12-21 문서 정리, G-0 A25 소유자 승인: 이 확인은 Clip 경계의 자동 전환에만 해당한다 — 배경음악 Fade-in · Fade-out과 반복 Crossfade(ADR-057), Project 끝 300 ms 원본 소리 Fade(ADR-057 개정, 2026-12-21 소유자 승인, 구현 · 검증 중)는 Preview와 Export 모두에 들어 있어야 하며 Export Test 기대값도 이 범위를 따른다.)
 
 ### Export Lifecycle Integration Tests
 
