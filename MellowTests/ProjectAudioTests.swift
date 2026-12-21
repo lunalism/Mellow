@@ -1137,7 +1137,7 @@ extension ProjectAudioRenderTests {
     /// with Clip level steps before it, after a level change, and after a seek into the window. Without music: a
     /// fading tone over another tone has a phase-dependent RMS, so the end fade is compared on the Clip sound alone.
     /// Measured (Simulator, 2026-12-21): with Clip level steps on the track, the committed mix's fade renders about
-    /// 2 ms earlier than the live one (0.0013 RMS at 5.95 s on a 0.17 tone, 1/250 of the 0.3 s fade); with no steps
+    /// 2 ms earlier than the live one (0.0013 RMS at 5.95 s on a 0.17 tone, 1/150 of the 0.3 s fade); with no steps
     /// they are identical. The window tolerance therefore allows 3 ms of timing (0.0018 at this fade slope).
     @MainActor func testLiveTapsRenderTheCommittedEndFade() async throws {
         for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
