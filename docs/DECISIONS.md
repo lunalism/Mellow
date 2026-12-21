@@ -1975,8 +1975,11 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
 - **비활성 이유 안내:** upright Portrait가 확인되지 않아 Shutter가 비활성인 상태(Face Up · Face Down · 확인되지 않음)가 **0.6초** 이어지면 화면 중앙에 `Rotate your iPhone`과 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다. Landscape · Upside-down은 지금처럼 `Rotate your iPhone`이다. 촬영 중에는 어느 안내도 차단 상태로 표시하지 않는다.
 - **변경 없음:** Shutter 활성 상태와 Tap이 같은 판정을 쓰는 규칙, Face Up / Face Down에서 시작 불가(2026-12-21 Amendment 3 주석: Face Up / Face Down은 이제 확정된 방향이 없는 거의 수평 자세에만 해당한다), 진행 중 Recording의 Portrait 고정, 전면 Mirroring, 정규화, 최대 Duration · 자동 종료, 전 · 후면 전환(자세 판정은 Camera 방향과 무관).
 - **검증:** 분류 경계(0 · 30 · 55 · 60 · 62 · 65 · 66 · 89°, φ 경계와 히스테리시스), 0.15초 안정화, 대체 조건(사용 불가 · 시작 시간 초과 · 끊김 · 잘못된 값), 화면 이탈 · Background 시 측정 종료, 안내 표시는 Unit Test로; 정지 거치대 최초 실행 · 손에 든 촬영 · 눕힘 · 가로 · 뒤집힘 · 전 · 후면 · 복귀는 iPhone 12와 iPhone 14 Pro 실기기로 확인한다.
-- **구현 · 검증 상태(2026-12-21):** `fix/camera-gravity-posture`에 구현 · Test(Merge 전). Simulator: 전체 Unit Test 1,458개 실패 0(기존 Skip 1); 전체 UI Test 129개 중 128개 통과, 실패한 `testSoundScreenInEnglish`(Sound 화면 선택 Clip 표기, 카메라와 무관)는 같은 Build에서 단독 재실행 3/3 통과 — 간헐 실패로 기록하고 고치지 않았다. 실기기(Release): iPhone 12와 iPhone 14 Pro 모두 거치대에 고정해 움직이지 않은 채 실행 · 전 · 후면 전환 · Background 복귀 · Projects 복귀에서 Shutter가 바로 활성화되었고, 눕힘 · 앞뒤 기울기(60° / 65° 경계와 히스테리시스) · 가로 · 뒤집힘이 기준대로 판정되었다(Test Project · 여행 Project 데이터 무변경).
+- **구현 · 검증 상태(2026-12-21):** `fix/camera-gravity-posture`에 구현 · Test(Merge 전 — 같은 날 소유자 승인으로 main에 Fast-forward 통합 · Push되었다, `4ebade3`; 상태는 그대로 Needs Device Test). Simulator: 전체 Unit Test 1,458개 실패 0(기존 Skip 1); 전체 UI Test 129개 중 128개 통과, 실패한 `testSoundScreenInEnglish`(Sound 화면 선택 Clip 표기, 카메라와 무관)는 같은 Build에서 단독 재실행 3/3 통과 — 간헐 실패로 기록하고 고치지 않았다. 실기기(Release): iPhone 12와 iPhone 14 Pro 모두 거치대에 고정해 움직이지 않은 채 실행 · 전 · 후면 전환 · Background 복귀 · Projects 복귀에서 Shutter가 바로 활성화되었고, 눕힘 · 앞뒤 기울기(60° / 65° 경계와 히스테리시스) · 가로 · 뒤집힘이 기준대로 판정되었다(Test Project · 여행 Project 데이터 무변경).
 - **미해결 추적 항목:** iPhone 14 Pro에서 손에 든 채 활성화된 Shutter를 누른 1회가 녹화를 시작하지 않았고 원인은 확인되지 않았다; 이후 조건별(거치대, 손에 들고 정지 · 움직임, 자세 변경 직후, 이전 촬영 종료 직후, 전 · 후면 전환 직후, 실행 직후) 33회는 모두 시작되었다(조건 측정까지 유효 18회, 조건 측정 무효 12회, 통제되지 않은 초기 시도 3회). 차단 사유를 알 수 있도록 Tap이 녹화를 시작하지 못할 때마다 사유 Code를 Release에서도 남는 System Log에 기록한다(판정 · 동작 변경 없음); 이 Log와 함께 하는 실기기 재현 시도가 남아 있다. 상태: **Needs Device Test**.
+- **Log 재현 결과(2026-12-21, iPhone 14 Pro Release `160b7c1`, 소유자가 모든 시도에서 손에 듦, 30분 제한):** 12회 모두 녹화가 시작되었고(Tap → `촬영 중지` 0.37–0.53초) 오류 · 안내는 없었다. 실행 직후 첫 활성 순간 6회는 화면 관찰로만 확인했다 — Logging Trace를 저장 중에 멈춰 이 6회의 기기 Log는 없다. 손에 들고 정지 3회와 움직임 3회는 화면과 기기 Log 모두로 확인했다 — 6회 모두 `Shutter tap accepted` → `Recording finalized (fileUsable=1)` → `Photos save succeeded` 순서이며 `Shutter tap blocked` Log는 없었다. 자세 변경 직후 3회는 소유자가 30분 제한에서 멈춰 실행하지 않았다. 누적: 성공 45회(이전 33회 + 이번 12회, 그중 기기 Log로 확인 6회), 원인 미확인 미시작 1회(P14-handheld-3). 미시작은 재현되지 않았으므로 원인 미확인 그대로 **미해결**로 유지하며, 소유자 지시로 추가 재현 조사는 하지 않는다. 상태: **Needs Device Test** 그대로다.
+- **G-0 결정(2026-12-21, 내부 RC 마일스톤 A26):** 원인 미확인 미시작 1회(P14-handheld-3)는 이 마일스톤에 한해 연기한다 — PASS가 아니며 진단 Log와 추적은 유지한다; 새로 발견되는 녹화 문제는 그대로 Release를 막는다(ROADMAP Phase 8 "G-0 결정 (2026-12-21, 내부 RC 마일스톤)").
+- **전체 Suite(2026-12-21, `4ebade3`, iPhone 18 Pro Simulator):** Unit Test 1,460개 실패 0(기존 Skip 1), UI Test 129개 실패 0 — 이전에 간헐 실패한 `testSoundScreenInEnglish`도 통과했다; 경고는 기존 것뿐이다. Simulator 증거이며 기기 항목을 닫지 않는다.
 - **별도 제품 정책 항목(미결정):** Face Up / Face Down(위에서 내려다보거나 위를 올려다보는 구도)에서 촬영을 막는 기존 V1 정책은 이 개정으로 바꾸지 않았다; 완화 여부는 별도 정책 변경으로 다룬다.
   - (2026-12-21 주석: 이 항목은 아래 Amendment 3으로 결정되었다.)
 
@@ -3017,6 +3020,8 @@ ADR-044 이후 남은 Phase 6 Technical Device Spike Gate는 (1) Mid-run Cancell
 
 **Date:** 2026-09-18
 **Status:** Accepted (사용자 승인 — Phase 6 Final Device Gate PASS, Phase 6 Ready to Close)
+
+(2026-12-21 대조: "Phase 6 Ready to Close"는 이 ADR의 Working Media Technical Gate에 한정된 당시 표현이다; Phase 6 자체는 In Progress · Needs Device Test이며 닫히지 않았다 — ROADMAP Phase 6 "증거 대조 — 2026-12-21".)
 
 **Resolves:** ADR-022 / ADR-042 "Still Pending"의 Working Media Codec / Container(출력), 정확한 SDR Color Profile / Tagging, Tone-mapping 구현 방법, Raster Dimension Rule(Scale-down 범위), ROADMAP Phase 6 "Pending Technical Gate"의 동일 항목, Technical Device Spike의 남은 기기 Gate(Cancellation Cleanup, HDR / Dolby Vision → SDR).
 
@@ -4337,6 +4342,8 @@ W_op = Σ_{Operation의 각 Repository Save s} (W_save + W_row × R_s)
 ### D4. Durable Commit 전 Rollback-to-Workspace
 
 > 2026-10-05: 아래 Rollback 자격 · 복원 · 실패 처리는 D7a로 Accepted되었다(미구현). 1–3항과 5–6항은 D7a와 일치하며 7항의 Rename-back은 D7a 1항(Ready 파일을 원래 Workspace 경로로 복원)과 일치한다; ROADMAP Task 14 문구의 해석 확인(OD-4)은 그대로 남는다. 4항(새 Project의 빈 `Projects/<P>/` 제거)은 D7a에 명시되지 않아 Proposed로 남는다; 5항의 Presentation은 D7a 안내로 결정되었다.
+>
+> 2026-12-21(문서 정리, G-0 A7 소유자 승인): 위 "5항은 D7a와 일치"는 5항의 Materialize 경로 파일 제거 시도 문구에는 맞지 않는다; 5항의 Restoration 실패 처리는 D7a 1항("풀리지 않은 파일은 안전하게 보존")과 "D7a 1항 명확화 — 미해결 후보의 보존 범위"(2026-10-06)가 대체하며 코드와 Test도 이를 따른다. 아래 원문은 기록으로 남긴다.
 
 **소유와 경로**
 
@@ -4352,7 +4359,7 @@ W_op = Σ_{Operation의 각 Repository Save s} (W_save + W_row × R_s)
 2. **Ready 항목:** 같은 경로 · Type 검사 뒤, 원래 Workspace 경로가 비어 있고(충돌 보호), Workspace가 여전히 Live이고 Symlink가 아닌 실제 Directory일 때 같은 Volume Rename으로 원래 경로에 되돌린다. 되돌린 뒤 원래 경로의 File이 존재하고 기록된 크기와 같으며 Materialize 경로가 비었음을 확인한다.
 3. **부분 Materialize(항목 k / n에서 실패):** 1..k−1은 1–2항을 적용하고, 항목 k는 원래 경로와 Materialize 경로를 모두 확인하여 File이 어느 쪽에 있는지 판정한 뒤 1–2항을 적용한다.
 4. **Project Directory:** 새 Project는 모든 항목의 1–3항이 확인된 뒤에만 비어 있는 `Projects/<P>/`를 제거하며, Restoration이 끝나지 않은 Ready File이 들어 있는 동안 `removeProjectMedia`를 호출하지 않는다. 기존 Project(Add / Replace)의 Directory는 제거하지 않으며 이 Attempt가 만든 정확한 Clip ID의 File만 다룬다.
-5. **Restoration 실패**(충돌, Rename 오류, Workspace 소실, 크기 불일치): Mellow 자신의 Filesystem 연산 실패로 Mellow 소유 Retry Source를 잃은 것이다. 이것은 R4 §3의 "Source 접근이 더 이상 유효하지 않음"(외부 Source Handle의 무효화)으로 분류하지 않는다. Materialize 경로의 File은 1항 규칙으로 제거를 시도하고, 제거도 실패하면 Row 없는 Canonical Media로서 기존 STEP 12B Orphan Recovery가 다음 실행에서 회수한다. 그 Operation의 `다시 시도`는 같은 Accepted Set을 만들 수 없으므로 제공할 수 없으며, 이 내부 실패의 Presentation은 승인 문서에 없다(**소유자 선택**).
+5. **Restoration 실패**(충돌, Rename 오류, Workspace 소실, 크기 불일치): Mellow 자신의 Filesystem 연산 실패로 Mellow 소유 Retry Source를 잃은 것이다. 이것은 R4 §3의 "Source 접근이 더 이상 유효하지 않음"(외부 Source Handle의 무효화)으로 분류하지 않는다. Materialize 경로의 File은 1항 규칙으로 제거를 시도하고, 제거도 실패하면 Row 없는 Canonical Media로서 기존 STEP 12B Orphan Recovery가 다음 실행에서 회수한다. 그 Operation의 `다시 시도`는 같은 Accepted Set을 만들 수 없으므로 제공할 수 없으며, 이 내부 실패의 Presentation은 승인 문서에 없다(**소유자 선택**). (2026-12-21 문서 정리, G-0 A7: 이 항의 "Materialize 경로의 File은 1항 규칙으로 제거를 시도"는 D7a 1항과 2026-10-06 보존 범위 명확화로 대체되었다 — Restoration이 풀리지 않으면 그 후보를 Process 동안 보존하고(`retainedUnresolved`) Discard하지 않으며, Process가 끝난 뒤 기존 Startup Cleanup이 승인된 규칙대로 회수할 수 있다; Retry 불가와 소유자 선택 Presentation(D7a 5항 U3)은 그대로다.)
 6. **비용 한정:** 같은 Volume Rename은 보통 Data Block을 새로 Allocate하지 않지만 Directory Metadata 갱신이 필요하며 실패할 수 있다. 이 설계는 "추가 비용 0"이나 무조건적 계약 보존이 아니라, Filesystem 연산이 성공하는 한 같은 Accepted Set Retry를 가능하게 하는 설계다.
 7. **승인 문구와의 관계:** ROADMAP Task 14의 "Materialize된 파일 제거, Project 무변경"을 "Project 위치에서 제거"로 해석하면 Rename-back이 이를 만족하면서 Task 13과 ADR-047 Boundary F의 Retry Source 보존도 만족한다. 이 해석은 소유자 확인이 필요하다. 대안인 Hard-link Materialize(Workspace 이름을 Commit까지 유지)는 Restoration 실패 경로를 없애지만 ADR-047의 "Materialize(Rename)" 문구 개정이 필요하므로 이 ADR이 제안하지 않는다.
 
@@ -4878,6 +4885,7 @@ W_op = Σ_{Operation의 각 Repository Save s} (W_save + W_row × R_s)
 - Unit별 승인이 가능하다. 050-A / 050-C / 050-D의 독립 승인 항목만으로도 Pure Estimator / Check와 Transaction 규칙을 구현 계획에 넣을 수 있지만 050-B가 해결되기 전에는 Import Storage Gate가 닫히지 않는다. — **갱신(2026-10-02):** 050-A · 050-B와 050-C 계산 정책은 Accepted되었고 순수 Estimator / Check로 구현되었다(연결 없음). Import Storage Gate는 검사 경계 연결, 050-D, 필수 Integration Gate 때문에 여전히 열려 있다.
 - Estimate는 관측 출력보다 크게 잡히므로 거의 가득 찬 기기에서 일부 Import가 실제로는 성공했을 상황에서도 차단될 수 있다.
 - Runtime Disk Full은 여전히 가능하며 050-C / 050-D가 처리한다.
+- **G-0 결정(2026-12-21, 내부 RC 마일스톤):** A1 — 내부 RC에 한해 오류 주입 증거를 Runtime 저장 공간 부족의 근거로 받아들이며 실제 디스크 고갈 검증은 미결로 남는다. A2 — 저장 공간 계산이 원본 전체 Staging 사본(C0 / C0a, ADR-058 구간 단계의 사본 포함)과 Import Workspace의 정규화 출력(C1 · C2 · C3 · CR)을 모두 포함함을 코드로 확인하여 조건부로 받아들였다; 합은 경계별 순차 검사이고 예상식 · Reserve는 증명된 상한이 아니다. A6 — 공유 C0 Admission Slot 결함은 이 마일스톤에 한해 연기하며 열린 채 추적한다. A8 — 전송 단계 준비 Overlay 제안은 기존 취소 · 데이터 무결성 보장이 그대로인 조건으로 연기한다. 세부와 남은 조건은 ROADMAP Phase 8 "G-0 결정 (2026-12-21, 내부 RC 마일스톤)".
 
 ## Non-goals
 
@@ -5462,7 +5470,7 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - Clip 최대 5초, Project 길이 무제한, 9:16 Portrait V1(ADR-032), Working Media 오디오 정책(ADR-048), Trim(ADR-053), Framing(ADR-055), Clip Text(ADR-056), Preview 동기화 · 재생 UX(ADR-052), 수동 VoiceOver 제외(ADR-054).
 - 이 결정에 포함되지 않으며 별도 제품 결정 없이 추가하지 않는 것: 사용자 음악 파일 Import, 곡 안의 시작 구간 선택, 자동 Ducking(말소리에 맞춰 음악 낮추기), Voice-over 녹음, Transition, Filter.
 
-**상태:** 제품 방향 Accepted; 구현 전 — 기술 Parameter · UI 배치 승인 대기. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+**상태:** 제품 방향 Accepted; 구현 전 — 기술 Parameter · UI 배치 승인 대기. Phase 6 · 7 · 8은 열린 상태를 유지한다. (2026-12-21 대조: 이 상태는 원래 결정 시점의 기록이다; 이후 아래 Revision 1 · 2로 구현되었으며 현재 상태는 Revision 2의 상태 줄을 따른다.)
 
 ## Revision 1 — 2026-12-17: 통합 `소리` 화면과 구현된 Audio 규칙
 
@@ -5514,6 +5522,10 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 - 이후 Catalog에서 곡을 빼는 경우의 정책(현재는 식별자를 보존하고 재생 불가로 표시).
 
 **상태:** Revision 2 Implemented(실시간 변경을 유지형 Tap으로) · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
+
+(2026-12-21 대조: 위 "아직 Pending"의 Revision 2 Release 기기 확인 — 빠른 왕복, 저장값 0 % 원본을 올렸을 때 들림, Fade · Clip 전환 · Seek 중 조작, CPU — 은 2026-12-18 iPhone 12 Release `bfb787a`에서 소유자 청취 PASS로 끝났다(ROADMAP Phase 7); 반복 이음매 멈춤은 2026-12-20 소유자 결정으로 V1에서 받아들였다. 남은 기기 항목은 음악 목록 · 미리 듣기 겹침, `음악 없음`, 음소거 · 복원, 무음 스위치, 중단 · Background, 소리 없는 Clip, Trim · Reorder 뒤 재계산, 반복 2초 Crossfade, 40 % 기본값 청취이며 상태는 Needs Device Test 그대로다 — ROADMAP Phase 7 "증거 대조 — 2026-12-21" 7-2 · 7-3.)
+
+(2026-12-21 G-0 결정, 내부 RC 마일스톤: 반복 Crossfade 청취(A12)는 종료되었다. 남은 소리 항목(A11)은 2026-12-21 소유자가 승인한 Project 끝 300 ms 원본 소리 Fade — 끝 2초 음악 Fade-out 유지, F = min(0.3초, Project 길이 ÷ 3), 연속 선형 Gain, Preview와 Export 공통 — 가 회귀 Test와 기기 청취를 통과한 뒤에만 닫힌다; 그 개정은 구현 · 검증 중이며 이 ADR의 개정 항목으로 따로 기록한다(기존 Revision 2는 2026-12-18 실시간 음량이다). 다른 청취 7개는 2026-12-21 iPhone 14 Pro 50 % 기본값으로 통과했다 — ROADMAP Phase 8 "G-0 결정 (2026-12-21, 내부 RC 마일스톤)".)
 
 ## Revision 3 — 2026-12-21: Project 끝 원본 소리 Fade-out
 
@@ -5646,6 +5658,8 @@ ADR-042는 Photos 영상을 전체 길이 1.0–5.0초일 때만 받아들이고
 - iPhone 12 실기기 검증(실제 긴 여행 영상, 4K / HDR / 가변 Frame Rate 원본, Filmstrip 반응, 저장 공간)은 아직 하지 않았다.
 - 2026-12-18: 깨끗한 설치 뒤 소유자 여행 영상(HEVC Main 10 HLG, 가변 Frame Rate)으로 시작한 C3에서 Filmstrip 빈 칸과 재생 반응 지연이 발견되어 C3를 멈췄다; 원인 수정과 DEBUG 측정은 구현되었고 기기 측정 · 확인이 남았다(ROADMAP).
 - 2026-12-20: iPhone 12 Release에서 구간 화면 열기 · 이동 · 손을 뗀 뒤 미리보기 반응 · 재생 · 취소를 소유자가 확인했다(구간 화면이 저절로 닫히던 결함 수정 `c414953`, 정확한 Frame 우선 `2f3d1a7`). 소유자 결정: 현재 구간 미리보기 반응은 V1에서 받아들이며 추가 최적화는 하지 않는다. 고른 구간 가져오기 확정, 가져온 구간의 소리, 4K 긴 원본, 저장 공간은 아직 기기에서 확인하지 않았다(ROADMAP).
+- 2026-12-21 대조: 2026-12-20 iPhone 14 Pro 별도 Test Project(통합 Build `0e15e8e`, 합성 Media, ROADMAP Phase 8 기기 배정 예외)에서 1080p H.264 90초 · 4K HEVC 10비트 HLG · 4K HEVC SDR 긴 원본의 구간 확정이 통과했다 — 저장 Clip 1080×1920 SDR 30 fps 5.000초, 시작 위치가 화면 구간과 일치, A/V 차이 1 Frame 미만; 구간 단계는 원본 전체 사본(166.35 MB)을 Workspace에 두었다가 확정 뒤 비웠다. 남은 것: iPhone 12의 4K 긴 원본 성능(측정 안 함; iPhone 14 Pro 결과는 대신하지 않는다), 가져온 구간 소리의 소유자 청취, Storage Estimate 충분성 소유자 판정. 상태는 Needs Device Test(부분 검증) 그대로다(ROADMAP Phase 7 "증거 대조 — 2026-12-21" 7-1, Phase 6 6-2).
+- 2026-12-21 G-0 결정(내부 RC 마일스톤): iPhone 12 4K 긴 원본 성능(A9)과 구간 화면 Toolbar 대비 감사 실패(A10)는 이 마일스톤에 한해 연기한다 — PASS가 아니며 정확성 요구는 필수로 남는다; 가져온 구간 소리 청취와 Replace 경로 구간 확정은 G-0 밖 미해결이다(ROADMAP Phase 8 "G-0 결정 (2026-12-21, 내부 RC 마일스톤)").
 
 # ADR-059 — Three-Stage Video Editing, Sound Editing and Final Review Workflow
 
@@ -5699,6 +5713,8 @@ V1 Editor는 한 화면에서 영상 편집 도구, `소리` 화면, Preview를 
 
 - iPhone 12 실기기 검증(세 단계 이동, 상태 보존, Undo / Redo, `최종 확인` 재생 · 크게 보기, 실제 여행 영상과 소리 청취).
 - `영상 저장` / `공유`의 실제 동작(Phase 9).
+- 2026-12-21 대조: iPhone 12 Release `b62904e` 읽기 전용 확인(2026-12-20)에서 세 단계 이동, 선택 Clip 유지, 단계 전환 시 소리 겹침 없음, `최종 확인` 0:00 시작 · 크게 보기, 비활성 `영상 저장` / `공유` 안내, Undo 비활성 유지를 소유자가 긍정으로 관찰했고, 순서 변경 · 삭제는 iPhone 14 Pro 별도 Test Project(통합 Build `0e15e8e`)에서 통과했다; 390 pt 9개 Clip Strip 배치는 Simulator 증거만 있다. 항목 종료는 소유자 확인을 기다린다(ROADMAP Phase 7 "증거 대조 — 2026-12-21" 7-4).
+- 2026-12-21 G-0 결정(내부 RC 마일스톤): 세 단계 항목(A13)은 증거로 종료하고, 390 pt 9개 Clip Strip 배치(A14)는 Simulator 증거로 배치 검증에 한해 종료한다(ROADMAP Phase 8 "G-0 결정 (2026-12-21, 내부 RC 마일스톤)").
 
 **상태:** Implemented · Needs Device Test. Phase 6 · 7 · 8은 열린 상태를 유지한다.
 

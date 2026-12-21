@@ -2699,6 +2699,7 @@ Individual Clip Preview는 같은 Rule을 대상 Clip에 적용하며 Raw Asset 
 
 MVP Composition은 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않고 Full Project Sequence는 현재 Clip Order를 직접 연결한다.
 (2026-12-21, ADR-057 Revision 3: 예외는 원본 소리의 Project 전체 끝 Fade-out 한 번뿐이며 Clip 경계에는 Audio Fade가 없다.)
+(2026-12-21 문서 정리, G-0 A25 소유자 승인: 이 문장은 Clip 경계의 자동 전환에만 해당한다 — 배경음악 Fade-in · Fade-out과 반복 Crossfade(ADR-057), Project 끝 300 ms 원본 소리 Fade(ADR-057 개정, 2026-12-21 소유자 승인, 구현 · 검증 중)는 Preview와 Export에 포함된다.)
 
 ### Local-first
 
