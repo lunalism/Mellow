@@ -1954,6 +1954,7 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
   - **종료(가장 먼저 오는 것):** 다시 시작된 보고의 첫 명시적 측정이 도착함; 시작 시점부터 고정된 1초가 지남; Orientation 보고가 다시 멈춤. 반복되는 Unknown / Unstable 측정은 이 기한을 연장하지 않는다.
   - Face Up, Face Down, Landscape, Upside-down 측정은 예외를 즉시 없앤다. upright Portrait 측정은 예외를 끝내고 일반 규칙의 확인된 측정이 된다.
 - 전환 밖의 Unknown / Unstable 측정에서는 Recording을 시작할 수 없다(Shutter 비활성). Face Up / Face Down에서는 언제나 시작할 수 없다.
+  - (2026-12-21 Amendment 3 주석: Face Up / Face Down은 이제 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세에만 보고된다. 그 상태에서 시작할 수 없다는 규칙은 그대로이며, 앞뒤 기울기 자체는 더 이상 시작을 막지 않는다.)
 - Shutter의 활성 상태와 Tap 처리는 같은 판정을 쓴다: 활성화된 Shutter는 반드시 Recording 시작 경로에 도달하고 비활성 Shutter는 시작하지 않는다.
 - 진행 중인 Recording에는 적용하지 않는다(Clip의 Portrait는 시작 시 고정된다). Preview / Readiness 표시(ADR-032 Phase 3 Gate: Definite 자세만 `Rotate your iPhone` 표시)는 바뀌지 않으며, Shutter가 이 규칙으로 비활성일 때 별도 안내 문구는 추가하지 않았다.
 - 구현: `CameraModel.recordingStartPosture` / `canStartRecording`, 전환 예외는 `beginOrientationTransition` / `endOrientationTransition`. Simulator Unit Test만 실행했으며 iPhone 12 확인은 하지 않았다 — 특히 가만히 둔 기기에서 보고 재시작 뒤 Unknown이 1초 넘게 이어지면 Shutter는 기기를 움직일 때까지 비활성으로 보인다.
@@ -1966,16 +1967,42 @@ Phase 3 Preview / Readiness 동작은 유지하되 Recording 시작은 물리적
   - upright 계열(Portrait · Upside-down · Landscape)에서 θ가 **65° 초과**가 되면 Face Up(z < 0) 또는 Face Down(z > 0)이 된다.
   - Face Up / Face Down에서 θ가 **60° 이하**가 되면 upright 계열로 돌아간다.
   - 즉 처음 활성화되는 허용 범위는 수직 기준 60°까지이고, 이미 세워진 상태는 65°를 넘을 때까지 유지된다(5° 히스테리시스). 정확히 60°는 허용, 정확히 65°는 유지다.
+  - (2026-12-21 Amendment 3 주석: 위 60° / 65° 기울기 경계는 Amendment 3의 75° / 80° 방향 신뢰도 경계로 대체되었다. 확정된 방향은 거의 수평 구간에서 Face Up / Face Down으로 바뀌지 않는다.)
 - **화면 평면 안의 방향(φ):** φ = atan2(x, −y), 0°가 upright Portrait(아래쪽 가장자리가 땅을 향함), ±180°가 Upside-down, −90°가 Landscape Left, +90°가 Landscape Right다(UIKit `UIDeviceOrientation`과 같은 이름). 기본 경계는 ±45° / ±135°이며, 현재 확정된 방향은 그 중심에서 **50°를 넘을 때까지** 유지된다(5° 히스테리시스) — 예: Portrait는 |φ| ≤ 50°인 동안 유지되고, Landscape Left에서 Portrait로 바뀌는 것은 φ가 −40°를 넘을 때(경계 −45°에서 5° 더 간 지점)다; 확정된 방향이 없거나 누운 상태에서 세울 때는 기본 경계 ±45° / ±135°로 가장 가까운 방향을 고른다.
 - **안정화:** 분류가 바뀌면 즉시 Unstable(Shutter 비활성)이 되고, 같은 분류가 **0.15초** 유지되면 확정한다(기존 0.15초 그대로). 경계 근처의 흔들림은 히스테리시스와 안정화로 깜빡이지 않는다.
 - **유효하지 않은 측정:** 값이 유한하지 않거나 |g|가 0.5–1.5 g 밖이면 그 측정은 버린다.
 - **대체(기존 방식):** Device Motion을 쓸 수 없거나, 시작 후 **0.5초** 안에 유효한 측정이 없거나, 측정 중 유효한 값이 **1초** 넘게 끊기면 그 Camera 화면 방문 동안은 기존 UIKit 기기 방향 판정으로 바꾼다(위 Amendment의 규칙과 전환 예외 그대로). 측정이 다시 시작될 때(Camera 재진입 · Foreground 복귀)는 중력 판정부터 다시 시도한다.
 - **비활성 이유 안내:** upright Portrait가 확인되지 않아 Shutter가 비활성인 상태(Face Up · Face Down · 확인되지 않음)가 **0.6초** 이어지면 화면 중앙에 `Rotate your iPhone`과 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다. Landscape · Upside-down은 지금처럼 `Rotate your iPhone`이다. 촬영 중에는 어느 안내도 차단 상태로 표시하지 않는다.
-- **변경 없음:** Shutter 활성 상태와 Tap이 같은 판정을 쓰는 규칙, Face Up / Face Down에서 시작 불가, 진행 중 Recording의 Portrait 고정, 전면 Mirroring, 정규화, 최대 Duration · 자동 종료, 전 · 후면 전환(자세 판정은 Camera 방향과 무관).
+- **변경 없음:** Shutter 활성 상태와 Tap이 같은 판정을 쓰는 규칙, Face Up / Face Down에서 시작 불가(2026-12-21 Amendment 3 주석: Face Up / Face Down은 이제 확정된 방향이 없는 거의 수평 자세에만 해당한다), 진행 중 Recording의 Portrait 고정, 전면 Mirroring, 정규화, 최대 Duration · 자동 종료, 전 · 후면 전환(자세 판정은 Camera 방향과 무관).
 - **검증:** 분류 경계(0 · 30 · 55 · 60 · 62 · 65 · 66 · 89°, φ 경계와 히스테리시스), 0.15초 안정화, 대체 조건(사용 불가 · 시작 시간 초과 · 끊김 · 잘못된 값), 화면 이탈 · Background 시 측정 종료, 안내 표시는 Unit Test로; 정지 거치대 최초 실행 · 손에 든 촬영 · 눕힘 · 가로 · 뒤집힘 · 전 · 후면 · 복귀는 iPhone 12와 iPhone 14 Pro 실기기로 확인한다.
 - **구현 · 검증 상태(2026-12-21):** `fix/camera-gravity-posture`에 구현 · Test(Merge 전). Simulator: 전체 Unit Test 1,458개 실패 0(기존 Skip 1); 전체 UI Test 129개 중 128개 통과, 실패한 `testSoundScreenInEnglish`(Sound 화면 선택 Clip 표기, 카메라와 무관)는 같은 Build에서 단독 재실행 3/3 통과 — 간헐 실패로 기록하고 고치지 않았다. 실기기(Release): iPhone 12와 iPhone 14 Pro 모두 거치대에 고정해 움직이지 않은 채 실행 · 전 · 후면 전환 · Background 복귀 · Projects 복귀에서 Shutter가 바로 활성화되었고, 눕힘 · 앞뒤 기울기(60° / 65° 경계와 히스테리시스) · 가로 · 뒤집힘이 기준대로 판정되었다(Test Project · 여행 Project 데이터 무변경).
 - **미해결 추적 항목:** iPhone 14 Pro에서 손에 든 채 활성화된 Shutter를 누른 1회가 녹화를 시작하지 않았고 원인은 확인되지 않았다; 이후 조건별(거치대, 손에 들고 정지 · 움직임, 자세 변경 직후, 이전 촬영 종료 직후, 전 · 후면 전환 직후, 실행 직후) 33회는 모두 시작되었다(조건 측정까지 유효 18회, 조건 측정 무효 12회, 통제되지 않은 초기 시도 3회). 차단 사유를 알 수 있도록 Tap이 녹화를 시작하지 못할 때마다 사유 Code를 Release에서도 남는 System Log에 기록한다(판정 · 동작 변경 없음); 이 Log와 함께 하는 실기기 재현 시도가 남아 있다. 상태: **Needs Device Test**.
 - **별도 제품 정책 항목(미결정):** Face Up / Face Down(위에서 내려다보거나 위를 올려다보는 구도)에서 촬영을 막는 기존 V1 정책은 이 개정으로 바꾸지 않았다; 완화 여부는 별도 정책 변경으로 다룬다.
+  - (2026-12-21 주석: 이 항목은 아래 Amendment 3으로 결정되었다.)
+
+**Amendment 3 (2026-12-21, 소유자 승인 — 앞뒤 기울기 허용과 방향 신뢰도, 안 A):** Amendment 2의 기울기 경계(60° / 65°)만 바꾼다; 중력 판정 원천, φ 규칙, 안정화, 대체 조건, 안내 문구와 Shutter 정책의 나머지는 그대로다.
+
+- **배경:** Amendment 2는 θ가 65°를 넘으면 Face Up / Face Down으로 분류해 Shutter를 껐다. 그래서 음식 · 탁상 · 건축 · 하늘처럼 내려다보거나 올려다보는 구도에서 촬영이 막혔다.
+- **결정:** 앞뒤 기울기는 촬영 제한 조건이 아니다. V1에서 새 Recording 시작을 막는 자세는 (1) 확정된 방향이 Landscape 또는 Upside-down인 경우와 (2) 아직 방향을 확정할 수 없는 경우뿐이다.
+- **75° / 80°의 의미:** θ = asin(|z| / |g|), φ = atan2(x, −y)는 Amendment 2와 같다. 75° / 80°는 촬영을 허용하는 앞뒤 기울기 한계가 아니라, 화면 평면 안의 중력 성분(약 cos θ g)이 방향(φ)을 믿을 만큼 큰지를 가르는 **방향 신뢰도 경계**다.
+- **방향 신뢰 구간:** θ ≤ 75°, 또는 거의 수평 상태가 아니면 θ ≤ 80°까지다. 이 구간에서는 φ로 Portrait · Landscape Left / Right · Upside-down을 판정한다(기본 경계 ±45° / ±135°, 확정된 방향은 중심에서 50°까지 유지, Amendment 2와 같음).
+- **거의 수평 구간:** θ > 80°에서 들어가고 θ ≤ 75°에서 나온다(5° 히스테리시스). 이 구간에서는 φ를 쓰지 않는다.
+  - 이번 Camera 방문에서 확정된 Definite 방향(Portrait · Upside-down · Landscape Left / Right)이 있으면 그 방향을 그대로 쓴다. 분류가 바뀌지 않으므로 Unstable을 보고하지 않고 Shutter가 깜빡이지 않는다. 그 방향이 Portrait면 촬영할 수 있다.
+  - 확정된 방향이 없으면 Face Up(z < 0) / Face Down(z > 0)이다. 촬영할 수 없고, 0.6초 뒤 `Hold your iPhone upright` / `iPhone을 세워 주세요`를 표시한다(Amendment 2와 같음).
+  - Face Up / Face Down으로 확정된 상태는 θ ≤ 75°가 되어야 φ 판정으로 돌아간다. 확정된 Definite 방향이 있는 상태에서 75° 초과 80° 이하는 계속 φ로 판정한다.
+- **사용 장면:** 거치대 고정 실행은 첫 측정부터 Portrait다(Amendment 2 그대로). 세로로 든 채 음식 · 탁상 쪽으로 숙이거나 하늘 · 천장 쪽으로 올려도(85–90°) Portrait가 유지되어 촬영할 수 있다. 가로 또는 거꾸로 든 상태는 숙여도 `Rotate your iPhone`이다. 책상에 눕힌 채 Camera를 열면 Face Up이고, 75° 이하로 한 번 세우면 그다음부터는 숙여도 촬영할 수 있다.
+- **바뀌지 않는 것:** 녹화 출력은 항상 Portrait다. 녹화 중 자세 변경은 녹화를 멈추거나 회전시키지 않는다. 0.15초 안정화, 유효하지 않은 측정 버림(|g| 0.5–1.5 g), 0.5초 / 1초 UIKit 대체 조건, Amendment 1의 전환 예외, Shutter 활성 상태와 Tap이 같은 판정을 쓰는 규칙, `RecordingCoordinator`의 `posture == .portrait` 검사, Release에 남는 차단 사유 Log, 미해결 추적 항목 P14-handheld-3은 그대로다.
+- **한계(V1에서 받아들임):**
+  1. 거의 수평 구간에서는 평면 안 회전을 감지할 수 없다. θ > 80°에서 화면 평면 안의 중력 성분은 0.17 g 이하라서 φ를 일부러 무시한다. Portrait로 숙인 뒤 수평에서 평면 안으로 90° 돌려도 Portrait가 유지되고 촬영할 수 있다. 출력은 미리보기 그대로의 Portrait 영상이며 데이터 손상이나 회전 오류는 없지만, 사용자는 가로 구도를 기대했을 수 있다.
+  2. 반대로 Landscape나 Upside-down으로 확정된 뒤 수평에서 세로로 돌려도 계속 막힌다. 한 번 75° 이하로 세워 Portrait를 확인해야 한다.
+  3. 75° / 80°는 실기기 측정 전 값이다. φ 노이즈가 크면 기기 확인 결과로 ±5° 안에서 조정할 수 있으며, 조정은 Level 1로 기록한다.
+  4. 직전 방향은 Camera 방문 하나 안에서만 이어진다. Camera 화면을 새로 열 때, Projects에서 돌아올 때, Foreground로 돌아올 때, 앱을 다시 실행할 때, UIKit 대체 판정에서 중력 판정으로 돌아올 때는 확정된 방향 없이 다시 시작한다(`GravityCameraOrientationSource.stop()`이 확정된 방향을 지운다). 이때 거의 수평이면 Face Up / Face Down이 되어 막히고, 75° 이하로 한 번 세우면 풀린다. 화면 밖에서 일어난 자세 변화를 알 수 없기 때문에 일부러 이어 쓰지 않는다.
+  5. Amendment 1의 1초 전환 예외는 바뀌지 않는다. 복귀 직후 Unknown 동안만 직전 Portrait를 허용하며, 그 사이에 확정된 방향 없이 거의 수평 측정이 도착하면 Face Up / Face Down이 예외를 끝낸다.
+  6. UIKit 대체 판정 중에는 적용되지 않는다. Device Motion을 쓸 수 없거나 끊긴 동안에는 UIKit의 Face Up / Face Down이 그대로 쓰여 내려다보기 · 올려다보기가 계속 막힌다.
+- **고려했으나 채택하지 않은 안:** B(Face Up / Face Down을 항상 Portrait로 취급 — 가로 거부가 수평 근처에서 무너진다), C(임계값만 65° → 85° — 85°를 넘는 탑다운 · 하늘 촬영이 계속 막힌다), D(이전 Camera 방문의 마지막 Portrait를 이어 씀 — 화면 밖 자세 변화를 알 수 없고 Amendment 1과 충돌한다).
+- **구현:** `GravityPostureClassifier.classify`만 바꾸었다(`confidentDirectionTilt` 75 / `nearFlatEntryTilt` 80, 거의 수평 구간에서 Definite `current`를 그대로 돌려줌). `GravityCameraOrientationSource`, `CameraModel`, `RecordingCoordinator`, `CameraView`, 문자열, UIKit 대체, `-cameraFlat` UI Test 경로, Capture 회전, Release 차단 사유 Log는 바꾸지 않았다. 브랜치 `fix/camera-posture-tilt-policy`.
+- **검증:** Unit Test로 θ 0 · 60 · 70 · 75 · 76 · 79 · 80 · 81 · 89 · 90°를 `current`가 없음 / Unknown / Unstable / Portrait / Landscape Left · Right / Upside-down / Face Up / Face Down인 경우마다 화면 위 · 아래(z 부호) 모두 확인하고, 75°↔80° 히스테리시스, 신뢰 구간의 φ 50° 유지, 거의 수평 유지 중 Unstable 미보고, 눕힌 채 시작 → Face Up → 70° → Portrait → 89° Portrait 유지, Landscape → 89° Landscape 유지, `stop` 후 재시작이 확정된 방향 없이 시작함을 확인한다. Simulator Unit · UI Suite와 기존 자세 UI Test를 실행한다. 실기기 확인(iPhone 14 Pro와 iPhone 12, 거치대 · 아래 85–90° · 위 85–90° · 60–75° · 가로 · 거꾸로 · 눕힌 채 실행 · 수평 회전 한계)은 설치에 별도 소유자 승인이 필요하며 아직 하지 않았다. iPhone 12에서는 녹화하지 않고 여행 Project를 읽기만 한다.
+- **상태:** **Needs Device Test**.
 
 ### Orientation During Active Recording — Resolved 2026-09-14
 

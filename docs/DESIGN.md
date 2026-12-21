@@ -294,11 +294,11 @@ Orientation mismatch 상태를 오류처럼 강하게 표현하지 않는다.
 
 9:16 Project는 Portrait Posture, 16:9 Project는 Landscape Left 또는 Landscape Right에서 Recording을 시작할 수 있다.
 
-Face Up, Face Down, Unknown 또는 아직 안정적으로 판단할 수 없는 Orientation에서는 새 Recording을 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.)
+Face Up, Face Down, Unknown 또는 아직 안정적으로 판단할 수 없는 Orientation에서는 새 Recording을 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.) (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 
-Shutter는 이 판정에 따라 활성 / 비활성으로 표시되고 Tap도 같은 판정을 쓴다: 새로 실행한 직후에는 기기를 세워 물리적 Portrait가 확인될 때 활성화되며, Face Up / Face Down이나 전환 밖의 Unknown 상태에서는 `Rotate your iPhone` 안내 없이 비활성으로 남는다.
+Shutter는 이 판정에 따라 활성 / 비활성으로 표시되고 Tap도 같은 판정을 쓴다: 새로 실행한 직후에는 기기를 세워 물리적 Portrait가 확인될 때 활성화되며, Face Up / Face Down이나 전환 밖의 Unknown 상태에서는 `Rotate your iPhone` 안내 없이 비활성으로 남는다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 
-ADR-033 Shutter Orientation Amendment 2(2026-12-20)에 따라 자세는 Core Motion 중력 방향으로 판정하므로 거치대에 고정해 움직이지 않은 기기도 바로 Shutter가 활성화되며(수직 기준 60°까지 허용, 65°를 넘으면 누운 상태), upright Portrait가 확인되지 않아 Shutter가 비활성인 상태가 0.6초 이어지면 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다.
+ADR-033 Shutter Orientation Amendment 2(2026-12-20)에 따라 자세는 Core Motion 중력 방향으로 판정하므로 거치대에 고정해 움직이지 않은 기기도 바로 Shutter가 활성화되며(Amendment 2의 "수직 기준 60°까지 허용, 65°를 넘으면 누운 상태"는 Amendment 3(2026-12-21)이 대체했다: 75° / 80°는 기울기 한계가 아니라 방향 신뢰도 경계이고, 확정된 방향은 거의 수평에서도 유지되며, 확정된 방향 없이 θ > 80°일 때만 누운 상태다), upright Portrait가 확인되지 않아 Shutter가 비활성인 상태가 0.6초 이어지면 같은 형태의 작은 Capsule로 `Hold your iPhone upright`(ko: `iPhone을 세워 주세요`)를 표시한다.
 
 Recording을 시작할 수 없는 상태임은 이해 가능해야 하지만 Project Aspect Ratio를 바꾸거나 Camera를 자동 회전시키지 않고 quiet / subtle / content-first Rotate Device Guidance를 제공한다.
 
@@ -1176,7 +1176,7 @@ Landscape 지원을 단순히 Portrait UI를 회전한 형태로 처리하지 �
 - Rear Zoom은 같은 Recording과 Timer를 유지하며 0.5× Ultra Wide / Telephoto / Lens Selector 및 Front Camera Zoom은 MVP에서 제공하지 않는다.
 - Front Preview와 Direct-recorded Front Clip의 Preview / Editing / Export는 동일한 Mirrored Appearance를 유지하며 Mirror Toggle은 제공하지 않는다.
 - Camera 또는 Photos Add Permission이 없으면 Direct Recording을 시작하지 않고 Microphone이 없으면 무음으로 기록하며(ADR-033) Photos Import는 계속 사용할 수 있다.
-- Project Orientation mismatch, Face Up / Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 quiet Rotate Device Guidance를 제공한다.
+- Project Orientation mismatch, Face Up / Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 quiet Rotate Device Guidance를 제공한다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 - Mid-record Rotation은 현재 Recording을 자동 Stop / Restart하거나 Project Orientation을 변경하지 않으며 다음 Recording 전에 Orientation을 다시 확인한다.
 - Photos에서 가져온 영상은 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를, 5.0초 초과이면 `구간 선택`에서 고른 1.0–5.0초 구간을 가져온다(ADR-058).
 - Imported Clip의 Trim은 Project-owned Clip Media 범위 안에서만 가능하다.

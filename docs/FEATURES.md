@@ -1043,7 +1043,7 @@ Portrait Project는 Portrait Posture, Landscape Project는 Landscape Left 또는
 
 ADR-032에 따라 V1이 지원하는 Capture 자세는 upright Portrait이며 Landscape 자세에서는 조용한 `Rotate your iPhone` 안내와 함께 Capture를 사용할 수 없는 상태로 유지한다.
 
-Project Orientation mismatch, Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 Orientation에서는 Recording, Progress와 선택한 최대 Duration Timer를 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.)
+Project Orientation mismatch, Face Up, Face Down, Unknown 또는 안정적으로 판단할 수 없는 Orientation에서는 Recording, Progress와 선택한 최대 Duration Timer를 시작하지 않는다. (ADR-033 Amendment 2026-11-24: 새 Recording은 확인된 물리적 upright Portrait에서만 시작하며 Portrait Interface만으로는 시작하지 않는다; 유일한 예외는 Camera 화면의 Orientation 보고가 다시 시작되는 전환 동안 — 직전 확인 자세가 upright Portrait였을 때, 첫 명시적 측정이 오거나 1초가 지날 때까지 — 이다.) (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 
 Recording 중 Device Rotation만으로 현재 Recording을 Stop / Restart하거나 새 Clip을 만들거나 Project Orientation / Clip Aspect Ratio를 변경하지 않고 Active Rear Zoom을 Reset하지 않는다.
 
@@ -1441,7 +1441,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 - Rear Zoom은 승인된 1.0×–2.0× Pinch와 Gesture 중 Transient Indicator를 사용하고 0.5× Ultra Wide, Telephoto와 Lens Selector는 MVP에서 제공하지 않는다.
 - Front Camera Zoom은 MVP에서 제공하지 않고 Front Preview와 Direct-recorded Front Clip의 Preview / Editing / Export는 동일한 Mirrored Appearance를 유지한다.
 - Camera 또는 Photos Add Permission이 없으면 Direct Recording을 시작하지 않으며 Microphone이 없으면 무음으로 기록한다(ADR-033); Photos Import는 독립적으로 사용할 수 있다.
-- Orientation mismatch / Face Up / Face Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 Mid-record Rotation은 현재 Recording이나 Project Orientation / Active Rear Zoom을 변경하지 않는다.
+- Orientation mismatch / Face Up / Face Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 Mid-record Rotation은 현재 Recording이나 Project Orientation / Active Rear Zoom을 변경하지 않는다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 - Recording Interruption은 Successful Completion으로 표시하지 않으며 ADR-033에 따라 1.0초 이상이고 Finalization이 성공하면 Photos에 저장하고 미만이면 폐기한다.
 - 하나의 촬영 Clip은 최대 5초다.
 - Mellow에서 직접 촬영한 Clip은 QuickTime `.mov` · H.264 · SDR · 1080p 30 fps로 기록된다(ADR-046; 내부 불변조건, 사용자 설정 아님; Capture Session이 H.264를 명시 요청하고 확인하지 못하면 Recording을 시작하지 않는다 — `bfc4451`).

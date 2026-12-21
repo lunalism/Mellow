@@ -1083,7 +1083,7 @@ Recording 표현이 Camera Layout 구조에 이미 영향을 주는 부분은 Ph
 17. Front Camera에 Zoom Capability나 UI를 노출하지 않고 Front Preview를 Mirrored Appearance로 표시한다.
 18. Camera Authorization, Required Capture Device / Session Configuration과 실제 Running 상태를 Preview Readiness에 반영하며 Recording / Import 책임을 추가하지 않는다.
 19. Project Orientation, Device Physical Orientation, UI Orientation과 Video Presentation Orientation Signal을 분리한다.
-20. Portrait Project의 Portrait Posture와 Landscape Project의 Landscape Left / Right를 유효 상태로 판단하고 Mismatch / Face Up / Face Down / Unknown / Unstable 상태를 Recording Start에 유효하지 않은 상태로 제공한다.
+20. Portrait Project의 Portrait Posture와 Landscape Project의 Landscape Left / Right를 유효 상태로 판단하고 Mismatch / Face Up / Face Down / Unknown / Unstable 상태를 Recording Start에 유효하지 않은 상태로 제공한다. (2026-12-21 주석: Face Up / Face Down의 의미는 ADR-033 Amendment 3이 바꾸었다 — DECISIONS 참조. 이 항목은 Phase 3 당시 기록이다.)
 21. Camera Capability가 기대와 다르거나 unavailable이면 Low-level Error를 직접 노출하지 않는 Typed Failure로 전달한다.
 
 ## Unit Tests
@@ -1124,7 +1124,7 @@ iPhone 12에서 다음을 검증한다.
 - Portrait Project에서 Orientation 안내와 Landscape 자세의 조용한 `Rotate your iPhone`
 - Splash → (첫 실행 Onboarding →) Portrait Camera 진입
 - Camera Chrome Projects Access → Recent Projects
-- Face Up / Face Down / Unknown / Unstable 상태의 Recording Start 차단
+- Face Up / Face Down / Unknown / Unstable 상태의 Recording Start 차단 (2026-12-21 주석: Face Up / Face Down의 의미는 ADR-033 Amendment 3이 바꾸었다 — DECISIONS 참조. 이 항목은 Phase 3 당시 기록이다.)
 - Camera Permission 요청 / Denied / Restricted 상태와 Shutter 비활성화
 - Background / Foreground Session 복구
 
