@@ -1779,11 +1779,11 @@ Logical Deletion, Session Undo / Redo History, 결정적 복원, Unavailable Cli
 
 # Phase 6 — Photos Video Import
 
-**Status:** Not Started — Documentation Replanning 완료 2026-09-17 (ADR-042, Level 3 Product / UX Change). Production 구현은 시작하지 않았다. — **구현 상태(2026-10-02): In Progress** — 위 문장은 작성 시점의 상태다. 구성요소 구현(`efbcff9` · `5416111` · `c570d5b` · `bfc4451` · `75c2cb9` · `da1f337`); 사용자 Import 흐름(Select Clips / Editor Add / Replace) 통합은 미구현이며 Phase 6은 완료되지 않았다. (2026-10-06 갱신: 사용자 Import 흐름은 Select Clips `f61e66b`와 Editor Add / Replace `a38817d`로 통합 구현되었고 소유자 수동 iPhone 12 관찰 일부가 PASS했다(비공개 기기 증거 기록); Phase 6은 여전히 In Progress · Needs Device Test이며 어떤 Gate도 닫히지 않았다.) (2026-11-23 갱신: 아래 계층별 상태표의 오래된 문구를 날짜 표기로 바로잡고 "Exit 항목 대조 — 2026-11-23"을 추가했다; 새 기기 실행은 없으며 Phase 6은 그대로 In Progress · Needs Device Test다.) (2026-12-14 갱신: HDR 출력 Metadata 수정과 Ordered PhotosPicker 선택의 iPhone 12 기기 증거, Rollback-to-Workspace 항목별 대조, 남은 기기 시나리오 조사를 아래 "기기 증거 갱신 — 2026-12-14" 이하에 추가했다; 남은 Exit 항목은 그대로이며 Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 2: 기기 시나리오 G1–G4a 결과, Rollback 공백 Test, 공유 C0 Admission Slot 재현, 전송 단계 Overlay 제안, 수동 VoiceOver 기기 확인 Deferred를 아래 "기기 시나리오 실행 G1–G4a — 2026-12-14"에 추가했다; Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 3: ADR-050 "실제 Source"의 저조도 Noise를 실제 저조도 Camera File의 Simulator 실행으로 충족 처리했다(소유자 승인); iPhone 12 기기 확인은 아래 "저조도 Source — 2026-12-14"에 따로 기록하며 Phase 6은 In Progress · Needs Device Test다.)
+**Status:** Not Started — Documentation Replanning 완료 2026-09-17 (ADR-042, Level 3 Product / UX Change). Production 구현은 시작하지 않았다. — **구현 상태(2026-10-02): In Progress** — 위 문장은 작성 시점의 상태다. 구성요소 구현(`efbcff9` · `5416111` · `c570d5b` · `bfc4451` · `75c2cb9` · `da1f337`); 사용자 Import 흐름(Select Clips / Editor Add / Replace) 통합은 미구현이며 Phase 6은 완료되지 않았다. (2026-10-06 갱신: 사용자 Import 흐름은 Select Clips `f61e66b`와 Editor Add / Replace `a38817d`로 통합 구현되었고 소유자 수동 iPhone 12 관찰 일부가 PASS했다(비공개 기기 증거 기록); Phase 6은 여전히 In Progress · Needs Device Test이며 어떤 Gate도 닫히지 않았다.) (2026-11-23 갱신: 아래 계층별 상태표의 오래된 문구를 날짜 표기로 바로잡고 "Exit 항목 대조 — 2026-11-23"을 추가했다; 새 기기 실행은 없으며 Phase 6은 그대로 In Progress · Needs Device Test다.) (2026-12-14 갱신: HDR 출력 Metadata 수정과 Ordered PhotosPicker 선택의 iPhone 12 기기 증거, Rollback-to-Workspace 항목별 대조, 남은 기기 시나리오 조사를 아래 "기기 증거 갱신 — 2026-12-14" 이하에 추가했다; 남은 Exit 항목은 그대로이며 Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 2: 기기 시나리오 G1–G4a 결과, Rollback 공백 Test, 공유 C0 Admission Slot 재현, 전송 단계 Overlay 제안, 수동 VoiceOver 기기 확인 Deferred를 아래 "기기 시나리오 실행 G1–G4a — 2026-12-14"에 추가했다; Phase 6은 In Progress · Needs Device Test다.) (2026-12-14 갱신 3: ADR-050 "실제 Source"의 저조도 Noise를 실제 저조도 Camera File의 Simulator 실행으로 충족 처리했다(소유자 승인); iPhone 12 기기 확인은 아래 "저조도 Source — 2026-12-14"에 따로 기록하며 Phase 6은 In Progress · Needs Device Test다.) (2026-12-21 갱신: 2026-12-20 iPhone 12 · iPhone 14 Pro 기기 증거와 통합 Suite 결과를 아래 "증거 대조 — 2026-12-21"에 항목별로 대조했다; 새 기기 실행은 없으며 Phase 6은 In Progress · Needs Device Test다.)
 
 ### ADR-042 Replanning — 2026-09-17
 
-ADR-042에 따라 Photos Video는 **전체 Source Duration이 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만** 받아들인다. 1.0초 미만 또는 5.0초를 초과하는 Photos Source는 Import하지 않으며 임의의 긴 Source에서 최대 5초 Segment를 선택하는 기능, Segment Selection UI, 원본 Source Reference 유지, 원본 전체 범위 Re-trim은 V1 / MVP에서 제공하지 않는다.
+ADR-042에 따라 Photos Video는 **전체 Source Duration이 `1.0s <= duration <= 5.0s`(양 끝 포함)일 때만** 받아들인다. 1.0초 미만 또는 5.0초를 초과하는 Photos Source는 Import하지 않으며 임의의 긴 Source에서 최대 5초 Segment를 선택하는 기능, Segment Selection UI, 원본 Source Reference 유지, 원본 전체 범위 Re-trim은 V1 / MVP에서 제공하지 않는다. (2026-12-21 대조: 5.0초 초과 거부와 Segment Selection 없음은 2026-12-18 ADR-058 Long Video Range Selection으로 대체되었다; 이 문단은 ADR-042 당시 기록이다 — 아래 "증거 대조 — 2026-12-21".)
 
 Camera 정수 Preset은 Photos Import와 무관하며 전체 Source가 1.0–5.0초 안에 있으면 1.3초 / 2.7초 / 4.5초 / 5.0초 같은 비정수 Duration도 유효하다(정수 불필요). 정확히 1.0초와 5.0초는 허용, 0.4초 / 0.8초 같은 1.0초 미만은 거부, 5.0초 초과는 거부, 0 이하 / 읽을 수 없음은 Invalid Media다.
 
@@ -1962,6 +1962,43 @@ Duration 규칙의 구분은 ADR-042의 표를 따른다: Direct Capture(ADR-029
 - 미검증: 30 → 24 fps Clip 경계의 재생 전환 — Editor Preview 재생이 아직 구현되지 않았으므로 Phase 8 Physical Device Test로 이연한다(소유자 결정).
 - 비교 보고서와 Snapshot은 Git 밖 비공개 보관소에 있다.
 - Phase 6은 In Progress · Needs Device Test 그대로다.
+
+### 증거 대조 — 2026-12-21 (문서 · 증거 대조, 새 기기 실행 없음)
+
+이 절은 2026-12-20 iPhone 12 읽기 전용 세션(S1, Release `b62904e`), 같은 날 iPhone 14 Pro 자동 검증(통합 Build `0e15e8e`, 별도 Test Project, 합성 Media만 사용)과 통합 Suite 결과를 Phase 6의 Physical Device Test · Acceptance · Exit 항목과 대조한 것이다.
+요구사항의 범위를 바꾸지 않으며 어떤 Gate도 닫지 않는다; Phase 6은 In Progress · Needs Device Test 그대로다.
+근거는 비공개 기기 증거 기록(iPhone 14 Pro 자동 검증 보고 P1–P10 · L1–L3, S1 세션 Log, 2026-12-20 Checklist 갱신과 결정 준비 문서)이며 기록된 강도 그대로 쓴다.
+분류: **검증 완료**(기기 결과가 요구를 충족), **부분 검증**(기기 증거가 일부이거나 소유자 판정 대기), **미해결**(기기 증거 없음 또는 결함 · 문서 불일치 열림), **예외 승인**(이 문서에 이미 기록된 소유자 승인으로 범위 · 방식이 바뀐 항목).
+Simulator Suite(통합 Build `0e15e8e`): Unit 1,445개(1개 기존 Skip) 실패 0, UI 127개 모두 통과 — Simulator 증거이며 기기 항목을 닫지 않는다.
+
+| # | 요구 | 분류 | 증거 | 남은 것 |
+| --- | --- | --- | --- | --- |
+| 6-1 | Storage Preflight 부족과 정규화 중 Runtime Disk Full, 공간 확보 후 재시도 | 부분 검증 | iPhone 12 DEBUG 주입(2026-10-07); iPhone 14 Pro DEBUG 주입 L1(C1 부족 → `저장 공간이 부족해요`, 추가 없음, 같은 실행의 다음 선택 성공) · L2(정규화 중 ENOSPC 주입 → `영상을 준비하지 못했어요` → `다시 시도`로 Clip 정확히 1개, 부분 출력 없음, Workspace 비움) · L3(재시도 CR 부족 → 추가 없음, 이후 선택 성공) 통과(2026-12-20) | 실제 디스크를 채운 실행은 없다(iPhone 12 디스크 채우기는 소유자 금지, 2026-12-14); 주입이 증명하지 못하는 것은 iOS Purgeable 공간 회수, 실제 Disk Full의 오류 종류, 가득 찬 상태의 Store · Log 쓰기다 — 주입 증거를 Exit 근거로 받아들일지는 소유자 결정 |
+| 6-2 | Peak Additional Storage와 Estimate 합리성 | 부분 검증 | iPhone 12 M08 · K2(위 "Exit 항목 대조 — 2026-11-23"); iPhone 14 Pro P2a: ADR-058 구간 단계가 원본 전체 사본(166.35 MB = 원본 크기)을 `ProjectWorkspace`에 두고, 출력 7.0 MB, 확정 뒤 Workspace · tmp 비움 | Sample과 Estimate · 256 MiB Reserve의 충분성 소유자 판정(2026-11-23부터 열림); ADR-058 긴 원본 일시 사본은 연속 Sample 없이 Snapshot 한 번만 기록 |
+| 6-3 | 실제 PhotosPicker Provider 관측(ADR-050 필수 Integration Gate) | 부분 검증 | G1(2026-12-14, 위 표) | 충족 판정은 소유자 확인; iCloud 전용 · 편집된 자산 · 다른 iOS 버전은 관측하지 않음 |
+| 6-4 | Import 중 Project Delete / Replacement와 늦은 Completion | 미해결 | G4a 도달성 확인(코드 대조), 늦은 결과 Unit Test | 실제 삭제 · 대체 실행 없음; iPhone 14 Pro 실행은 Test Project를 지우므로 소유자 세션 뒤로 미뤘다 |
+| 6-5 | Dynamic Type · Reduce Motion 기기 확인(3.11절) | 미해결 | Simulator 접근성 감사, 390 pt UI Subset 17/17(`b62904e`) | 기기 확인 범위 소유자 결정 |
+| — | 수동 VoiceOver 기기 확인 | 예외 승인 | ADR-054(2026-12-16)로 Excluded | 없음 |
+| — | 공유 C0 Admission Slot 결함(위 2026-12-14 재현) | 미해결 | Simulator Strict `XCTExpectFailure` 재현 | 기기 재현 없음; 수정은 Production 변경 승인 필요; V1 차단 여부 판정 대기 |
+| — | D4 5항 · D7a 문서 불일치(위 2026-12-14) | 미해결 | 문서 대조 | 문서 정리 결정 |
+| — | 전송 단계 준비 Overlay(ADR-042 Revision 4 개정 제안) | 미해결 | 2026-12-14 제안 | 소유자 결정 |
+| — | 6-2 · 6-4의 기기 배정 | 예외 승인 | Phase 8 "기기 배정 예외(2026-12-20, 소유자 승인)" | iPhone 14 Pro 결과는 정확성 근거이며 iPhone 12 성능 근거를 대신하지 않는다 |
+
+이미 기기 증거로 충족되어 다시 하지 않는 항목: `HDR-1` HDR → SDR · Cadence(2026-10-02), 2026-10-07 기기 Batch, 출력 생성 전 / 한 항목 완료 후 강제 종료(G2 · G3), HDR 출력 Metadata 수정과 Ordered PhotosPicker(2026-12-14), 저조도 Part A · B(2026-12-14), Baseline Measurement(M08 · K2 · S1080 · A2 · CR-K2).
+
+ADR-058 대체 표시: 이 Phase의 "5.0초 초과 거부" · "Segment Selection 없음" 문장(ADR-042 Replanning, Accepted Direction, Explicitly Excluded, Implementation Task 5, Unit Test, Physical Device Test, Acceptance Criteria, Exit Criteria)은 2026-12-18 ADR-058로 상한 거부 부분이 대체되었다; 기록 보존을 위해 원문은 바꾸지 않고 대표 문장에만 날짜 주석을 단다.
+2026-10-07 Batch의 "5초 초과 거부" 기기 결과도 같은 이유로 현재 동작의 근거가 아니다.
+
+소유자 결정이 필요한 것:
+
+1. 6-1: 주입 증거(iPhone 12 2026-10-07 + iPhone 14 Pro L1–L3)와 위 세 잔여 위험을 Exit 근거로 받아들일지, 아니면 iPhone 14 Pro에서 DEBUG Filler 방식(별도 Code 승인 필요)으로 실제 채우기를 할지.
+2. 6-2: M08 · K2와 P2a 기록이 "Peak Additional Storage 측정"으로 충분한지, Estimate와 256 MiB Reserve가 ADR-058 긴 원본 사본까지 합리적인지.
+3. 6-3: G1으로 Gate 충족(로컬 · 편집되지 않은 자산 · iOS 27 범위)으로 볼지.
+4. 6-4: iPhone 14 Pro Test Project 삭제를 포함한 실행 시점.
+5. 6-5: 기기 확인 범위(iPhone 12 자동 실행 / Phase 13으로 이동 / 가져오기 안내 · 구간 화면만).
+6. 공유 C0 Admission Slot 결함의 V1 차단 여부와 수정 승인.
+7. ADR-058 대체 뒤 Exit의 "5.0초 초과 거부" 문구를 어떻게 판정할지(문서 동기화 승인).
+8. Phase 6 종료 또는 남는 항목의 Exception and Replanning 기록 — 이 대조는 종료를 판정하지 않는다.
 
 ## Goal
 
@@ -2301,7 +2338,7 @@ Preparation Sheet(`영상을 준비하고 있어요` / `잠시만 기다려주�
 - 다중 선택(Select Clips / Editor Add)에서는 Duration-ineligible 항목만 제외되고 유효 항목은 재선택 없이 계속 Commit되며, 정확히 `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.` 중 해당 통합 안내가 한 번 표시된다(반복 Alert 없음). 전부 Ineligible이면 Project가 생성 / 변경되지 않는다. Normalization-required 항목은 제외되지 않는다.
 - Accepted Set의 Commit은 Atomic이며 제외 항목의 Project-owned Media / Clip Metadata는 존재하지 않는다.
 - Replace 후보가 Duration-ineligible이면 개별 안내로 거부되고 기존 Clip과 Media는 그대로 보존된다.
-- Segment Selection UI, Source Reference, 원본 범위 Re-trim이 존재하지 않는다.
+- Segment Selection UI, Source Reference, 원본 범위 Re-trim이 존재하지 않는다. (2026-12-21 대조: Segment Selection UI 부분은 2026-12-18 ADR-058 구간 선택으로 대체되었다; ADR-058에서도 원본 경로는 저장하지 않고 Re-trim은 가져온 구간 안에서만 가능하므로 Source Reference 없음과 원본 범위 Re-trim 없음은 그대로다.)
 - SDR / HDR / Dolby Vision Source와 4K / High-resolution Source를 허용하고 승인된 1080p-class / 30 fps / SDR Working Pipeline을 사용한다.
 - Normalization은 전체 Source Duration Eligibility 검사 이후에만 시작한다.
 - Working Media Raster는 ADR-047을 따른다: 절대 Upscale하지 않으며 `scale = min(1.0, 1080 / width, 1920 / height)`로 축소만 하고 각 변을 짝수로 내림한다(720×1280 / 1080×1440 / 1080×1920은 그대로, 초과 Source는 비율 보존 축소); 최소 출력 크기 · 해상도 선택 · Upscale 옵션은 없다.
@@ -2366,7 +2403,7 @@ Font / Position / Size / Duration / Animation 정책과 Metadata / Persistence �
 
 Text 검증은 Clip 선택 대상의 정확성, 명시적 T 진입, 수정 / Relaunch Persistence, Accessibility와 기존 Clip 관리 동작 보존을 포함한다.
 
-ADR-029 / ADR-042에 따라 Photos Source는 전체 Duration이 `1.0s <= duration <= 5.0s`일 때만 Project에 들어오며(Segment Selection 없음) Camera 정수 Preset은 Import / Trim에 적용하지 않는다. 이 Phase의 Trim은 Recorded / Imported Clip 모두 Project-owned Clip Media 범위 안의 비파괴 Metadata Trim(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`)이며 원본 Source 전체 범위 Re-trim이나 Source Reference는 존재하지 않는다.
+ADR-029 / ADR-042에 따라 Photos Source는 전체 Duration이 `1.0s <= duration <= 5.0s`일 때만 Project에 들어오며(Segment Selection 없음) Camera 정수 Preset은 Import / Trim에 적용하지 않는다. (2026-12-21 대조: 이 문장은 ADR-042 당시 기록이다; 2026-12-18 ADR-058로 5.0초를 넘는 Source는 사용자가 고른 1.0–5.0초 구간으로 가져오며, Re-trim은 가져온 구간 안에서만 가능하다.) 이 Phase의 Trim은 Recorded / Imported Clip 모두 Project-owned Clip Media 범위 안의 비파괴 Metadata Trim(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`)이며 원본 Source 전체 범위 Re-trim이나 Source Reference는 존재하지 않는다.
 
 Trim은 1.3초 / 2.7초 / 4.5초 / 5.0초 같은 비정수 결과를 허용하고 0 이하 / 5초 초과 Trim 결과를 거부한다(Domain Invariant `0 < effectiveClipDuration <= 5 seconds`; Photos Source Eligibility의 1.0초 최소는 Import 시점 규칙이며 Trim 결과 하한을 별도로 정하지 않는다).
 
@@ -2565,7 +2602,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
     - 수정(`c414953`, Test `c583564`): `onDisappear`는 그 화면의 Player와 Filmstrip만 정리하고 Session을 끝내지 않는다; Session은 자기 버튼, 시스템의 화면 닫힘, 시작한 화면이 사라질 때만 끝난다. 시간 기반 우회와 길이 제한은 없다. 실제 구간 화면을 세 번 다시 만드는 Test는 수정 전 실패하고 수정 후 통과한다; iPhone 12 자동 선택 18회(긴 영상 하나 · 둘 · 셋, 29초–3분 19초)가 모두 열린 채 유지된 뒤 취소로 끝났고, 홈으로 나갔다 돌아오기와 열기 · 취소 10회도 정상이었다.
     - 미리보기 반응(`2f3d1a7`): 가장 느린 경우는 끄는 동안의 빠른 Seek가 최대 약 2초 걸리고 손을 뗀 뒤의 정확한 Seek가 그것을 기다린 것이었다. 이제 정확한 요청은 진행 중인 빠른 Seek를 대체해 바로 보내며, 진행 중인 정확한 Seek는 끊지 않고, 허용 오차 0을 유지하며, 늦은 완료는 무시한다. iPhone 12 Debug에서 같은 절차로 비교했다(이동 156회씩, 그중 큰 끌기 36회씩, 손을 뗀 시점부터 정확한 Frame까지): 큰 끌기 중앙값 1.05초 그대로, 상위 10 % 1.82 → 1.34초, 최대 2.11 → 1.74초. 남은 시간은 긴 GOP 10비트 HEVC의 정확한 Frame Decode 자체다. 측정 원본은 모두 1080p HEVC 10비트 HLG였고 4K · SDR 긴 원본은 측정하지 않았다; Frame 시각은 간접 측정이다.
     - 소유자 확인과 결정(2026-12-20, iPhone 12 Release `2f3d1a7`): 긴 영상 하나와 여러 개, 작은 · 큰 이동, 손을 뗀 뒤 반응, 영상 · 소리 재생, 취소 뒤 Project 변경 없음을 확인했다(성공). 두 개선을 승인하고 현재 구간 미리보기 반응을 V1에서 받아들이며 추가 최적화는 하지 않는다. 기기의 저장 Project와 미디어는 모든 설치 · 측정 전후에 같았다.
-    - 남은 것: 고른 구간을 실제로 가져오는 확정(`완료`)과 가져온 구간의 소리, 4K 긴 원본. iPhone 12의 하나뿐인 Project를 바꾸지 않도록 별도 기기와 Project에서 확인하며, 기기 배정 예외는 소유자 승인 사항이다.
+    - 남은 것: 고른 구간을 실제로 가져오는 확정(`완료`)과 가져온 구간의 소리, 4K 긴 원본. iPhone 12의 하나뿐인 Project를 바꾸지 않도록 별도 기기와 Project에서 확인하며, 기기 배정 예외는 소유자 승인 사항이다. (2026-12-21 대조: 기기 배정 예외는 2026-12-20 소유자 승인으로 Phase 8에 기록되었고, 확정 · 가져온 구간 소리 · 4K 긴 원본의 정확성은 iPhone 14 Pro P1 · P2a · P2b에서 통과했다; iPhone 12의 4K 긴 원본 성능은 측정하지 않았다 — 아래 "증거 대조 — 2026-12-21".)
 - 2026-12-18 소리 편집 Slider 실시간 왜곡(ADR-057 Revision 2, 소유자 iPhone 12 발견, 소유자 승인 방안 A): 상태 Needs Device Test.
   - 소유자 관찰(Build `3f4063d`): 재생 중 원본 소리 또는 배경음악 Slider를 움직이면 지직거림 · 끊김 · 먹먹함; 손을 떼면 바로 깨끗함; 손대지 않은 재생은 깨끗함.
   - 분리 시험(실험 Branch `experiment/live-audio-gain`, DEBUG 전용, 기기 데이터 변경 없음): 지금 방식은 간헐적으로 깨짐; Slider 화면만 움직이면 깨끗함; 같은 값의 Mix를 40 ms마다 225회 교체해도 깨끗함; Slider 없이 음악 값을 바꿔 교체하면 계단식(914회) · 80 ms 경사(823회) 모두 원본 소리가 들리는 Clip에서 깨짐; 유지형 Tap은 깨짐 없이 바로 따라옴(소유자 청취). 결론: 값이 바뀐 Mix로 교체하는 것이 원인이며 경사를 부드럽게 해도 해결되지 않는다.
@@ -2595,7 +2632,44 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
   - 측정과 결정(2026-12-20, 소유자 결정): 반복 이음매는 240 fps 촬영으로 약 0.58–0.67초 멈추고 그동안 소리가 끊긴다(위 0.2–0.3초 추정의 약 두 배). 그중 약 0.3초는 Player의 끝 알림 → Seek → 재시작 자체이고, 약 0.33초는 실시간 음량을 위한 유지형 Audio Tap이 재시작에 더하는 지연이다(Tap을 뺀 DEBUG 비교에서 약 0.32초로 줄었고 화면 · 소리 · 동기화 문제는 없었다; `playImmediately`는 효과가 없었다). 소유자 결정(2026-12-20): 이 멈춤은 V1에서 받아들이는 알려진 Preview 성능 특성이며 출시를 막는 결함이 아니다; 끊김 없는 Clip 반복은 V1 요구사항이 아니고 추가 조사나 구현은 하지 않는다. 증거는 사용자 의견에 따른 향후 최적화를 위해 보존하며 실시간 음량 동작, 15 ms 전환과 검증된 재생 정확성은 바꾸지 않는다. DEBUG 전용 진단 Commit `128fb99` · `155fe26`은 Push하지 않고 로컬에 보존한다. iPhone 12는 Release `b62904e`(Code는 `9849efe`와 같음)로 앱 삭제 없이 복원했고 저장된 Project · 미디어는 설치 전과 같다. 원본 증거는 공개 Repository 밖에 비공개로 보관한다.
 - 이후 계획(소유자 원칙 승인, 별도 승인 전 실행하지 않음): 자막 검증이 끝난 뒤 백업 · 복원 준비를 갖추고 앱을 새로 설치하여 새로 촬영한 미디어로 첫 사용자 경험 전체를 확인한다.
 - 검증 기기(2026-12-19 소유자 결정): iPhone 14 Pro를 향후 실기기 검증 대상에 추가할 예정이다. 최소 지원 기기와 공식 품질 기준은 iPhone 12로 유지한다.
-- Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다.
+- Phase 7은 Clip Text 기기 검증 전까지 Exit이 아니다; Phase 6과 Phase 8도 닫지 않는다. (2026-12-21 대조: 이 문장은 작성 시점의 상태다 — Clip Text 기기 검증은 2026-12-16 / 17 iPhone 12 Part A · B로 끝났다; Phase 7은 지금 ADR-057 · ADR-058 · ADR-059의 남은 항목과 아래 "증거 대조 — 2026-12-21"의 미해결 항목 때문에 Exit 전이다.)
+
+### 증거 대조 — 2026-12-21 (문서 · 증거 대조, 새 기기 실행 없음)
+
+이 절은 Phase 6 "증거 대조 — 2026-12-21"과 같은 근거 · 분류로 Phase 7(ADR-057 · ADR-058 · ADR-059 V1 추가 포함)의 남은 항목을 대조한 것이며 어떤 Gate도 닫지 않는다.
+"검증 완료(소유자 관찰)"는 소유자의 기기 관찰이 긍정으로 기록되어 더 시험할 것이 없다는 뜻이며 항목 종료는 소유자 확인을 기다린다.
+
+| # | 요구 | 분류 | 증거 | 남은 것 |
+| --- | --- | --- | --- | --- |
+| 7-1 | ADR-058 구간 가져오기 | 부분 검증 | iPhone 12 Release `2f3d1a7`: 구간 화면 유지 · 이동 · 반응 · 재생 · 취소(소유자 확인, 자동 선택 18회, 위); S1 Block 5: Filmstrip 빈 칸 재발 없음; iPhone 14 Pro P1(1080p H.264 90초): 확정 2.6초, 저장 Clip 1080×1920 H.264 30 fps AAC 5.000초, 시작 위치가 화면 구간과 일치, A/V 차이 1 Frame 미만; P2a(4K HEVC 10비트 HLG) · P2b(4K HEVC SDR): 1080×1920 SDR 30 fps 5.000초, A/V 차이 1 Frame 미만; P5: 4개 혼합 선택이 구간 단계 한 번으로 처리 | iPhone 12의 4K 긴 원본 성능은 측정하지 않았다(iPhone 12 Library에 4K 긴 영상이 없음; iPhone 14 Pro 결과는 iPhone 12 성능 근거를 대신하지 않는다); 가져온 구간 소리의 소유자 청취 기록 없음(A/V 차이는 자동 측정); 사용할 수 없는 Clip Replace 경로의 구간 확정은 기기 기록 없음 |
+| — | 구간 미리보기 반응 | 예외 승인 | 소유자 결정(2026-12-20, 위): V1에서 받아들이고 추가 최적화 없음 | 없음 |
+| — | 구간 화면 `다음` / `완료` 유리 Toolbar 대비 감사 실패(위 2026-12-18) | 미해결 | Simulator 감사 | 판정 · 수정 결정 |
+| 7-2 | ADR-057 소리 남은 항목: 음악 목록과 미리 듣기 겹침, `음악 없음`, 음소거 · 복원, 무음 스위치, 중단 · Background, 소리 없는 Clip, Trim · Reorder 뒤 재계산, 40 % 기본값 청취 | 미해결 | Unit Test; iPhone 14 Pro 소유자 세션 자동 준비(음악 · 기본 40 % 설정, 청취 위치 확인)만 됨; 실시간 음량 Revision 2의 iPhone 12 Release PASS(2026-12-18, 위)는 별도 완료 항목 | 소유자 청취 세션(iPhone 14 Pro, `소리 편집`에는 취소가 없으므로 iPhone 12 제외) |
+| 7-2a | 무음 스위치를 켠 상태의 소리 편집 재생 | 정책대로 동작(소유자 관찰) | iPhone 14 Pro OS-1 Block 3(2026-12-21): 무음 스위치를 켜도 소리가 계속 났다 — ADR-052 Audio 규칙("미리보기 소리는 iPhone 무음 스위치와 관계없이 재생", `.playback`)과 일치하며 iPhone 12(2026-12-15) PASS와 같다; 소유자도 의도한 미리보기는 무음 모드에서도 들리는 동작을 선호 | 결함 아님 |
+| 7-2b | 2026-12-21 청취 확인(음악 첫 선택 50 % 빌드 `a447a59`, iPhone 14 Pro 별도 Test Project, 항목마다 소유자 판정) | 검증 완료 7개 · 열린 결정 1개 | Crossfade 1 · 2 PASS(이음매를 느끼지 못함); 무음 Clip 동안 음악만 · 30 → 24 fps 전환 끊김 없음 PASS; 원본 · 음악 음소거 · 복원 PASS; 미리 듣기 전환 겹침 없음 PASS(저장값 변화 없음); `음악 없음` 원본만 PASS; 50 % 균형 "적당함" PASS; 끝 Fade-out: 음악 자체는 자연스럽게 작아짐 PASS(마지막 Clip 원본 음소거 진단), 그러나 마지막 Clip 원본 소리는 Fade 없이 Project 끝에서 끊겨 소유자 FAIL 판정 — ADR-057 사양 동작이므로 결함이 아니라 열린 결정 | 열린 결정: Project 끝에서 Clip 원본 소리도 Fade-out할지(Preview와 Export 공통); 앞선 40 % 청취 블록은 판정 없음으로 근거에서 제외 |
+| 7-3 | 음악 반복 2초 Crossfade | 미해결 | Crossfade · 반복 Unit Test; iPhone 14 Pro Test Project 187.6초 준비 | 반복 지점 소유자 청취 |
+| 7-4 | ADR-059 세 단계 | 검증 완료(소유자 관찰) | iPhone 12 S1 Block 2(Release `b62904e`): 선택 Clip 유지, 단계 전환 시 소리 겹침 없음, `최종 확인` 0:00 시작, 크게 보기, `영상 저장` / `공유` 비활성 안내, 복귀 뒤 선택 유지 · Undo 비활성 모두 긍정; 순서 · 삭제는 iPhone 14 Pro P6 | 항목 종료 소유자 확인 |
+| — | 390 pt 9개 Clip Strip 배치(위 ADR-059 동작 변화) | 부분 검증 | Simulator만(390 pt UI Subset) | Simulator 증거를 배치 검증으로 받아들인다는 소유자 결정은 비공개 증거 기록에만 있고 이 문서에는 없다 — 기록 승인 필요 |
+| 7-5 | Representative Thumbnail 갱신(Physical Device Test) | 부분 검증 | iPhone 14 Pro P7: 같은 Session 안 Trim 뒤 Undo → Projects 화면 이미지 동일(거리 0.0), Trim 유지 → 바뀌고 유지(1.95); Unit · UI Test | 이 항목은 Phase 8 "기기 배정 예외" 목록에 없다 — iPhone 14 Pro 결과를 근거로 쓰려면 소유자 승인 필요(이 대조는 예외를 넓히지 않는다) |
+| 7-6 | 마지막 Clip 반복 이음매 | 검증 완료(소유자 관찰) | S1 Block 3: `5 / 5` 유지, 다른 Clip Frame 없음, 반복 끄면 끝에서 멈춤 | 항목 종료 소유자 확인 |
+| — | 반복 이음매 약 0.6초 멈춤 | 예외 승인 | 소유자 결정(2026-12-20, 위) | 없음 |
+| 7-7 | 자막 남은 항목 | 부분 검증 | S1 Block 4(Release `b62904e`, 저장 없음): 10 %에서 탭 · 끌기 · 가운데 Guide, 이모지가 글자와 함께 옅어짐, `길이` · `구도` 재생과 Filmstrip에 자막 없음 모두 긍정 — 위 2026-12-17 불투명도 "기기에서 검증하지 않은 항목" 중 이 항목들과 Release 기기 실행이 채워졌다 | 영어 화면은 자동 Test만, Thumbnail의 자막 없음은 따로 보고되지 않음; 위 크기 Revision 4 "기기에서 검증하지 않은 항목"(`최대`의 이모지 쪽 여백, 재실행 뒤 사이 값 등)은 기록 없음; 항목 종료 소유자 확인 |
+| — | Trim · Framing(9:16 · 3:4) · Clip Text B-1 · 글꼴 · 불투명도 · 크기 Part A · B | 검증 완료 | 2026-12-16 / 17 iPhone 12(위) | 없음 |
+| — | Physical Device Test의 "16:9 Project" | 미해결(적용 여부 확인) | ADR-032로 시험할 수 없음 | 적용 제외로 볼지 소유자 확인 |
+| — | 수동 VoiceOver | 예외 승인 | ADR-054 | 없음 |
+| — | Dynamic Type · Reduce Motion 기기 확인 | 미해결 | Phase 6 6-5와 같음 | 범위 결정 |
+| — | 7-1 확정의 기기 배정 | 예외 승인 | Phase 8 "기기 배정 예외(2026-12-20)" | iPhone 12 성능 근거는 별도 |
+
+소유자 결정이 필요한 것:
+
+1. 7-1: iPhone 12 4K 긴 원본 성능을 확인할지(예: 합성 4K 파일을 iPhone 12 Photos에 넣고 구간 단계를 `취소`까지만 — Photos Library에 파일이 추가되므로 별도 승인) 또는 미측정을 기록한 채 받아들일지; 가져온 구간 소리 청취를 7-2 세션에 넣을지.
+2. 7-2 · 7-3: iPhone 14 Pro 청취 세션 실행과 40 % 기본값 판정.
+3. 7-4 · 7-6 · 7-7: 소유자 관찰 긍정 항목의 종료 확인과 7-7 크기 Revision 4 잔여 항목의 처리.
+4. 7-5: iPhone 14 Pro 결과를 근거로 쓰는 기기 배정 예외 추가 여부.
+5. 390 pt 9개 Clip 배치의 Simulator 증거 수용을 이 문서에 기록할지.
+6. "16:9 Project" 기기 항목의 V1 적용 제외 여부.
+7. 구간 화면 유리 Toolbar 대비 감사 실패의 판정.
+8. Phase 7 종료 또는 남는 항목의 Exception and Replanning 기록 — 이 대조는 종료를 판정하지 않는다.
 
 ## Implementation Tasks
 
@@ -2643,7 +2717,7 @@ Pinch 포함 여부를 임의로 선택하지 않으며 ADR-022의 Project Crop 
 - Trim Handle Interaction
 - Framing Drag
 - 9:16 Project
-- 16:9 Project
+- 16:9 Project (2026-12-21 대조: ADR-032로 V1은 16:9 Project를 만들거나 촬영하지 않으므로 기기에서 시험할 수 없다; 이 항목을 V1에서 적용 제외로 볼지는 소유자 확인 사항이며 이 대조에서 바꾸지 않는다.)
 - Trim 또는 Framing 변경 후 Individual Clip Preview
 - Representative Clip의 Framing 또는 Transform 변경 뒤 Recent Thumbnail 재생성
 - iPhone 12 UI Responsiveness
@@ -2773,6 +2847,7 @@ Full Vlog Preview UI를 구현하기 전에 다음 Structural UX Pending을 사�
 - 새 DerivedData 통합 후보 Debug Build를 덮어쓰기로 설치했고 설치 전후 Project 4개 · Media File 35개가 기준 상태와 같다.
 - Splash 해결(2026-12-15, 소유자 확인): 기기 재시동 뒤 iPhone 12의 Launch Splash가 새 Artwork를 표시하는 것을 소유자가 직접 확인했으며 Production Code 변경 없이 해결되었다.
 - main 통합(2026-12-15): Phase 6 Import · 정규화 작업과 Editor Preview · Timeline 동기화 · App Icon · Splash 변경이 단일 Squash Commit으로 main에 통합되었으며, 원본 기기 증거 기록은 공개 Repository 밖에 비공개로 보관한다; Phase 6과 Phase 8은 계속 In Progress / Needs Device Test이고 이 통합은 어떤 Gate도 닫지 않는다.
+- main 통합(2026-12-21, 소유자 승인): `integration/phase-07-clip-text-clean`(`ae823da`, ADR-056 – 059와 구간 가져오기 수정)과 그 위의 `fix/camera-gravity-posture`(`4ebade3`, ADR-033 Amendment 2와 Release 차단 사유 Log)가 Fast-forward로 main에 통합되어 Push되었다; 통합 Commit `4ebade3`의 전체 Suite는 Unit 1,460개(기존 Skip 1) · UI 129개 실패 0(Simulator)이다. DEBUG 전용 구간 성능 Trace(`78581b2`)는 Release Build에서 제외된다. Phase 6 · 7 · 8은 닫지 않았고 위의 미해결 · 기기 확인 항목은 그대로 열려 있다.
 - 소유자 iPhone 12 확인(2026-12-16, Phase 7 Trim Debug Build, 9-Clip 기기 Project): 손대지 않은 연속 재생에서 Timeline Centered Tracking은 PASS이다; 화면 녹화와 DEBUG Sync Trace로 Clip 4–7이 경계마다 0.22초 Animation 뒤 Viewport 가운데(+0.5–0.6 pt, 측정 오차 약 ±0.5 pt)에 멈추고 다음 경계까지 그대로 있으며 Clip 1–3은 앞쪽 끝, Clip 8–9는 뒤쪽 끝에 있음을 확인했다(비공개 기기 증거 기록).
 - 같은 확인에서 소유자가 본 지연은 Scrubber를 끄는 동안에만 생겼다; 당시 설계는 손가락을 대고 있는 동안 자동 Scroll을 멈추고 손을 뗄 때 따라갔다.
 - 결정(소유자, 2026-12-16, Option A UX 개선): Scrubber를 끄는 동안에도 활성 Clip이 바뀔 때마다 Animation 없이 즉시 가운데로 옮기고(양 끝 Clamp), 선택 강조 · Dock Clip 위치 · Strip 위치를 같은 UI Update에서 바꾸며, 빠른 Scrub은 마지막 목표만 따르고, 손을 뗄 때 이미 가운데인 Clip은 다시 Scroll하지 않는다(DESIGN Timeline 따라가기).
@@ -2867,6 +2942,40 @@ iPhone 12에서 다음을 검증한다.
 - 30 fps Clip과 24 fps Imported Clip이 섞인 Project의 Clip 경계 재생(30 → 24 fps 전환) — Phase 6 "저조도 Source — 2026-12-14"에서 Preview 재생 미구현으로 미검증 이연(소유자 결정); 기기 Fixture는 기기 검증 Project의 9번째 Clip(`LL-1`, 24 fps)이다
 
 **기기 배정 예외(2026-12-20, 소유자 승인):** V1은 저장 Project를 하나만 두고(ADR-033) iPhone 12의 그 Project는 바꾸지 않으므로, 저장 데이터를 바꾸는 다음 정확성 확인은 iPhone 14 Pro의 별도 Test Project에서 통합 Build로 수행한다 — edited / single-clip Project의 Preview, Front Mirrored Clip, Silent Imported Clip, Preview 중 Project Mutation · Delete, Reorder 뒤 재생, 30 → 24 fps 경계, 사용할 수 없는 Clip. 같은 이유로 Phase 7의 구간 가져오기 확정(ADR-058)과 Phase 6의 Peak Additional Storage · Import 중 Delete도 iPhone 14 Pro에서 확인한다. iPhone 12는 최소 성능 · 품질 기준으로 그대로 남고, iPhone 12 부분은 기존 Project의 변경 없는 재생으로 한정한다. iPhone 14 Pro 결과는 정확성 근거이며 iPhone 12 성능 근거를 대신하지 않는다; 14 Pro의 120 Hz 화면에서 본 30 → 24 fps 경계의 시각 판정은 그 차이를 함께 기록한다.
+
+### 증거 대조 — 2026-12-21 (문서 · 증거 대조, 새 기기 실행 없음)
+
+이 절은 Phase 6 "증거 대조 — 2026-12-21"과 같은 근거 · 분류로 Phase 8의 Physical Device Test · Acceptance 항목을 대조한 것이며 어떤 Gate도 닫지 않는다.
+iPhone 14 Pro 항목은 위 기기 배정 예외에 따른 정확성 근거이며 iPhone 12 성능 근거를 대신하지 않는다.
+
+| # | 요구 | 분류 | 증거 | 남은 것 |
+| --- | --- | --- | --- | --- |
+| 8-1 | Preview Baseline Measurement와 Repeated Open / Close · UI Freeze · Memory | 부분 검증 | iPhone 12 S1 Block 1(Release `b62904e`, 여행 Project 5 Clip, Instruments): UI Hitch 14개(1 Frame 13개, 2 Frame 1개, 33.3 ms 초과 없음), 재생 중 CPU 약 20 %(최대 37.5 %), 앱 Memory 31–38 MB로 재열기 5회 동안 증가 없음, Thermal Nominal, 소유자 관찰 멈춤 · 끊김 없음; iPhone 14 Pro P9(36 Clip 177초 Test Project): 끝까지 재생, 경계 35곳 모두 공칭 위치 42 ms 이내 | Composition Preparation · First Usable Playback Readiness 수치가 없다(Release에 Signpost 없음, 화면 표본 간격 약 0.75초 한계); iPhone 12의 Individual Clip · Edited Project 시나리오 측정 없음; Memory는 앱 Process만이며 System Media Service의 Decode Buffer는 포함하지 않음 |
+| 8-2 | Front Mirrored Clip의 Appearance | 검증 완료(소유자 PASS) | iPhone 14 Pro 별도 Test Project(Release `160b7c1`, 2026-12-21): 전면 Camera로 촬영한 3초 Clip을 사진 보관함에서 Test Project로 가져와 재생 — 좌우 방향이 촬영 때의 실시간 Camera 화면과 같다고 소유자가 확인(가져오기는 Snapshot으로 확인); 촬영 직후 자동 재생은 Camera Clip이 Project에 들어가지 않는 V1 설계(ADR-033) 때문에 근거로 쓰지 않음 | 없음 |
+| 8-3 | Silent Imported Clip | 검증 완료 | iPhone 14 Pro P5(무음 4초 · 무음 20초 구간 가져오기, Audio Track 없음) · P9(무음 Clip 경계 10 ms 이내 재생) | 없음 |
+| 8-4 | Preview 중 Project Mutation과 Project Delete 이후 Media 보존 / Release | 부분 검증 | iPhone 14 Pro P6: 재생 중 Clip 삭제가 재생을 멈추고 36 → 35 Clip, 이후 재생 정상, Undo로 36 복원 | Preview 중 Project Delete 뒤 Media Release는 기기 기록 없음(6-4와 같은 Test Project 삭제 세션에서 확인 가능) |
+| 8-5 | HDR / Dolby Vision에서 시작한 Clip의 안정적인 SDR Preview | 검증 완료(소유자 관찰) | iPhone 12 S1 Block 1: 여행 Project의 HLG / Dolby Vision 원본 Clip에서 색 · 밝기 급변 없음(Clip 경계 포함) | 항목 종료 소유자 확인 |
+| 8-6 | Reordered, Trimmed, Framing-adjusted Clip의 current effective edited result | 검증 완료 | iPhone 14 Pro P6: Reorder 뒤 위치 1이 이전 Clip 2와 같은 이미지(거리 0.0)이고 재생이 위치 2로 넘어감; iPhone 12: Trim · Framing · 자막 전체 재생(2026-12-16) | 없음 |
+| 8-7 | 30 → 24 fps 경계 재생 | 부분 검증 | iPhone 14 Pro P5(24 fps Clip이 24 fps로 유지) · P9(30 → 24 fps 경계 10 ms 이내); Simulator 렌더 Frame Test | 시각 판정 없음(120 Hz 화면 차이 함께 기록 필요); 원래 Fixture `LL-1`은 iPhone 12 깨끗한 설치로 기기에서 사라졌다 |
+| 8-8 | Unresolved Unavailable Clip이 있으면 Full Preview Block, Healthy Clip은 재생 | 검증 완료 | iPhone 14 Pro P10(Debug, Test Clip 하나의 Media만 범위 제거): `클립을 사용할 수 없어요` / `파일을 찾을 수 없어요`, Replace 제시, 전체 재생 Block 안내, Healthy Clip 단독 재생 | 없음 |
+| — | Audio Sync, Timeline 동기화, 무음 스위치, Background · 중단 일시정지, Reorder 시 재생 멈춤, Centered Tracking | 검증 완료 | iPhone 12(2026-12-15 / 16, 위) | 없음 |
+| — | 진입 지연 관찰 O1(소유자, 2026-12-20) | 미해결(관찰, 결함 판정 없음) | iPhone 14 Pro Release `0e15e8e` 38 Clip: 처음 진입 시 Editor 표시 약 1.12초, 첫 그림 1.81–1.91초, 같은 실행의 재진입은 첫 표본(약 0.75초) 이내; iPhone 12 Release 5 Clip: 처음 진입도 첫 표본(약 0.87–0.90초) 이내 — 기기 · Project 크기 · Media가 달라 비교는 서술용 | Clip 수 가설은 검증하지 않음; 판정과 측정 범위는 소유자 결정 |
+| — | Undo 기록이 Editor를 떠나면 끝남(P6 발견) | 해당 없음(요구대로) | ADR-038 · PRODUCT · FEATURES의 Session 범위 Undo 규칙과 일치 | 없음 |
+| — | 수동 VoiceOver | 예외 승인 | ADR-054 | 없음 |
+| — | Dynamic Type · Reduce Motion 기기 확인 | 미해결 | Phase 6 6-5와 같음 | 범위 결정 |
+| — | 저장 데이터를 바꾸는 확인의 기기 배정 | 예외 승인 | 위 "기기 배정 예외(2026-12-20)" | 없음 |
+| — | "Audio Fade / Audio Crossfade 없음" 문구(Implementation Task 9, Acceptance Criteria, Phase 9 Integration Test) | 미해결(문서 충돌 확인) | ADR-057은 배경음악의 Project 단위 Fade-in · Fade-out과 반복 2초 Crossfade를 승인했다; 이 Phase의 문구는 Clip 경계를 말하지만 배경음악과의 관계를 적지 않았고 Phase 9 Integration Test 문구는 범위가 없다 | 문구 범위(Clip 경계 자동 Transition에 한정, 배경음악 Fade는 ADR-057)를 소유자가 확인한 뒤 동기화 — 이 대조에서 바꾸지 않는다 |
+
+소유자 결정이 필요한 것:
+
+1. 8-1: iPhone 12에서 Composition Preparation · First Usable Playback Readiness를 측정할지(여행 Project 재생만, Debug Trace는 설치 승인 필요) 또는 소유자 관찰("매우 빨리")과 현재 수치로 받아들이고 Phase 13에 넘길지; Individual Clip · Edited Project 측정의 처리.
+2. 8-2: 전면 촬영 확인의 실행 시점(iPhone 14 Pro, 기기를 세운 상태).
+3. 8-4: Preview 중 Project Delete 부분을 6-4 세션에서 함께 확인할지.
+4. 8-5: 소유자 관찰 긍정 항목의 종료 확인.
+5. 8-7: iPhone 14 Pro에서 30 → 24 fps 경계의 시각 판정.
+6. O1 진입 지연을 V1에서 어떻게 다룰지(관찰 유지 / 측정 / Phase 13).
+7. "Audio Fade / Audio Crossfade 없음" 문구의 범위 확인.
+8. Phase 8 종료 또는 남는 항목의 Exception and Replanning 기록 — 이 대조는 종료를 판정하지 않는다; Phase 9 진입은 Phase 6–8 Exit 충족 또는 그 기록이 필요하다.
 
 ### Preview Baseline Measurement Evidence
 
