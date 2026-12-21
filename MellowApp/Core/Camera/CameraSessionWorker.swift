@@ -62,7 +62,7 @@ final class CameraSessionWorker: @unchecked Sendable {
     }
 
     func observe(_ callback: @escaping @Sendable (CameraSessionState) -> Void) {
-        queue.async {
+        queue.async { [self] in
             self.publish = callback
             let center = NotificationCenter.default
             self.observers = [
