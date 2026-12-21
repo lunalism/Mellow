@@ -55,7 +55,8 @@ final class TrimPreviewController: PreviewPlaybackEngineDelegate {
     /// same Clip with only a new framing draft (Phase 7 Framing) rebuilds in place and keeps the playhead.
     func load(clip: VlogClip, orientation: ProjectOrientation, editableEnd: MediaTime, draft: ClipTrimSelection) {
         let request = PreviewCompositionRequest(projectID: clip.projectID, orientation: orientation,
-                                                clips: [PreviewSourceClip(clip: clip, rangeStart: .zero, rangeDuration: editableEnd)])
+                                                clips: [PreviewSourceClip(clip: clip, rangeStart: .zero, rangeDuration: editableEnd)],
+                                                fadesAtProjectEnd: false)
         selection = Self.range(draft)
         clipVolume = clip.audioVolume
         guard request != self.request else { return }

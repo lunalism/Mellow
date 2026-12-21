@@ -766,6 +766,7 @@ Preview에서는 다음 요소를 반영한다.
 Full Vlog Preview와 Export는 동일한 Composition Semantics를 사용하며 Clip order, Trim, Framing, Transform, Orientation, Mirroring, SDR 및 Audio의 의미가 달라지지 않아야 한다.
 
 Clip 사이에는 MVP에서 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 적용하지 않고 현재 Clip Order를 직접 이어서 사용한다.
+(2026-12-21, ADR-057 Revision 3: Clip 경계에는 여전히 Audio Fade가 없고, 원본 소리는 Project 전체 끝에서만 `min(0.3초, Project 길이 ÷ 3)` 동안 한 번 Fade-out한다.)
 
 0 Clip Project 또는 Unresolved Unavailable Clip이 있는 Project에서는 Full Vlog Preview를 제공하지 않으며 문제 Clip을 조용히 생략한 완성본처럼 재생하지 않는다.
 

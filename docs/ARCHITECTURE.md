@@ -1217,6 +1217,7 @@ Preview와 Export는 동일한 Canonical Composition Semantics를 사용한다.
 동일한 Logical Project State에서 Clip Order, Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, SDR Interpretation과 Audio Inclusion이 가능한 한 일치해야 하며 HDR Source라는 이유로 Preview는 HDR이고 Export는 SDR인 이중 기본 Pipeline을 두지 않는다.
 
 MVP Full Project Sequence는 현재 Clip Order를 Direct Concatenation Semantics로 연결하며 Clip Boundary에 Fade, Dissolve, Crossfade, Audio Fade 또는 Audio Crossfade를 자동 삽입하지 않는다.
+(2026-12-21, ADR-057 Revision 3: Clip 경계에는 여전히 Audio Fade가 없고, 원본 소리는 Project 전체 끝에서만 `min(0.3초, Project 길이 ÷ 3)` 동안 한 번 Fade-out한다.)
 
 Individual Clip Preview, Full Vlog Preview와 Export는 Raw AVAsset 또는 Raw Working Media를 Editing State 없이 직접 재생하는 별도 기본 경로를 두지 않는다.
 
@@ -2697,6 +2698,7 @@ Individual Clip Preview, Full Vlog Preview와 Export는 SDR을 기준으로 가�
 Individual Clip Preview는 같은 Rule을 대상 Clip에 적용하며 Raw Asset Preview를 기본 경로로 사용하지 않는다.
 
 MVP Composition은 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않고 Full Project Sequence는 현재 Clip Order를 직접 연결한다.
+(2026-12-21, ADR-057 Revision 3: 예외는 원본 소리의 Project 전체 끝 Fade-out 한 번뿐이며 Clip 경계에는 Audio Fade가 없다.)
 
 ### Local-first
 
@@ -2749,6 +2751,7 @@ Threshold와 Project Shape는 실제 iPhone 12 Baseline Measurement, 승인된 M
 - Domain: `AudioVolume`(0–100 정수, `gain` = (v ÷ 100)²), `ProjectMusic`(Catalog 식별자 + 음량); `VlogClip.audioVolume`(기본 100), `VlogProject.music`(Optional), `VlogProject.setAudio(clipVolumes:music:changedAt:)`.
 - Persistence: `PersistedVlogClip.audioVolume`(Optional; 100은 `nil`로 저장), `PersistedVlogProject.musicTrackID` + `musicVolume`(Optional 쌍; 반쪽 쌍 · 범위 밖은 Invalid Metadata). Lightweight Migration이며 값이 바뀔 때만 대입하므로 열기만으로 Row를 다시 쓰지 않는다. 새 값이 저장된 저장소를 이전 Build로 여는 Downgrade는 지원하지 않는다(기존 Schema 추가와 같음).
 - 순수 계획: `MusicTimeline`(Fade · 반복 배치 · Crossfade · 두 Layer의 Gain Ramp, 변하는 구간은 50 ms 이하 조각)과 `ProjectAudioMixPlan`(Clip 상수 구간 Gain, Headroom 배율)은 Project 길이 · Clip 구간 · 음량 · Peak만으로 계산하고 아무것도 저장하지 않는다 — Preview와 Phase 9 Export가 같은 정의를 쓴다.
+- (2026-12-21, ADR-057 Revision 3) `SourceEndFade`가 원본 소리의 Project 끝 Fade(`min(0.3초, Project 길이 ÷ 3)`, 선형, Clip 경계와 50 ms 이하로 나눈 조각)를 정의하고 `ProjectAudioMixPlan.clipRamps`가 Clip 상수 구간과 곱한 원본 소리 곡선을 갖는다; `PreviewLiveAudio`는 같은 분할의 단위 Gain 곡선을 원본 소리 Track에 고정으로 넣고 Clip 음량은 Tap이 맡는다. Trim Preview와 선택 Clip만 재생하는 Preview는 `PreviewCompositionRequest.fadesAtProjectEnd = false`로 Fade를 적용하지 않는다. AVFoundation에 넘길 때 다른 값으로 바로 이어지는 Ramp는 48 kHz 한 Tick 뒤에서 시작한다(`PreviewAudioLayout.setRamps`, ADR-057 Revision 3의 측정).
 - Composition: `VideoCompositionBuilder`가 Clip 원본 소리 Track과 음악 두 Layer Track을 만들고(`BundledMusicResolving`으로 App Bundle의 `BundledMusic/<id>.m4a`를 읽기 전용으로 사용, Project Media로 복사하지 않음), `ProjectAudioComposition`이 음량에서 `AVAudioMix`를 만든다. 음악이 없거나 읽을 수 없으면 음악 Track 없이 만든다.
 - Clip Peak: `ClipAudioPeakCache`(actor)가 Committed Clip 파일의 표본 Peak를 Main Actor 밖에서 한 번 읽어 경로별로 Cache한다; 음악 Peak는 Catalog 값.
 - Preview: Composition을 불러올 때 `PreviewLiveAudio`가 Mix 하나(고정 곡선 + Track마다 유지되는 Tap)를 설치하고, `EditorPreviewController.setAudioLevels`는 절대 Gain을 `LiveGainProcessor`로 보낸다(Mix 교체 · Composition 재구성 없음; Tap이 없을 때만 40 ms 병합 Mix 교체). `LiveGainProcessor`는 Clip 경계를 시간으로 미리 갖고 구간 단위로 vDSP 곱셈과 15 ms 선형 Glide를 하며, 실시간 Thread에서 할당 · 대기하는 Lock · Log가 없다(목표값은 Try-lock으로 받음). `setLoopClip`이 한 Clip 구간 반복을 맡는다. Trim Preview는 그 Clip의 음량을 Build 때 한 번 적용한다.

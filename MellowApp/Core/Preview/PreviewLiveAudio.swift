@@ -9,7 +9,8 @@ import MediaToolbox
 /// Measured on iPhone 12 (2026-12-18): replacing `AVPlayerItem.audioMix` during playback with a mix whose levels
 /// differ makes the audible output crackle, stutter and sound muffled (smooth ramps inside the replacement did not
 /// help; replacing with an identical mix was clean). So a built composition gets ONE mix, installed when it loads: the
-/// fixed timeline envelopes (music fades, repetitions, crossfades at unit gain; the original-sound track unscaled)
+/// fixed timeline envelopes (music fades, repetitions, crossfades at unit gain; the original-sound track's Project end
+/// fade at unit gain, ADR-057 Revision 3)
 /// plus a persistent audio processing tap per audio track. Volume changes are absolute gains sent to the taps, which
 /// glide to them; nothing is replaced while a slider moves. Settled, envelope × tap gain equals the committed mix of the
 /// same levels (`ProjectAudioMixPlan`, shared with the future Export).
@@ -32,6 +33,8 @@ final class PreviewLiveAudio {
             let clip = AVMutableAudioMixInputParameters()
             clip.trackID = clipTrackID
             clip.audioTapProcessor = tap
+            // ADR-057 Revision 3: the fixed end-fade envelope at unit gain (the tap carries each Clip's level).
+            PreviewAudioLayout.setRamps(Self.clipEnvelope(layout: layout), on: clip)
             parameters.append(clip)
             clipGain = processor
         }
@@ -62,6 +65,15 @@ final class PreviewLiveAudio {
         self.mix = mix
         self.clipGain = clipGain
         self.musicGains = musicGains
+    }
+
+    /// The fixed original-sound envelope: the Project end fade (ADR-057 Revision 3) at unit gain, split exactly like
+    /// the committed `ProjectAudioMixPlan.clipRamps`; all 1 when the timeline is not a whole Project.
+    nonisolated static func clipEnvelope(layout: PreviewAudioLayout) -> [AudioGainRamp] {
+        let spans = layout.segments.map { (start: $0.start, end: $0.start + $0.duration) }
+        guard layout.fadesAtProjectEnd else { return [] }
+        let fade = SourceEndFade(projectDuration: spans.map(\.end).max() ?? 0)
+        return fade.ramps(spans: spans, gains: Array(repeating: 1, count: spans.count))
     }
 
     /// The fixed music envelope of `layer` (fades, repetitions, crossfades) at unit gain.

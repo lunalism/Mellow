@@ -156,7 +156,11 @@ final class ProjectAudioMixPlanTests: XCTestCase {
 
     func testWithoutMusicNothingIsAttenuated() {
         let unity = ProjectAudioMixPlan.make(segments: segments(peakA: 0.99, peakB: 0.99), clipVolumes: [:], music: nil)
-        XCTAssertTrue(unity.isUnity)
+        XCTAssertFalse(unity.isUnity, "ADR-057 Revision 3: a whole Project's original sound always fades out at the end")
+        XCTAssertEqual(unity.clipLevel(at: 6.5), 1, "but nothing is attenuated before the end fade")
+        let notProject = ProjectAudioMixPlan.make(segments: segments(peakA: 0.99, peakB: 0.99), clipVolumes: [:], music: nil, endFade: false)
+        XCTAssertTrue(notProject.isUnity, "a timeline that is not the Project (Trim) at 100 % stays unprocessed")
+        XCTAssertNil(notProject.endFade)
         XCTAssertEqual(unity.headroom, 1)
         XCTAssertEqual(unity.clipSteps.map(\.gain), [1, 1])
         XCTAssertEqual(unity.clipSteps.map(\.time), [0, 3])
@@ -192,6 +196,139 @@ final class ProjectAudioMixPlanTests: XCTestCase {
                                                music: .init(timeline: timeline, volume: 100, peak: 0.65))
         XCTAssertEqual(lowered.headroom, 1, "0.25 × 0.9 and 0.3 both leave room for 0.65")
     }
+    // MARK: Project end fade of the original sound (ADR-057 Revision 3)
+
+    /// Segments of the given durations, back to back, with fresh Clip IDs.
+    private func backToBack(_ durations: [Double]) -> [ProjectAudioMixPlan.Segment] {
+        var start = 0.0
+        return durations.map { duration in
+            defer { start += duration }
+            return ProjectAudioMixPlan.Segment(clipID: UUID(), start: start, duration: duration, peak: 0.5)
+        }
+    }
+
+    private func changing(_ ramps: [AudioGainRamp]) -> [AudioGainRamp] { ramps.filter { $0.from != $0.to } }
+
+    func testEndFadeLengthIsAtMostThreeTenthsAndAThirdOfTheProject() {
+        XCTAssertEqual(SourceEndFade(projectDuration: 7).duration, 0.3, accuracy: 1e-12, "long Project")
+        XCTAssertEqual(SourceEndFade(projectDuration: 7).start, 6.7, accuracy: 1e-12)
+        XCTAssertEqual(SourceEndFade(projectDuration: 0.9).duration, 0.3, accuracy: 1e-12, "0.9 s: exactly a third")
+        XCTAssertEqual(SourceEndFade(projectDuration: 0.2).duration, 0.2 / 3, accuracy: 1e-12, "0.2 s: a third")
+        XCTAssertEqual(SourceEndFade(projectDuration: 0).duration, 0)
+        XCTAssertEqual(SourceEndFade(projectDuration: .nan).duration, 0)
+        let fade = SourceEndFade(projectDuration: 7)
+        XCTAssertEqual(fade.factor(at: 6.7), 1)
+        XCTAssertEqual(fade.factor(at: 6.85), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(fade.factor(at: 7), 0)
+    }
+
+    func testOnlyTheProjectEndChangesInPiecesOfAtMost50ms() {
+        let plan = ProjectAudioMixPlan.make(segments: backToBack([3, 4]), clipVolumes: [:], music: nil)
+        let ramps = plan.clipRamps
+        XCTAssertEqual(ramps.first?.start, 0)
+        XCTAssertEqual(try XCTUnwrap(ramps.last).end, 7, accuracy: 1e-12)
+        for (a, b) in zip(ramps, ramps.dropFirst()) { XCTAssertEqual(a.end, b.start, accuracy: 1e-12, "contiguous") }
+        // Before the window: exactly one constant unit ramp per Clip, no fade-in and nothing at the cut at 3 s.
+        let before = ramps.filter { $0.end <= 6.7 + 1e-9 }
+        XCTAssertEqual(before.map(\.start), [0, 3])
+        XCTAssertEqual(before.last?.end ?? 0, 6.7, accuracy: 1e-9)
+        XCTAssertTrue(before.allSatisfy { $0.from == 1 && $0.to == 1 })
+        let fade = changing(ramps)
+        XCTAssertEqual(fade.count, 6, "0.3 s in 50 ms pieces")
+        XCTAssertEqual(fade.first?.start ?? 0, 6.7, accuracy: 1e-9)
+        XCTAssertTrue(fade.allSatisfy { $0.end - $0.start <= MusicTimeline.maxChangingRamp + 1e-9 })
+        XCTAssertEqual(fade.first?.from, 1)
+        XCTAssertEqual(fade.last?.to, 0)
+        for t in stride(from: 6.7, through: 7, by: 0.01) {
+            XCTAssertEqual(Double(plan.clipLevel(at: t)), (7 - t) / 0.3, accuracy: 1e-5, "linear at \(t)")
+        }
+        XCTAssertNotNil(plan.endFade)
+    }
+
+    /// A final Clip shorter than the window (trim minimum 0.1 s): the window reaches into the previous Clips and the
+    /// envelope is continuous across every cut inside it; each Clip keeps its own level as the factor's multiplier.
+    func testAShortFinalClipExtendsTheWindowWithAContinuousEnvelope() {
+        let segments = backToBack([4.7, 0.1, 0.1, 0.1])
+        let plan = ProjectAudioMixPlan.make(segments: segments, clipVolumes: [:], music: nil)
+        XCTAssertEqual(plan.endFade?.duration ?? 0, 0.3, accuracy: 1e-12)
+        for cut in [4.8, 4.9] {
+            let left = plan.clipRamps.first { abs($0.end - cut) < 1e-9 }
+            let right = plan.clipRamps.first { abs($0.start - cut) < 1e-9 }
+            XCTAssertEqual(try XCTUnwrap(left).to, try XCTUnwrap(right).from, accuracy: 1e-6, "continuous at \(cut)")
+        }
+        XCTAssertTrue(changing(plan.clipRamps).allSatisfy { $0.end - $0.start <= MusicTimeline.maxChangingRamp + 1e-9 })
+        XCTAssertEqual(changing(plan.clipRamps).first?.start ?? 0, 4.7, accuracy: 1e-9, "the window starts inside the first Clip's end")
+
+        // 100 % then a 40 % 0.2 s final Clip: the fade factor is continuous, the Clip level steps as it always does.
+        let pair = backToBack([2, 0.2])
+        let mixed = ProjectAudioMixPlan.make(segments: pair, clipVolumes: [pair[1].clipID: 40], music: nil)
+        XCTAssertEqual(mixed.endFade?.duration ?? 0, 0.3, accuracy: 1e-12)
+        let before = mixed.clipLevel(at: 2 - 1e-7), after = mixed.clipLevel(at: 2)
+        XCTAssertEqual(before, 2.0 / 3, accuracy: 1e-4)
+        XCTAssertEqual(after / 0.16, before, accuracy: 1e-4, "same fade factor on both sides of the cut")
+        XCTAssertEqual(mixed.clipLevel(at: 2.2), 0)
+
+        // A 0.2 s Project: F = 0.2 / 3, still linear to 0.
+        let tiny = ProjectAudioMixPlan.make(segments: backToBack([0.2]), clipVolumes: [:], music: nil)
+        XCTAssertEqual(tiny.clipLevel(at: 0.2 - 0.1 / 3), 0.5, accuracy: 1e-4)
+        XCTAssertEqual(changing(tiny.clipRamps).count, 2)
+    }
+
+    func testSilentOrZeroFinalClipAndNoClipsChangeNothing() {
+        let pair = backToBack([2, 1])
+        let zero = ProjectAudioMixPlan.make(segments: pair, clipVolumes: [pair[1].clipID: 0], music: nil)
+        let last = zero.clipRamps.filter { $0.start >= 2 - 1e-9 }
+        XCTAssertFalse(last.isEmpty)
+        XCTAssertTrue(last.allSatisfy { $0.from == 0 && $0.to == 0 }, "0 % stays silence")
+        let empty = ProjectAudioMixPlan.make(segments: [], clipVolumes: [:], music: nil)
+        XCTAssertTrue(empty.clipRamps.isEmpty, "no Clip audio: nothing added")
+        XCTAssertTrue(empty.isUnity)
+    }
+
+    /// The live preview's fixed unit envelope × each Clip's tap gain equals the committed plan, ramp for ramp and at
+    /// sampled times, with and without music headroom.
+    func testLiveEndEnvelopeTimesTapGainEqualsThePlan() {
+        for durations in [[3.0, 4.0], [4.7, 0.1, 0.1, 0.1], [0.2], [2, 0.2]] {
+            let segments = backToBack(durations)
+            let project = durations.reduce(0, +)
+            for music in [nil, MusicTimeline(projectDuration: project, trackDuration: 30)] {
+                let layout = PreviewAudioLayout(clipTrackID: 1, musicTrackIDs: music == nil ? [] : [2], segments: segments,
+                                                clipsWithoutAudio: [], musicTrackID: music == nil ? nil : "x", musicTimeline: music,
+                                                musicPeak: 0.9, isMusicUnavailable: false)
+                let levels = PreviewAudioLevels(clipVolumes: Dictionary([(segments[0].clipID, 70), (segments.last!.clipID, 40)]) { _, last in last },
+                                                musicVolume: 100)
+                let plan = layout.plan(levels: levels)
+                let envelope = PreviewLiveAudio.clipEnvelope(layout: layout)
+                let taps = PreviewLiveAudio.tapGains(layout: layout, levels: levels).clips
+                XCTAssertEqual(envelope.count, plan.clipRamps.count, "\(durations)")
+                for (unit, ramp) in zip(envelope, plan.clipRamps) {
+                    XCTAssertEqual(unit.start, ramp.start)
+                    XCTAssertEqual(unit.end, ramp.end)
+                    let index = segments.lastIndex { $0.start <= (ramp.start + ramp.end) / 2 }!
+                    XCTAssertEqual(unit.from * taps[index], ramp.from, accuracy: 1e-6)
+                    XCTAssertEqual(unit.to * taps[index], ramp.to, accuracy: 1e-6)
+                }
+                for step in 0...200 {
+                    let t = project * Double(step) / 200
+                    let index = segments.lastIndex { $0.start <= t }!
+                    let unit = envelope.last { t >= $0.start && t <= $0.end }!
+                    let span = unit.end - unit.start
+                    let factor = unit.from + (unit.to - unit.from) * Float(span > 0 ? (t - unit.start) / span : 0)
+                    XCTAssertEqual(factor * taps[index], plan.clipLevel(at: t), accuracy: 1e-5, "\(durations) t = \(t)")
+                }
+            }
+        }
+    }
+
+    func testTheTrimTimelineHasNoEndEnvelope() {
+        let layout = PreviewAudioLayout(clipTrackID: 1, musicTrackIDs: [], segments: backToBack([2]), clipsWithoutAudio: [],
+                                        musicTrackID: nil, musicTimeline: nil, musicPeak: 0, isMusicUnavailable: false,
+                                        fadesAtProjectEnd: false)
+        XCTAssertTrue(PreviewLiveAudio.clipEnvelope(layout: layout).isEmpty)
+        XCTAssertNil(layout.audioMix(levels: .unity), "100 % on the Trim screen: unprocessed")
+        XCTAssertEqual(layout.plan(levels: .unity).clipLevel(at: 1.99), 1)
+    }
+
 }
 
 // MARK: - Persistence
@@ -673,8 +810,9 @@ final class ProjectAudioRenderTests: XCTestCase {
         for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
         let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
         let built = try await builder().build(request(clips))
-        XCTAssertNil(built.audioMix(levels: .unity), "no music and every Clip at 100 %: no mix at all, as before")
-        XCTAssertNil(built.audioMix(levels: PreviewAudioLevels(clips: clips, music: nil)))
+        // ADR-057 Revision 3: even with no music and every Clip at 100 % the Project's end fade needs a mix.
+        XCTAssertNotNil(built.audioMix(levels: .unity))
+        XCTAssertNotNil(built.audioMix(levels: PreviewAudioLevels(clips: clips, music: nil)))
         let levels = PreviewAudioLevels(clipVolumes: [clips[0].id: 100, clips[1].id: 40, clips[2].id: 0])
         let mix = try XCTUnwrap(built.audioMix(levels: levels))
         let reference = try await render(built, mix: nil)
@@ -928,6 +1066,30 @@ final class EditorPreviewAudioTests: XCTestCase {
         controller.setLoopClip(nil)
         XCTAssertEqual(engine.playbackEnds.last, .some(nil), "repeat off: plays on through the Project")
     }
+
+    /// ADR-057 Revision 3: repeating the final Clip keeps its timing and the one installed mix; the fixed end fade is
+    /// part of that Clip's span, so every repetition hears it, exactly as playing through does.
+    func testRepeatingTheFinalClipKeepsItsTimingAndTheOneMixWithTheEndFade() async throws {
+        await builder.setWithAudio(true)
+        let clips = [try clip(0, duration600: 600), try clip(1, duration600: 900)]
+        await ready(clips)
+        let live = try XCTUnwrap(controller.liveAudio)
+        controller.setLoopClip(clips[1].id)
+        XCTAssertEqual(engine.playbackEnds.last, t(1500), "the final Clip's own end, which is the Project end")
+        XCTAssertEqual(engine.seeks.last, t(600))
+        while engine.pendingSeekCount > 0 { engine.completeSeek() }
+        controller.play()
+        controller.engineDidPlayToEnd()
+        XCTAssertEqual(engine.seeks.last, t(600), "back to the start of the final Clip, unchanged")
+        XCTAssertTrue(controller.isPlaying)
+        XCTAssertEqual(engine.audioMixes.count, 1, "the loop never replaces the mix")
+        XCTAssertTrue(engine.audioMixes.last.flatMap { $0 } === live.mix)
+        let requests = await builder.requests
+        let layout = ControlledPreviewBuilder.make(try XCTUnwrap(requests.last), withAudio: true).audio
+        let fade = PreviewLiveAudio.clipEnvelope(layout: layout).filter { $0.from != $0.to }
+        XCTAssertEqual(fade.first?.start ?? 0, 2.2, accuracy: 1e-9, "the last 0.3 s of the repeated Clip")
+        XCTAssertEqual(fade.last?.end ?? 0, 2.5, accuracy: 1e-9)
+    }
 }
 
 // MARK: - Live taps rendered by AVFoundation
@@ -971,6 +1133,38 @@ extension ProjectAudioRenderTests {
         }
     }
 
+    /// ADR-057 Revision 3: the live mix (fixed unit end envelope × per-Clip taps) renders the committed end fade,
+    /// with Clip level steps before it, after a level change, and after a seek into the window. Without music: a
+    /// fading tone over another tone has a phase-dependent RMS, so the end fade is compared on the Clip sound alone.
+    /// Measured (Simulator, 2026-12-21): with Clip level steps on the track, the committed mix's fade renders about
+    /// 2 ms earlier than the live one (0.0013 RMS at 5.95 s on a 0.17 tone, 1/150 of the 0.3 s fade); with no steps
+    /// they are identical. The window tolerance therefore allows 3 ms of timing (0.0018 at this fade slope).
+    @MainActor func testLiveTapsRenderTheCommittedEndFade() async throws {
+        for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
+        let built = try await builder().build(request(clips))
+        let committed = PreviewAudioLevels(clipVolumes: [clips[0].id: 0, clips[1].id: 40, clips[2].id: 100])
+        let live = try XCTUnwrap(PreviewLiveAudio(layout: built.audio, levels: committed))
+        let times = [1.0, 3.0, 5.0, 5.6, 5.75, 5.8, 5.85, 5.9, 5.95]
+        let reference = try await render(built, mix: built.audioMix(levels: committed))
+        let tapped = try await render(built, mix: live.mix)
+        let timing = { (t: Double) in t > 5.7 ? 0.0018 : 2e-4 }
+        for t in times {
+            XCTAssertEqual(rms(tapped, at: t), rms(reference, at: t), accuracy: 0.02 * rms(reference, at: t) + timing(t), "t = \(t)")
+        }
+        let quieter = PreviewAudioLevels(clipVolumes: [clips[0].id: 100, clips[1].id: 40, clips[2].id: 40])
+        live.apply(quieter)
+        let expected = try await render(built, mix: built.audioMix(levels: quieter))
+        let rendered = try await render(built, mix: live.mix)
+        for t in times {
+            XCTAssertEqual(rms(rendered, at: t), rms(expected, at: t), accuracy: 0.02 * rms(expected, at: t) + timing(t), "40 % t = \(t)")
+        }
+        let seeked = try await render(built, mix: live.mix, from: 5.75)
+        for t in [5.8, 5.85, 5.9] {
+            XCTAssertEqual(rms(seeked, at: t, origin: 5.75), rms(expected, at: t), accuracy: 0.02 * rms(expected, at: t) + timing(t), "seek → \(t)")
+        }
+    }
+
     /// The taps shift nothing in time (audio / video synchronization).
     @MainActor func testLiveTapsAddNoTimeOffset() async throws {
         for name in ["a", "b"] { try await media(name, seconds: 2, audio: true) }
@@ -1007,5 +1201,121 @@ extension ProjectAudioRenderTests {
         }
         try file.write(from: buffer)
         return url
+    }
+}
+
+// MARK: - Project end fade of the original sound, rendered (ADR-057 Revision 3)
+
+extension ProjectAudioRenderTests {
+    private func trimmedClip(_ name: String, sourceSeconds: Int64, trim600: Int64, order: Int) throws -> VlogClip {
+        try VlogClip(projectID: projectID, sourceKind: .imported, mediaRelativePath: try RelativeMediaPath("Media/\(name).mov"),
+                     sourceDuration: try MediaTime(value: sourceSeconds * 600, timescale: 600),
+                     trimDuration: try MediaTime(value: trim600, timescale: 600), sortOrder: order)
+    }
+
+    /// Over the left channel in `t ± half`: the measured level ratio mixed / reference, and the one `gain` predicts
+    /// (weighted by the reference's own energy, so a short window on a changing gain is judged exactly).
+    private func ratio(_ mixed: [Float], _ reference: [Float], at t: Double, half: Double = 0.01, origin: Double = 0,
+                       gain: (Double) -> Double) -> (measured: Double, expected: Double) {
+        let rate = 48_000.0
+        let lower = max(0, Int((t - half) * rate)), upper = min(reference.count / 2, Int((t + half) * rate))
+        var reference2 = 0.0, mixed2 = 0.0, expected2 = 0.0
+        for frame in lower..<upper {
+            let r = Double(reference[frame * 2])
+            let m = Double(mixed[(frame - Int(origin * rate)) * 2])
+            let g = gain(Double(frame) / rate)
+            reference2 += r * r; mixed2 += m * m; expected2 += g * g * r * r
+        }
+        guard reference2 > 0 else { return (0, 0) }
+        return ((mixed2 / reference2).squareRoot(), (expected2 / reference2).squareRoot())
+    }
+
+    private func assertFollowsPlan(_ mixed: [Float], _ reference: [Float], plan: ProjectAudioMixPlan, at times: [Double],
+                                   origin: Double = 0, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        for t in times {
+            let (measured, expected) = ratio(mixed, reference, at: t, origin: origin) { Double(plan.clipLevel(at: $0)) }
+            XCTAssertEqual(measured, expected, accuracy: 0.02 * expected + 0.002, "\(label) t = \(t)", file: file, line: line)
+        }
+    }
+
+    func testOriginalSoundFadesOnlyAtTheProjectEnd() async throws {
+        for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
+        let built = try await builder().build(request(clips))
+        let plan = built.audio.plan(levels: .unity)
+        XCTAssertEqual(plan.endFade?.start ?? 0, 5.7, accuracy: 1e-9)
+        let reference = try await render(built, mix: nil)
+        let mixed = try await render(built, mix: built.audioMix(levels: .unity))
+        XCTAssertEqual(mixed.count, reference.count, "nothing added or cut")
+        // Unchanged up to the window and at every Clip boundary: no fade-in, no dip at a cut.
+        for t in [0.3, 1.0, 1.98, 2.0, 2.02, 3.0, 3.98, 4.0, 4.02, 5.0, 5.6, 5.68] {
+            XCTAssertEqual(ratio(mixed, reference, at: t) { _ in 1 }.measured, 1, accuracy: 0.02, "t = \(t)")
+        }
+        // A linear fall inside the window, to about silence at the end.
+        assertFollowsPlan(mixed, reference, plan: plan, at: [5.72, 5.75, 5.8, 5.85, 5.9, 5.95, 5.98], "play-through")
+        let steady = rms(reference, at: 5)
+        let tail = Array(mixed.suffix(96 * 2))
+        XCTAssertLessThan(tail.reduce(0) { max($0, abs($1)) }, Float(0.01 * steady * 2.squareRoot()), "the last 2 ms are about silence")
+        // Seeking into the window hears what playing through hears.
+        let seeked = try await render(built, mix: built.audioMix(levels: .unity), from: 5.75)
+        assertFollowsPlan(seeked, reference, plan: plan, at: [5.78, 5.8, 5.85, 5.9, 5.95], origin: 5.75, "seek 5.75")
+    }
+
+    func testAQuietFinalClipFadesFromItsOwnLevel() async throws {
+        for name in ["a", "b", "c"] { try await media(name, seconds: 2, audio: true) }
+        let clips = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1), try clip("c", seconds: 2, order: 2)]
+        let built = try await builder().build(request(clips))
+        let levels = PreviewAudioLevels(clipVolumes: [clips[2].id: 40])
+        let plan = built.audio.plan(levels: levels)
+        XCTAssertEqual(plan.clipLevel(at: 5.7), 0.16, accuracy: 1e-6, "the fade starts from 40 % = 0.16")
+        let reference = try await render(built, mix: nil)
+        let mixed = try await render(built, mix: built.audioMix(levels: levels))
+        XCTAssertEqual(ratio(mixed, reference, at: 3) { _ in 1 }.measured, 1, accuracy: 0.02)
+        XCTAssertEqual(ratio(mixed, reference, at: 5) { _ in 1 }.measured, 0.16, accuracy: 0.005)
+        XCTAssertEqual(ratio(mixed, reference, at: 5.68) { _ in 1 }.measured, 0.16, accuracy: 0.005)
+        assertFollowsPlan(mixed, reference, plan: plan, at: [5.72, 5.8, 5.85, 5.9, 5.95], "40 %")
+    }
+
+    func testASilentOrMutedFinalClipStaysSilentAndPlays() async throws {
+        try await media("a", seconds: 2, audio: true)
+        try await media("b", seconds: 2, audio: false)
+        let silentLast = [try clip("a", seconds: 2, order: 0), try clip("b", seconds: 2, order: 1)]
+        let built = try await builder().build(request(silentLast))
+        XCTAssertEqual(built.audio.clipsWithoutAudio, [silentLast[1].id])
+        let reference = try await render(built, mix: nil)
+        let mixed = try await render(built, mix: built.audioMix(levels: .unity))
+        XCTAssertEqual(ratio(mixed, reference, at: 1) { _ in 1 }.measured, 1, accuracy: 0.02, "the audible Clip is untouched")
+        // The Clip track ends with the last audible Clip; whatever the reader returns after it is silence.
+        let firstAfter: Int = (2 * 48_000 + 4_800) * 2
+        let afterAudio: [Float] = mixed.count > firstAfter ? Array(mixed[firstAfter...]) : []
+        XCTAssertLessThan(peak(afterAudio), 1e-5, "the silent final Clip stays silent through its fade")
+
+        try await media("c", seconds: 2, audio: true)
+        let mutedLast = [try clip("a", seconds: 2, order: 0), try clip("c", seconds: 2, order: 1)]
+        let muted = try await builder().build(request(mutedLast))
+        let mutedMix = try await render(muted, mix: muted.audioMix(levels: PreviewAudioLevels(clipVolumes: [mutedLast[1].id: 0])))
+        XCTAssertLessThan(rms(mutedMix, at: 3.85), 1e-5, "0 % stays silence")
+        XCTAssertGreaterThan(rms(mutedMix, at: 1), 0.05)
+    }
+
+    /// A 0.2 s final Clip: the 0.3 s window reaches 0.1 s into the previous Clip, continuous across the cut.
+    func testAShortFinalClipFadesAcrossTheCut() async throws {
+        try await media("a", seconds: 2, audio: true)
+        try await media("b", seconds: 1, audio: true)
+        let clips = [try clip("a", seconds: 2, order: 0), try trimmedClip("b", sourceSeconds: 1, trim600: 120, order: 1)]
+        let built = try await builder().build(request(clips))
+        let plan = built.audio.plan(levels: .unity)
+        XCTAssertEqual(plan.endFade?.start ?? 0, 1.9, accuracy: 1e-9)
+        let reference = try await render(built, mix: nil)
+        let mixed = try await render(built, mix: built.audioMix(levels: .unity))
+        for t in [1.0, 1.5, 1.88] {
+            XCTAssertEqual(ratio(mixed, reference, at: t) { _ in 1 }.measured, 1, accuracy: 0.02, "t = \(t)")
+        }
+        assertFollowsPlan(mixed, reference, plan: plan, at: [1.92, 1.96, 1.985, 2.015, 2.05, 2.1, 2.15, 2.18], "0.2 s")
+        let left = ratio(mixed, reference, at: 1.995, half: 0.004) { _ in 1 }.measured
+        let right = ratio(mixed, reference, at: 2.005, half: 0.004) { _ in 1 }.measured
+        XCTAssertEqual(left, right, accuracy: 0.06, "no step at the cut (the factor moves 0.033 in 10 ms)")
+        let seeked = try await render(built, mix: built.audioMix(levels: .unity), from: 1.95)
+        assertFollowsPlan(seeked, reference, plan: plan, at: [1.97, 2.0, 2.05, 2.1, 2.15], origin: 1.95, "seek 1.95")
     }
 }

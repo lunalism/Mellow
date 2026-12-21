@@ -41,6 +41,9 @@ struct PreviewCompositionRequest: Hashable, Sendable {
     /// ADR-057: the bundled background music track laid under the whole timeline, or nil. Only the choice is part of
     /// the composition; the volumes are applied as an audio mix without rebuilding it.
     var musicTrackID: String? = nil
+    /// ADR-057 Revision 3: the timeline is a whole Project, so its original sound fades out at the end. False for a
+    /// single Clip shown on its own (the Trim screen, the blocked-mode selected Clip), which is not the Project end.
+    var fadesAtProjectEnd = true
 
     var mediaPaths: Set<RelativeMediaPath> { Set(clips.map(\.mediaRelativePath)) }
 }
@@ -86,7 +89,8 @@ struct PreviewPlan: Hashable, Sendable {
         guard let selectedClipID, let selected = clips.first(where: { $0.id == selectedClipID }), !isUnavailable(selected) else {
             return PreviewPlan(eligibility: .blocked, request: nil)
         }
-        let request = PreviewCompositionRequest(projectID: projectID, orientation: orientation, clips: [PreviewSourceClip(clip: selected)])
+        let request = PreviewCompositionRequest(projectID: projectID, orientation: orientation, clips: [PreviewSourceClip(clip: selected)],
+                                                fadesAtProjectEnd: false)
         return PreviewPlan(eligibility: .selectedClipOnly(selected.id), request: request)
     }
 }

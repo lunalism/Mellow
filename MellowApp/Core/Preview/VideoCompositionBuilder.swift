@@ -152,9 +152,10 @@ struct VideoCompositionBuilder: PreviewCompositionBuilding {
             videoTrack.insertEmptyTimeRange(CMTimeRange(start: videoEnd, end: timeline.duration))
         }
 
-        let audio = await layAudio(request: request, composition: composition, timeline: timeline,
+        var audio = await layAudio(request: request, composition: composition, timeline: timeline,
                                    clipTrackID: audioTrack?.trackID, clipAudio: clipAudio)
         if isStrict, audio.isMusicUnavailable { throw PreviewCompositionError.musicUnavailable }
+        audio.fadesAtProjectEnd = request.fadesAtProjectEnd
 
         let videoComposition = AVMutableVideoComposition()
         videoComposition.renderSize = canvas

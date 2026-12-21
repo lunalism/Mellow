@@ -36,17 +36,22 @@ struct PreviewAudioLayout: Sendable {
     let musicPeak: Float
     /// Music was requested but its resource is missing or unreadable: the preview plays without it.
     let isMusicUnavailable: Bool
+    /// The timeline is a whole Project, so the original sound fades out at its end (ADR-057 Revision 3); false for
+    /// the Trim screen and the blocked-mode single Clip.
+    var fadesAtProjectEnd = true
 
     static let empty = PreviewAudioLayout(clipTrackID: nil, musicTrackIDs: [], segments: [], clipsWithoutAudio: [],
                                           musicTrackID: nil, musicTimeline: nil, musicPeak: 0, isMusicUnavailable: false)
 
     func plan(levels: PreviewAudioLevels) -> ProjectAudioMixPlan {
         let music = musicTimeline.map { ProjectAudioMixPlan.Music(timeline: $0, volume: levels.musicVolume, peak: musicPeak) }
-        return ProjectAudioMixPlan.make(segments: segments, clipVolumes: levels.clipVolumes, music: music)
+        return ProjectAudioMixPlan.make(segments: segments, clipVolumes: levels.clipVolumes, music: music, endFade: fadesAtProjectEnd)
     }
 
-    /// The `AVAudioMix` for these levels, or nil when the mix is the unprocessed Clip audio (no music, every Clip at
-    /// 100 %): then nothing is applied at all, exactly as before ADR-057.
+    /// The `AVAudioMix` for these levels, or nil when the mix is the unprocessed Clip audio (no music, every Clip ramp
+    /// at unity). Since ADR-057 Revision 3 a whole Project with Clips always gets a mix — even with every Clip at 100 %
+    /// and no music — because its original sound fades out at the end; only a timeline that is not the Project
+    /// (`fadesAtProjectEnd == false`) at 100 % still plays unprocessed.
     func audioMix(levels: PreviewAudioLevels) -> AVAudioMix? {
         let plan = plan(levels: levels)
         guard !(plan.isUnity && musicTrackIDs.isEmpty) else { return nil }
@@ -54,12 +59,9 @@ struct PreviewAudioLayout: Sendable {
         if let clipTrackID {
             let clip = AVMutableAudioMixInputParameters()
             clip.trackID = clipTrackID
-            // Constant ramps, never `setVolume(_:at:)` steps (see `ProjectAudioMixPlan.ClipStep`).
-            for step in plan.clipSteps {
-                let start = Self.time(step.time), end = Self.time(step.end)
-                guard CMTimeCompare(end, start) > 0 else { continue }
-                clip.setVolumeRamp(fromStartVolume: step.gain, toEndVolume: step.gain, timeRange: CMTimeRange(start: start, end: end))
-            }
+            // Ramps, never `setVolume(_:at:)` steps (see `ProjectAudioMixPlan.ClipStep`): constant per Clip, then the end
+            // fade's short linear pieces.
+            Self.setRamps(plan.clipRamps, on: clip)
             parameters.append(clip)
         }
         for (layer, trackID) in musicTrackIDs.enumerated() {
@@ -67,11 +69,7 @@ struct PreviewAudioLayout: Sendable {
             music.trackID = trackID
             let ramps = layer < plan.musicRamps.count ? plan.musicRamps[layer] : []
             if ramps.isEmpty { music.setVolume(0, at: .zero) }
-            for ramp in ramps {
-                let start = Self.time(ramp.start), end = Self.time(ramp.end)
-                guard CMTimeCompare(end, start) > 0 else { continue }
-                music.setVolumeRamp(fromStartVolume: ramp.from, toEndVolume: ramp.to, timeRange: CMTimeRange(start: start, end: end))
-            }
+            Self.setRamps(ramps, on: music)
             parameters.append(music)
         }
         let mix = AVMutableAudioMix()
@@ -79,7 +77,28 @@ struct PreviewAudioLayout: Sendable {
         return mix.copy() as? AVAudioMix
     }
 
-    private static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48_000) }
+    static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48_000) }
+
+    /// Hands contiguous linear ramps to AVFoundation (committed mix and live envelopes alike).
+    ///
+    /// Measured (2026-12-21, offline render on the Simulator): when a ramp starts exactly where the previous one ends
+    /// but at a different level, and more ramps follow it, AVFoundation can ignore the new ramp's start level and
+    /// interpolate from the previous level instead (a 0.16 → 0.5 Clip cut followed by more ramps played 0.19, not 0.5,
+    /// 100 ms after the cut). Such a step therefore starts one 48 kHz tick (≈ 21 µs) after the previous ramp ends,
+    /// which renders as the exact step. Continuous joins (fades, crossfades, the end fade's pieces) are unchanged.
+    static func setRamps(_ ramps: [AudioGainRamp], on parameters: AVMutableAudioMixInputParameters) {
+        var previous: (end: CMTime, level: Float)?
+        for ramp in ramps {
+            var start = time(ramp.start)
+            let end = time(ramp.end)
+            if let previous, CMTimeCompare(previous.end, start) == 0, previous.level != ramp.from {
+                start = CMTimeAdd(start, CMTime(value: 1, timescale: 48_000))
+            }
+            guard CMTimeCompare(end, start) > 0 else { continue }
+            parameters.setVolumeRamp(fromStartVolume: ramp.from, toEndVolume: ramp.to, timeRange: CMTimeRange(start: start, end: end))
+            previous = (end, ramp.to)
+        }
+    }
 }
 
 /// Sample peak of a committed media file's audio (ADR-057 headroom bound). Committed working media never changes,
