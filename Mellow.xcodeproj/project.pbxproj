@@ -1034,7 +1034,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\n# ADR-057: bundled background music is prepared locally (Tools/prepare-bundled-music.sh) and is not in Git.\n# Copies LocalAssets/BundledMusic/*.m4a into the app when present; without them the build succeeds and the\n# picker shows the tracks as unavailable.\nsrc=\"${SRCROOT}/LocalAssets/BundledMusic\"\ndst=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/BundledMusic\"\nrm -rf \"${dst}\"\nif ls \"${src}\"/*.m4a >/dev/null 2>&1; then\n  mkdir -p \"${dst}\"\n  cp \"${src}\"/*.m4a \"${dst}/\"\nelse\n  echo \"warning: Bundled music assets are not prepared (run Tools/prepare-bundled-music.sh <masters>); building without them.\"\nfi\n";
+			shellScript = "\"${SRCROOT}/Tools/embed-bundled-music.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */

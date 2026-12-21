@@ -7,7 +7,10 @@
 # LocalAssets/BundledMusic/ (ignored by Git). The masters are only read, never modified. No metadata is copied
 # from the masters (afconvert writes audio only); the script fails if a private provenance marker survives.
 # The app build copies LocalAssets/BundledMusic/*.m4a into the bundle when present (Run Script phase
-# "Embed Local Bundled Music"); without them the app builds and shows the tracks as unavailable.
+# "Embed Local Bundled Music", Tools/embed-bundled-music.sh) only when every file matches Tools/bundled-music.sha256;
+# a Release build fails on a missing, extra or mismatched track, a Debug build warns and shows the tracks as unavailable.
+# afconvert output is not guaranteed to be byte-identical across runs: after regenerating, the manifest must be
+# updated deliberately in its own reviewed commit (this script never rewrites it).
 set -euo pipefail
 
 masters=${1:?usage: Tools/prepare-bundled-music.sh <masters-folder>}
