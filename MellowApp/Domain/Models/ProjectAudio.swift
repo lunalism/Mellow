@@ -5,8 +5,9 @@ enum AudioVolume {
     static let range = 0...100
     /// A Clip's original sound: unchanged by default (unity gain).
     static let originalDefault = 100
-    /// Background music volume when a track is chosen for a Project that had none.
-    static let musicInitial = 40
+    /// Background music volume when a track is chosen for a Project that had none (owner decision 2026-12-21: 50 %,
+    /// was 40 %). Only new choices use it; a saved music volume is never rewritten.
+    static let musicInitial = 50
 
     static func isValid(_ volume: Int) -> Bool { range.contains(volume) }
 

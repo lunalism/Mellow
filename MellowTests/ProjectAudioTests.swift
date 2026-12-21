@@ -27,7 +27,7 @@ final class ProjectAudioMixPlanTests: XCTestCase {
         XCTAssertEqual(AudioVolume.clamped(-3), 0)
         XCTAssertEqual(AudioVolume.clamped(.nan), 100)
         XCTAssertEqual(AudioVolume.originalDefault, 100)
-        XCTAssertEqual(AudioVolume.musicInitial, 40)
+        XCTAssertEqual(AudioVolume.musicInitial, 50)
     }
 
     func testVolumeAndTrackValidation() throws {
@@ -238,6 +238,7 @@ final class ProjectAudioPersistenceTests: XCTestCase {
         XCTAssertEqual(projectRow.musicVolume, 40)
         let reread = try XCTUnwrap(try SwiftDataProjectRepository(modelContext: ModelContext(container)).project(id: project.id))
         XCTAssertEqual(reread.clips.map(\.audioVolume), [0, 100, 55])
+        XCTAssertEqual(reread.music?.volume, 40, "a saved music volume is kept as saved, never replaced by the initial value")
         XCTAssertEqual(reread.music, try ProjectMusic(trackID: "first-train", volume: 40))
 
         // Removing the music clears both attributes; restoring 100 % clears the Clip value.
@@ -410,11 +411,11 @@ final class SoundEditModelTests: XCTestCase {
         let (model, _) = try makeEditor(try makeProject())
         model.beginSound()
         model.setSoundMusicVolume(70)
-        XCTAssertEqual(model.soundSession?.musicVolume, 40, "no music, nothing to adjust")
+        XCTAssertEqual(model.soundSession?.musicVolume, 50, "no music, nothing to adjust")
         model.toggleSoundMusicMute()
         XCTAssertNil(model.soundSession?.music)
         model.chooseSoundMusic("morning-light")
-        XCTAssertEqual(model.soundSession?.music, try ProjectMusic(trackID: "morning-light", volume: 40), "starts at 40 %")
+        XCTAssertEqual(model.soundSession?.music, try ProjectMusic(trackID: "morning-light", volume: 50), "starts at 50 %")
         model.setSoundMusicVolume(65)
         model.chooseSoundMusic("window-seat")
         XCTAssertEqual(model.soundSession?.music, try ProjectMusic(trackID: "window-seat", volume: 65), "switching keeps the volume")
@@ -427,7 +428,7 @@ final class SoundEditModelTests: XCTestCase {
         model.chooseSoundMusic(nil)
         XCTAssertNil(model.soundSession?.music)
         model.chooseSoundMusic("little-steps")
-        XCTAssertEqual(model.soundSession?.musicVolume, 40, "music after No Music starts again at 40 %")
+        XCTAssertEqual(model.soundSession?.musicVolume, 50, "music after No Music starts again at 50 %")
     }
 
     func testCancelDiscardsTheWholeSession() throws {
@@ -714,9 +715,11 @@ final class ProjectAudioRenderTests: XCTestCase {
         XCTAssertEqual(rms(rendered, at: 3.0), steady, accuracy: 0.02 * steady, "mid-crossfade: no dip, no bump")
         XCTAssertLessThan(peak(rendered), amplitude * 1.01)
 
-        // Default 40 %.
+        // 40 % (the earlier default) and 50 % (the initial value since 2026-12-21).
         let quiet = try await render(built, mix: built.audioMix(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: 40)))
         XCTAssertEqual(rms(quiet, at: 3) / rms(rendered, at: 3), 0.16, accuracy: 0.005)
+        let initial = try await render(built, mix: built.audioMix(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: AudioVolume.musicInitial)))
+        XCTAssertEqual(rms(initial, at: 3) / rms(rendered, at: 3), 0.25, accuracy: 0.006, "50 % is 0.25 (−12.0 dB)")
 
         // Seeking into the fade-in, the crossfade and the fade-out hears the level of playing through.
         for start in [0.4, 2.5, 4.6] {
@@ -741,11 +744,15 @@ final class ProjectAudioRenderTests: XCTestCase {
         let rendered = try await render(built, mix: built.audioMix(levels: full))
         XCTAssertLessThanOrEqual(peak(rendered), 1.0, "never past full scale")
         XCTAssertGreaterThan(peak(rendered), 0.6, "and not crushed")
-        // The default 40 % over these near-full-scale Clips needs less than 1 dB (0.898 measured on the Simulator).
-        let defaultPlan = built.audio.plan(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: 40))
-        XCTAssertGreaterThan(defaultPlan.headroom, 0.85)
+        // The earlier 40 % default over these near-full-scale Clips needs less than 1 dB (0.898 measured on the Simulator).
+        let earlierPlan = built.audio.plan(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: 40))
+        XCTAssertGreaterThan(earlierPlan.headroom, 0.85)
+        // The 50 % initial value needs about 1.4 dB (0.848 measured on the Simulator) — still mild, and above full music.
+        let defaultPlan = built.audio.plan(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: AudioVolume.musicInitial))
+        XCTAssertGreaterThan(defaultPlan.headroom, 0.80)
+        XCTAssertLessThan(defaultPlan.headroom, earlierPlan.headroom)
         XCTAssertGreaterThan(defaultPlan.headroom, plan.headroom)
-        let defaultRender = try await render(built, mix: built.audioMix(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: 40)))
+        let defaultRender = try await render(built, mix: built.audioMix(levels: PreviewAudioLevels(clipVolumes: [:], musicVolume: AudioVolume.musicInitial)))
         XCTAssertLessThanOrEqual(peak(defaultRender), 1.0)
     }
 

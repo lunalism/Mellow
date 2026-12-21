@@ -1411,7 +1411,7 @@ final class MellowUITests: XCTestCase {
 
     /// The `소리 편집` stage (ADR-057 controls, ADR-059 navigation) in the current app language: both volume lines at
     /// once, mute / restore, Clip navigation keeping each Clip's own volume, repeat off by default, the picker (audition
-    /// never selects, choosing starts at 40 %), leaving through `이전` = one Undo step, and the values on return.
+    /// never selects, choosing starts at 50 %), leaving through `이전` = one Undo step, and the values on return.
     @MainActor
     private func captureSound(_ app: XCUIApplication, prefix: String, copy t: SoundCopy) throws {
         XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
@@ -1502,13 +1502,13 @@ final class MellowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["musicNone"].exists)
         XCTAssertEqual(soundValue(app, "soundMusicSlider"), t.noMusic, "closing kept No Music")
 
-        // Choosing starts at 40 %; the music line comes alive.
+        // Choosing starts at 50 %; the music line comes alive.
         app.buttons["soundMusicRow"].tap()
         XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
         app.buttons["musicChoose-morning-light"].tap()
         XCTAssertTrue(app.buttons["stageNext"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["musicNone"].exists, "choosing closes the picker")
-        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "40%")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "50%")
         XCTAssertTrue(music.isEnabled)
         XCTAssertTrue(app.buttons["soundMusicRow"].label.contains("Morning Light"))
         try auditAndCapture(app, name: "\(prefix)-music-selected")
@@ -1521,7 +1521,7 @@ final class MellowUITests: XCTestCase {
 
         music.adjust(toNormalizedSliderPosition: 0.75)
         let musicLevel = soundValue(app, "soundMusicSlider")
-        XCTAssertNotEqual(musicLevel, "40%")
+        XCTAssertNotEqual(musicLevel, "50%")
         capture(app, name: "\(prefix)-two-levels")
         app.buttons["soundMusicMute"].tap()
         XCTAssertEqual(soundValue(app, "soundMusicSlider"), "0%")
@@ -1698,7 +1698,7 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
         app.buttons["musicChoose-morning-light"].tap()
         XCTAssertTrue(app.buttons["stageNext"].waitForExistence(timeout: 5))
-        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "40%")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "50%")
         app.sliders["soundOriginalSlider"].adjust(toNormalizedSliderPosition: 0.3)
         let clipOne = soundValue(app, "soundOriginalSlider")
         soundBackToVideo(app)
@@ -1712,7 +1712,7 @@ final class MellowUITests: XCTestCase {
         capture(app, name: "stages-caption-after-sound")
 
         openSound(app)
-        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "40%", "the music stays chosen at 40 %")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "50%", "the music stays chosen at 50 %")
         XCTAssertTrue(app.buttons["soundMusicRow"].label.contains("Morning Light"))
         XCTAssertEqual(soundValue(app, "soundOriginalSlider"), clipOne, "Clip 1 keeps its volume")
         capture(app, name: "stages-sound-shows-caption")  // the caption is rendered into the video: visual evidence

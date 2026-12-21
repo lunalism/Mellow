@@ -1535,7 +1535,7 @@ final class ProjectEditorModel {
         setSoundMusicVolume(session.musicVolume > 0 ? 0 : session.restoreMusicVolume)
     }
 
-    /// Picker choice (nil = `음악 없음`). Choosing music for a draft without any starts at 40 %; switching tracks keeps
+    /// Picker choice (nil = `음악 없음`). Choosing music for a draft without any starts at `AudioVolume.musicInitial` (50 %); switching tracks keeps
     /// the chosen volume.
     func chooseSoundMusic(_ trackID: String?) {
         guard var session = soundSession else { return }
