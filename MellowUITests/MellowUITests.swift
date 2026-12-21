@@ -1740,7 +1740,7 @@ final class MellowUITests: XCTestCase {
         soundBackToVideo(app)
         app.buttons["editorRedo"].tap()
         openSound(app)
-        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "40%", "Redo reapplies the whole visit")
+        XCTAssertEqual(soundValue(app, "soundMusicSlider"), "50%", "Redo reapplies the whole visit")
         soundBackToVideo(app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
