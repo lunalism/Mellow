@@ -3024,6 +3024,7 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 2026-12-21 구현 기록 2: ADR-060 Render Path(`AVAssetReader` + `AVAssetWriter`, C1 자막, 저장값 기반 Audio Mix, 빈 구간과 소리 없는 Project의 무음 AAC, 출력 검증)를 구현했고 Simulator Integration Test로 1080 × 1920, 30 fps Grid, H.264 High, BT.709, Keyframe 1초 이내, AAC 48 kHz Stereo 약 192 kbps, 길이, 자막 위치, 누락 Media 실패, 취소 정리를 확인했다.
 2026-12-21 구현 기록 3: Task 10 – 14 · 22 · 28 — Export 상태 기계(준비 → 영상 만들기 → 사진 앱에 추가 → 결과), Session 결과 보존과 재사용, 편집 후 · `완료` · 나가기 · 재실행 때의 확인, Background 취소, Rendering 중 자동 잠금 방지와 복원, 이동하지 않는 Photos 저장과 결과를 알 수 없는 저장의 확인 후 재시도를 Fake를 쓴 Unit Test로 확인했다.
 2026-12-21 구현 기록 4: Task 7 · 8 · 23 — `최종 확인`의 `영상 저장` / `공유`, 진행 화면(실제 비율, `취소`), 결과 화면, 실패 · 확인 Alert, 공유 창(`.saveToCameraRoll` 제외)을 연결하고 UI Test(Scripted Renderer)로 확인했다; 실제 Encoding의 iPhone 12 확인과 Photos 실제 저장 확인은 하지 않았다(Needs Device Test).
+2026-12-21 구현 기록 5: ADR-057 Revision 3(Project 끝 300 ms 원본 소리 Fade-out)을 병합했고, Export는 같은 공유 Audio Mix(`fadesAtProjectEnd` 유지)를 쓰며 출력 PCM에서 끝 구간이 줄어드는 것을 Simulator Integration Test로 확인했다; 기기 청취 확인은 하지 않았다.
 
 ## Unit Tests
 
