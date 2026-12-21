@@ -102,6 +102,12 @@ final class MellowLocalizationTests: XCTestCase {
             for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
                 XCTAssertFalse(try XCTUnwrap(strings[key]).isEmpty, "\(key) missing in \(language)")
             }
+            // Owner-approved 2026-12-21: the add-only Photos access also saves the finished video (ADR-061).
+            let photos = try XCTUnwrap(strings["NSPhotoLibraryAddUsageDescription"])
+            XCTAssertEqual(photos, language == "ko" ? "촬영한 클립과 완성한 영상을 사진 보관함에 저장할 때 사용해요."
+                                                    : "Mellow saves your recorded clips and finished videos to your Photos library.")
         }
+        XCTAssertEqual(Bundle.main.infoDictionary?["NSPhotoLibraryAddUsageDescription"] as? String,
+                       "Mellow saves your recorded clips and finished videos to your Photos library.")
     }
 }

@@ -1362,7 +1362,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Mellow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mellow needs access to the camera to record your vlog clips.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mellow records sound with your clips when the microphone is allowed. Clips are silent otherwise.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mellow saves the clips you record to your Photos library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mellow saves your recorded clips and finished videos to your Photos library.";
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -1386,7 +1386,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Mellow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mellow needs access to the camera to record your vlog clips.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mellow records sound with your clips when the microphone is allowed. Clips are silent otherwise.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mellow saves the clips you record to your Photos library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mellow saves your recorded clips and finished videos to your Photos library.";
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
