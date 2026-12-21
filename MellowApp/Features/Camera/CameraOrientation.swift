@@ -122,11 +122,17 @@ struct GravityVector: Equatable, Sendable {
 
 /// Classifies physical posture from gravity so a phone held still in a stand is classified from its first sample.
 /// Tilt θ is the angle between the screen plane and vertical; φ is the in-plane direction (0° upright Portrait).
+///
+/// ADR-033 Amendment 3 (2026-12-21): forward / backward tilt is not a capture limit. The tilt thresholds are
+/// orientation-confidence boundaries — whether the in-plane gravity component (≈ cos θ g) is large enough to trust φ.
+/// Near horizontal (entered at θ > 80°, left at θ ≤ 75°) φ is ignored: a definite posture confirmed earlier in this
+/// visit is kept unchanged (so no Unstable is reported), and only without one is the sample Face Up / Face Down.
+/// Limitation: an in-plane rotation made while near horizontal is not detected.
 enum GravityPostureClassifier {
-    /// A flat posture returns to the upright family at θ ≤ 60°.
-    static let uprightEntryTilt = 60.0
-    /// An upright-family posture becomes flat only at θ > 65°.
-    static let flatEntryTilt = 65.0
+    /// φ is trusted at θ ≤ 75°; a near-horizontal Face Up / Face Down reading leaves the near-horizontal state only here.
+    static let confidentDirectionTilt = 75.0
+    /// A sample becomes near horizontal only at θ > 80° unless the current reading is already Face Up / Face Down.
+    static let nearFlatEntryTilt = 80.0
     /// A confirmed in-plane direction is kept while φ stays within 50° of its center (entry boundary 45°).
     static let directionKeepHalfWidth = 50.0
     static let validMagnitude = 0.5...1.5
@@ -141,8 +147,10 @@ enum GravityPostureClassifier {
         let magnitude = (gravity.x * gravity.x + gravity.y * gravity.y + gravity.z * gravity.z).squareRoot()
         guard validMagnitude.contains(magnitude) else { return nil }
         let tilt = asin(min(1, abs(gravity.z) / magnitude)) * 180 / .pi
-        let isFlat = current == .faceUp || current == .faceDown
-        if isFlat ? tilt > uprightEntryTilt : tilt > flatEntryTilt {
+        let isNearFlat = current == .faceUp || current == .faceDown
+        if isNearFlat ? tilt > confidentDirectionTilt : tilt > nearFlatEntryTilt {
+            // φ is not trustworthy here: keep a definite posture confirmed in this visit, else report the flat side.
+            if let current, current.isDefinite { return current }
             return gravity.z < 0 ? .faceUp : .faceDown
         }
         let direction = atan2(gravity.x, -gravity.y) * 180 / .pi
