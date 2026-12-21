@@ -2272,7 +2272,7 @@ STEP 8 Immersive Editor Timeline은 Leading `+`(Add Clip) 자리를 가진다. �
 
 다음 목록은 Pending Decision과 이후 해결된 항목의 이력을 함께 유지한다.
 
-`Resolved by ADR-022`, `Resolved by ADR-023`, `Resolved by ADR-024`, `Resolved by ADR-025`, `Resolved by ADR-026`, `Resolved by ADR-028`, `Resolved by ADR-042`, `Resolved by ADR-043`, `Resolved by ADR-044`, `Resolved by ADR-045`, `Resolved by ADR-046` 또는 `Resolved by ADR-060`으로 표시된 Policy / UX Structure는 확정되었으며 나머지 Pending Technical Detail은 임의로 구현 기준을 결정하지 않는다.
+`Resolved by ADR-022`, `Resolved by ADR-023`, `Resolved by ADR-024`, `Resolved by ADR-025`, `Resolved by ADR-026`, `Resolved by ADR-028`, `Resolved by ADR-042`, `Resolved by ADR-043`, `Resolved by ADR-044`, `Resolved by ADR-045`, `Resolved by ADR-046`, `Resolved by ADR-060` 또는 `Resolved by ADR-061`로 표시된 Policy / UX Structure는 확정되었으며 나머지 Pending Technical Detail은 임의로 구현 기준을 결정하지 않는다.
 
 ### HDR and Color
 
@@ -2306,7 +2306,7 @@ Working Media Codec / Container를 Export Codec / Container와 자동으로 동�
 - Audio Bitrate — **2026-12-21 Resolved by ADR-060:** 고정 192 kbps(Constant 전략).
 - Background Export 정책 — **2026-12-21 Resolved by ADR-060:** V1은 Background Export와 재개 없음; Background 이동 시 취소하고 정리.
 - 재Export가 필요한 경우의 Export Retry 세부 정책 — **2026-12-21 Resolved by ADR-060:** 항상 새 Immutable Project Snapshot에서 다시 만들고, 필수 Media 누락은 명시적 실패. (Render Path는 ADR-060에서 `AVAssetReader` + `AVAssetWriter`와 C1 자막 Overlay로 결정되었고, 초기 Storage 요구량은 `추정 출력 크기 × 2 + 256 MiB`이며 추정 공식 상수는 Pending이다.)
-- Exact Completion UI, Retry Button Placement와 Photos Save Error-specific UX
+- Exact Completion UI, Retry Button Placement와 Photos Save Error-specific UX — **2026-12-21 구조 Resolved by ADR-061(소유자 승인):** 결과 보존(U-2 Option B), 이동하지 않는 Photos 저장, Render / Photos 저장 성공 구분, 결과를 알 수 없는 저장의 사용자 확인 재시도, 승인된 진행 · 완료 화면 흐름. 정확한 문구(Copy), 공유 창 제외 항목, 사진 권한 설명 문구는 Pending.
 
 ### Imported Media
 
@@ -5744,5 +5744,96 @@ ADR-056은 자막 Burn-in이 Preview와 같은 `ClipCaptionLayout`과 같은 묶
 - Background Export와 중단된 Export의 재개.
 - Landscape 출력 구현(ADR-032).
 - 최종 성능 임계값(Phase 13 Gate).
+
+**상태:** Accepted(위 범위) · 구현 전. Phase 9는 시작되지 않았다; 진입에는 Phase 6–8 미종료 항목별 예외 승인이 여전히 필요하다.
+
+---
+
+# ADR-061 — Export Lifecycle, Photos Save and Completion UX
+
+**Date:** 2026-12-21
+**Status:** Accepted (소유자 승인 2026-12-21, Phase 9 Structural UX Gate 중 Lifecycle · 화면 흐름 부분) — 아래 "Pending"의 항목, 특히 정확한 문구(Copy)는 승인되지 않았다. 구현은 시작하지 않았다.
+**Relation:** ADR-025를 보존하고 구체화한다(Revision이 아니다). ADR-018, ADR-021, ADR-024, ADR-026, ADR-033, ADR-054, ADR-059, ADR-060과 함께 읽는다.
+
+## Context
+
+Phase 9 Structural UX Gate는 Export UI 구현 전에 Action 배치, Progress, 결과 상태 표현, Save Retry, Share / Done, 저장하지 않은 결과의 Discard Confirmation, 실패 표현, Empty / Unavailable 차단 상태를 사용자 승인으로 정하도록 요구한다.
+
+소유자는 2026-12-19에 Phase 9 설계 · 시안의 화면 방향을 승인했고(비공개 설계 · 인수인계 기록), 2026-12-21에 그 방향과 결과 보존 방식(U-2 Option B)을 ADR로 기록하도록 승인했다.
+
+설계 문구 "프로젝트를 닫으면 해당 작업의 임시 파일을 정리한다"를 문자 그대로 적용하면 Photos 저장에 성공하지 않은 결과를 확인 없이 지울 수 있어 ADR-025와 어긋난다; 이 ADR은 ADR-025를 바꾸지 않는 Option B로 그 문구를 구체화한다.
+
+## 보존하는 ADR-025 규칙 (바뀌지 않음)
+
+- Render Success와 Photos Save Success를 분리한다.
+- Successful Local Export Artifact를 Photos Save, Save Retry와 Share에서 재사용한다.
+- Photos Save Failure는 Render Success를 무효화하지 않으며, 그 뒤 Save Retry와 Share를 제공한다.
+- Share Cancel은 Export Failure가 아니다.
+- Active Consumer가 존재하는 동안 Artifact Physical Delete를 Defer한다.
+- Photos Save에 성공하지 않은 Successful Artifact를 Done에서 silently discard하지 않으며 explicit user discard를 요구한다.
+- Project Delete는 External Photos Result를 삭제하지 않는다.
+- Crash 또는 Relaunch 시 Valid Unresolved Artifact는 Recovery Classification 대상이며 Cleanup은 Idempotent해야 한다.
+- 동일 Artifact를 이유 없이 Re-render하지 않는다.
+
+## Decision — 결과 보존 (U-2 Option B, Accepted)
+
+- 저장하지 않은 Successful Export 결과는 현재 편집 Session 동안 유지한다; 화면 이동, 재생, 탐색만으로는 무효화하거나 지우지 않는다.
+- 저장하지 않은 Successful Export를 조용히 지우는 경로는 없다; 결과를 잃게 되는 모든 순간에 사용자 확인을 받는다.
+- **무효화(Render 후 편집):** 편집으로 결과가 현재 Project와 달라진 뒤 새로 만들려 할 때, 저장하지 않은 이전 결과가 있으면 버릴지 확인한다.
+- **Project 닫기 · 대체:** 저장하지 않은 결과가 있는 상태에서 편집기를 떠나 Project를 닫거나, ADR-033 단일 Project 대체 흐름으로 현재 Project를 바꿀 때 명시적으로 확인한다; 취소하면 결과와 현재 상태를 유지한다.
+- **재실행:** 강제 종료 · 재실행 후 남은 Valid Unresolved 결과는 ADR-025 Recovery Classification 대상이며 확인 없이 지우지 않는다; 다음 저장 · 공유 시점에 같은 결과면 재사용하고, 다르면 버릴지 확인한다.
+- 저장하지 않은 결과는 한 번에 최대 하나이며 다음 Export까지 저장 공간을 차지한다(받아들인 비용).
+
+## Decision — Photos 저장과 공유 (Accepted)
+
+- **출력 파일 보존:** Photos 저장은 출력 파일을 이동하지 않는다; 저장 후에도 같은 파일로 Photos 저장 재시도와 공유를 할 수 있어야 한다. 현재 `PhotosLibrarySaver`는 Capture Staging용으로 `shouldMoveFile = true`(성공 시 파일이 사라짐)를 쓰므로 Export에는 이동하지 않는 별도 저장 경로가 필요하며, Capture 경로의 이동 저장은 바꾸지 않는다.
+- **성공 구분:** Render 성공과 Photos 저장 성공을 사용자에게 구분해 보여 준다; Photos 변경 요청이 오류 없이 완료된 경우에만 "저장됨"으로 표시한다.
+- **결과를 알 수 없는 Photos 저장:** Photos에 요청했지만 결과를 확인할 수 없으면(예: 완료 수신 전 Process 종료) 성공으로 표시하지 않고, 중복 Asset을 조용히 만들 수 있는 자동 재시도를 하지 않는다. 사진 앱에서 확인하도록 설명하고, 다시 저장은 중복 가능성을 설명한 뒤 사용자가 확인했을 때만 한다. Add-only 권한으로는 Library를 읽을 수 없어 Mellow가 저장 여부를 직접 확인할 수 없다(제약).
+- **권한:** 사진 권한은 `영상 저장`을 눌렀을 때만 요청한다(ADR-033 Add-only, Library Read 없음); `공유`는 사진 권한을 요구하지 않는다.
+- **공유:** 완성 MP4의 Local File을 iOS 공유 창에 전달하고, 공유 창이 열려 있는 동안 Artifact는 Active Consumer다; 공유 취소는 실패가 아니며 전송 성공을 표시하지 않는다.
+- Framework 오류 문자열은 사용자에게 보이지 않고 Typed Error로 분류한다(AGENTS Error Rule).
+
+## Decision — 승인된 화면 흐름 (Accepted)
+
+- 세 단계(`영상 편집` → `소리 편집` → `최종 확인`, ADR-059)는 바뀌지 않으며 `영상 저장` / `공유`는 `최종 확인` 하단에 있다.
+- 진행 단계: 준비(preparing) → 영상 만들기(making; 실제 처리 비율의 Progress와 `취소`) → 사진 앱에 추가(adding to Photos; 취소할 수 없음) → 저장됨(saved; `공유하기` / `완료`).
+- 이미 Photos에 저장한 같은 결과를 다시 저장하려 하면 확인을 받는다(re-save confirmation).
+- 저장 · 공유는 미리보기를 멈추고 위치를 기억하며 처음부터 끝까지 만들고, Project 내용과 실행 취소 이력을 바꾸지 않는다; 진행 화면의 요소는 출력물에 들어가지 않는다.
+- 접근성은 ROADMAP 3.11절 기준을 처음부터 적용하며 수동 VoiceOver 기기 시험은 요청하지 않는다(ADR-054).
+
+## Pending (Proposed — 승인되지 않음)
+
+- 모든 사용자 문구(Copy): 진행 · 완료 · 실패 · 차단 상태, 버리기 확인, 다시 저장 확인, 결과를 알 수 없는 저장 안내, ADR-033 대체 확인에 추가할 저장하지 않은 영상 안내.
+- 공유 창 제외 항목(예: 시스템 "동영상 저장" `.saveToCameraRoll` 제외 여부).
+- 사진 권한 설명 문구(`NSPhotoLibraryAddUsageDescription`)를 완성 영상 저장까지 포함하도록 바꾸는 것.
+- 성공 Artifact의 위치와 Durable Identity 형식(초안: Application Support 아래 Operation Directory와 Sidecar Manifest, Schema 변경 없음)과 결과 동일성 판정(Snapshot Fingerprint) 방식.
+- Photos 저장에 성공한 결과를 언제 확인 없이 정리하는지의 정확한 시점(ADR-025 Resolved 조건 안에서).
+- Empty / Unavailable / 음악 불가 · Clip 소리 읽기 실패 · 저장 공간 부족의 차단 상태 배치와 문구.
+- ADR-060 Pending 항목(`moov` 앞 배치, 파일 이름 · Metadata, 추정 공식 상수, 8 Mbps A/B).
+
+## Consequences
+
+### Benefits
+
+- ADR-025의 규칙을 바꾸지 않고 승인된 화면 방향을 구현 기준으로 고정한다.
+- 저장하지 않은 결과가 조용히 사라지거나, 결과를 알 수 없는 Photos 저장이 성공으로 표시되거나 중복 저장되는 경로가 없다.
+- 공유 경로가 사진 권한과 분리된다.
+
+### Costs
+
+- Durable Identity, 결과 동일성 판정, 이동하지 않는 Photos 저장 경로, 확인 Dialog(버리기, 다시 저장, 결과 불명)가 필요하다.
+- 이동하지 않는 저장은 저장 순간 같은 Volume에 결과 크기만큼 공간을 더 쓴다(ADR-060 초기 Storage 요구량의 × 2에 반영).
+
+### Risks
+
+- 저장하지 않은 결과가 다음 Export까지 공간을 차지한다(최대 하나).
+- 공유 창의 시스템 저장 항목을 유지하면 "저장됨" 표시가 실제와 달라질 수 있다(Pending 결정).
+
+## Non-goals
+
+- Export Encoding Profile(ADR-060).
+- 과거 Export 목록과 자동 복구 UI(ADR-025 Non-goal).
+- 외부 앱 전송 성공 보장.
+- Background Export.
 
 **상태:** Accepted(위 범위) · 구현 전. Phase 9는 시작되지 않았다; 진입에는 Phase 6–8 미종료 항목별 예외 승인이 여전히 필요하다.

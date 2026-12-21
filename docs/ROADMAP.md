@@ -2980,6 +2980,10 @@ Export 완료 후 Share / Done, iOS Share Sheet와 Draft 유지는 이미 확정
 
 Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact Copy는 별도 Pending으로 유지한다.
 
+2026-12-21 (ADR-061, 소유자 승인): 이 Gate의 Lifecycle · 화면 흐름 부분은 해결되었다 — `최종 확인` 하단의 `영상 저장` / `공유`, 준비 → 영상 만들기(실제 Progress, `취소`) → 사진 앱에 추가(취소 불가) → 저장됨(`공유하기` / `완료`), 같은 결과 다시 저장 확인, 저장하지 않은 결과의 Session 보존과 무효화 · Project 닫기 · 대체 · 재실행 시 명시적 확인(U-2 Option B, ADR-025 유지), Render 성공과 Photos 저장 성공 구분, 결과를 알 수 없는 Photos 저장의 사용자 확인 재시도, 사진 권한은 저장 시에만 요청하고 공유는 권한 불필요. Background Export와 재Export 정책은 ADR-060으로 해결되었다.
+
+2026-12-21: 이 Gate에서 아직 Pending인 것 — 모든 정확한 문구(Copy), Empty / Unavailable 등 차단 상태의 배치 · 문구, 공유 창 제외 항목, 사진 권한 설명 문구 변경, Artifact 위치 · Durable Identity 형식.
+
 ## Implementation Tasks
 
 1. Export 시작 시 현재 유효한 Project의 Immutable Logical Snapshot을 확보하고 Individual Clip Preview 및 Full Vlog Preview와 공통 Canonical Composition Semantics를 사용하여 Snapshot을 Export한다.
@@ -4080,6 +4084,8 @@ Export Storage Estimate Formula와 Safety Reserve는 위 Codec / Container / Bit
 Share / Done, Share Sheet와 Draft 유지 동작은 재결정하지 않으며 ADR-025의 Export Rendering, Photos Save, Share와 Local Artifact Lifecycle을 다시 Open으로 만들지 않는다.
 
 Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact Result UI Copy는 Pending으로 유지한다.
+
+2026-12-21: 위 Structural Export UI 항목의 구조는 ADR-061로 해결되었고 Background Export와 재Export 정책은 ADR-060으로 해결되었다; Exact Result UI Copy는 Pending이다.
 
 ## Before Phase 11
 
