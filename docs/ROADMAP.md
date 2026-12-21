@@ -2958,6 +2958,12 @@ MVP Export의 HDR vs SDR 방향은 ADR-022에서 SDR로 해결되었으며 이 P
 
 정확한 SDR Color Profile / Tagging과 Working Media Codec / Container, Upscaling 및 Raster Dimension Rule은 Phase 6 전에 해결한 기준을 사용하며 Export Codec / Container를 Working Media와 자동으로 동일하게 결정하지 않는다.
 
+2026-12-21 (ADR-060, 소유자 승인): 위 Technical Decision Gate 항목은 다음과 같이 해결되었다 — H.264 High Profile, MP4 Container, 목표 평균 Video Bitrate 12 Mbps와 최대 Keyframe 간격 1초, AAC-LC 48 kHz Stereo 고정 192 kbps, 들리는 소리가 없는 Project의 무음 AAC Track, Background Export · 재개 없음(Background 이동 시 취소 · 정리), 재Export는 항상 새 Immutable Snapshot에서 시작하고 필수 Media 누락은 명시적 실패, 초기 Storage 요구량 `추정 출력 크기 × 2 + 256 MiB`, 1080 × 1920 · 고정 30 fps · SDR BT.709.
+
+2026-12-21: 이 Gate에서 아직 Pending인 것 — 추정 출력 크기 공식의 정확한 상수(VBR 여유, `moov` 앞 배치의 임시 공간; Level 1, 측정 후 확정), `moov` 앞 배치(`shouldOptimizeForNetworkUse`), 파일 이름 · Metadata 정책, Artifact 위치 · Durable Identity 형식, 8 Mbps A/B 비교, 자막 Acceptance R4 · R6의 실제 촬영본 검증(합성 Stress 표본 S03 · S09 · S15는 Open).
+
+Phase 9는 시작되지 않았으며 진입에는 Phase 6–8 미종료 항목별 예외 승인이 여전히 필요하다.
+
 ### Structural UX Gate Before Phase 9
 
 Export UI 구현 전에 다음 Presentation 구조를 사용자 승인으로 결정한다.
@@ -2977,7 +2983,7 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 ## Implementation Tasks
 
 1. Export 시작 시 현재 유효한 Project의 Immutable Logical Snapshot을 확보하고 Individual Clip Preview 및 Full Vlog Preview와 공통 Canonical Composition Semantics를 사용하여 Snapshot을 Export한다.
-2. `AVAssetExportSession` 기반 MVP Export를 구현한다.
+2. `AVAssetExportSession` 기반 MVP Export를 구현한다. (2026-12-21 ADR-060, 소유자 승인 Level 2 변경: Render Path는 `AVAssetReader`(Video Composition + Audio Mix Output) + `AVAssetWriter`와 C1 자막 Overlay로 바뀌었다 — `AVAssetExportSession`은 Video Bitrate · Keyframe 간격 · AAC 192 kbps를 지정할 수 없고 Spike에서 Audio를 44.1 kHz로 냈으며, `AVVideoCompositionCoreAnimationTool`은 Reader 출력과 함께 쓸 수 없다. `ARCHITECTURE.md` §48–§50 동기화는 구현 전 남은 작업이다.)
 3. Portrait는 1080 × 1920으로 Export한다.
 4. Landscape는 1920 × 1080으로 Export한다.
 5. Output은 30 fps / SDR 정책을 따르고 동일한 Snapshot State의 Full Vlog Preview와 Clip Order, effective Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, Audio Inclusion 및 SDR Interpretation을 같은 의미로 적용한다.
@@ -3040,6 +3046,8 @@ Background Export, 재Export가 필요한 경우의 Retry 세부 정책과 Exact
 - SDR Output 확인 및 HDR Export 경로 제외
 - SDR / HDR / Dolby Vision에서 시작한 Clip을 포함한 동일한 Snapshot State의 Full Vlog Preview / Export Clip Order, Trim, Framing / Scale / Position, Transform, Project Orientation, Front Mirroring, Audio Inclusion과 SDR Parity
 - Full Vlog Preview와 Export가 자동 Video Transition, Audio Fade 또는 Audio Crossfade를 삽입하지 않는지 확인
+
+2026-12-21 문서 동기화 미결(승인 전, 문구는 바꾸지 않음): Task 4 · 위 `Landscape Export` · Acceptance Criteria의 Landscape 1920 × 1080 문구는 ADR-032(V1 Portrait 전용)와, 위 "Audio Fade 또는 Audio Crossfade를 삽입하지 않는지" 문구와 같은 취지의 Acceptance 문구는 ADR-057 배경음악 Fade · 반복 Crossfade와 범위가 맞지 않는다; 두 항목은 Open 문서 동기화 항목이며 별도 승인 후 정리한다.
 
 ### Export Lifecycle Integration Tests
 
@@ -4060,6 +4068,8 @@ HDR vs SDR은 ADR-022로 SDR 방향이 해결되었으며 Phase 9는 1080p / 30 
 정확한 SDR Profile / Tagging과 Working Media 세부 Gate는 Phase 6 이전에 해결하며 Working Media와 Export Codec / Container를 자동으로 동일하게 정하지 않는다.
 
 Export Storage Estimate Formula와 Safety Reserve는 위 Codec / Container / Bitrate / Audio Profile 결정 후 실제 Export 구현 전에 승인하며 Local Storage Preflight가 Photos Save 성공을 보장한다고 해석하지 않는다.
+
+2026-12-21: 위 목록의 Codec · Container · Bitrate · Audio Format · Audio Bitrate · ADR-057 Audio Mix 적용(Stereo, 무음 Project의 무음 AAC Track) · Background Export · 재Export 정책과 초기 Storage 요구량(`추정 출력 크기 × 2 + 256 MiB`)은 ADR-060으로 해결되었다; 추정 공식의 정확한 상수와 `moov` 앞 배치는 Pending이다.
 
 ### Structural Export UI Pending
 
