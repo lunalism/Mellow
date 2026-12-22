@@ -27,7 +27,8 @@ final class MellowDesignSystemTests: XCTestCase {
     }
 }
 
-/// ADR-051: English and Korean are the two V1 app languages. Resource-level checks against the built app bundle.
+/// ADR-051 (Japanese added 2026-12-22): English, Korean and Japanese are the app languages, English the development
+/// and fallback language. Resource-level checks against the built app bundle.
 final class MellowLocalizationTests: XCTestCase {
     private func table(_ language: String) throws -> [String: String] {
         let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), "\(language).lproj is missing from the app")
@@ -41,8 +42,8 @@ final class MellowLocalizationTests: XCTestCase {
             .map { String(text[Range($0.range(at: 1), in: text)!]) }.sorted()
     }
 
-    func testTheAppDeclaresExactlyEnglishAndKoreanWithEnglishAsDevelopmentLanguage() {
-        XCTAssertEqual(Set(Bundle.main.localizations.filter { $0 != "Base" }), ["en", "ko"])
+    func testTheAppDeclaresEnglishKoreanAndJapaneseWithEnglishAsDevelopmentLanguage() {
+        XCTAssertEqual(Set(Bundle.main.localizations.filter { $0 != "Base" }), ["en", "ja", "ko"])
         XCTAssertEqual(Bundle.main.developmentLocalization, "en")
     }
 
@@ -109,8 +110,8 @@ final class MellowLocalizationTests: XCTestCase {
         XCTAssertNotEqual(ExportCopy.resultTitle(.uncertain), ExportCopy.recoveredTitle)
     }
 
-    func testPermissionUsageDescriptionsExistInBothLanguages() throws {
-        for language in ["en", "ko"] {
+    func testPermissionUsageDescriptionsExistInEveryLanguage() throws {
+        for language in ["en", "ko", "ja"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
             let strings = try XCTUnwrap(NSDictionary(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("InfoPlist.strings")) as? [String: String])
             for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
@@ -118,10 +119,70 @@ final class MellowLocalizationTests: XCTestCase {
             }
             // Owner-approved 2026-12-21: the add-only Photos access also saves the finished video (ADR-061).
             let photos = try XCTUnwrap(strings["NSPhotoLibraryAddUsageDescription"])
-            XCTAssertEqual(photos, language == "ko" ? "촬영한 클립과 완성한 영상을 사진 보관함에 저장할 때 사용해요."
-                                                    : "Mellow saves your recorded clips and finished videos to your Photos library.")
+            let expected = ["ko": "촬영한 클립과 완성한 영상을 사진 보관함에 저장할 때 사용해요.",
+                            "ja": "撮影したクリップと完成した動画を写真ライブラリに保存するときに使用します。",
+                            "en": "Mellow saves your recorded clips and finished videos to your Photos library."]
+            XCTAssertEqual(photos, expected[language])
         }
         XCTAssertEqual(Bundle.main.infoDictionary?["NSPhotoLibraryAddUsageDescription"] as? String,
                        "Mellow saves your recorded clips and finished videos to your Photos library.")
+    }
+
+    // MARK: Japanese (2026-12-22)
+
+    /// Every catalog key has a Japanese value with the key's format values; no Hangul, and no Latin words other than
+    /// the brand and the approved terms (`Mellow`, `Vlog`, `iPhone`, `BGM`, `OK`).
+    func testEveryKeyIsTranslatedInJapaneseWithoutLeaks() throws {
+        let english = try table("en"), japanese = try table("ja")
+        XCTAssertEqual(Set(japanese.keys), Set(english.keys))
+        XCTAssertEqual(japanese.count, english.count)
+        let hangul = try NSRegularExpression(pattern: "[\u{AC00}-\u{D7A3}]")
+        let latinWord = try NSRegularExpression(pattern: "[A-Za-z]{2,}")
+        let japaneseScript = try NSRegularExpression(pattern: "[\u{3000}-\u{30FF}\u{4E00}-\u{9FFF}\u{FF01}-\u{FF5E}]")
+        let formatOnly = try NSRegularExpression(pattern: "^[%@ /→–lld.%0-9]*$")
+        for (key, value) in japanese {
+            let range = NSRange(value.startIndex..., in: value)
+            XCTAssertNil(hangul.firstMatch(in: value, range: range), "Korean in Japanese copy: \(key)")
+            var stripped = value
+            for allowed in ["Mellow", "Vlog", "iPhone", "BGM", "OK", "lld"] { stripped = stripped.replacingOccurrences(of: allowed, with: "") }
+            XCTAssertNil(latinWord.firstMatch(in: stripped, range: NSRange(stripped.startIndex..., in: stripped)), "English in Japanese copy: \(key)")
+            XCTAssertEqual(specifiers(value), specifiers(key), "Japanese format mismatch: \(key)")
+            if formatOnly.firstMatch(in: value, range: range) == nil && !["OK", "BGM"].contains(value) {
+                XCTAssertNotNil(japaneseScript.firstMatch(in: value, range: range), "untranslated Japanese copy: \(key) = \(value)")
+            }
+        }
+    }
+
+    func testJapaneseDynamicValuesKeepTheirArgumentOrder() throws {
+        let japanese = try table("ja")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["%lld개 중 %lld번째"]), 3, 2), "3件中2件目")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["%lld개 중 %lld번째 클립 편집"]), 3, 2), "クリップを編集中（3件中2件目）")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["Clip %lld of %lld, %@"]), 2, 3, "1.5秒"), "クリップ 2/3、1.5秒")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["%@부터 %@까지, %.1f초"]), "0:01", "0:04", 3.0), "0:01から0:04まで、3.0秒")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["준비 진행률 %lld%%"]), 50), "準備の進行状況 50%")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["%.1fs"]), 2.5), "2.5秒")
+        XCTAssertEqual(String(format: try XCTUnwrap(japanese["영상을 만들려면 %@가 더 필요해요. 공간을 확보한 뒤 다시 시도해 주세요."]), "1.2 GB"),
+                       "この動画を作成するには、あと1.2 GB必要です。空き容量を増やしてから、もう一度お試しください。")
+    }
+
+    /// Saving to Photos, sharing, discarding, deleting and replacing stay distinct in Japanese, and the deletion copy
+    /// says the Photos originals stay.
+    func testJapaneseKeepsTheSaveShareDiscardDeleteDistinctions() throws {
+        let japanese = try table("ja")
+        func ja(_ key: String) throws -> String { try XCTUnwrap(japanese[key], key) }
+        XCTAssertEqual(try ja(ExportCopy.saveToPhotos), "写真アプリに保存")
+        XCTAssertEqual(try ja(ExportCopy.share), "共有")
+        XCTAssertEqual(try ja(ExportCopy.discard), "破棄")
+        XCTAssertEqual(try ja("삭제"), "削除")
+        XCTAssertEqual(try ja(ExportCopy.recoveredTitle), "未保存の動画があります")
+        XCTAssertEqual(try ja(ExportCopy.recoveredMessage), "保存または共有できます。")
+        XCTAssertEqual(try ja(ExportCopy.projectChangeTitle), "未保存の完成動画があります")
+        XCTAssertEqual(try ja(ExportCopy.deleteMessage), "プロジェクトを削除すると、前に作成した動画も削除されます。\n残すには、先に保存または共有してください。")
+        XCTAssertEqual(try ja(ExportCopy.replaceMessage), "新しいプロジェクトを作成すると、前に作成した動画は削除されます。\n残すには、先に保存または共有してください。")
+        XCTAssertEqual(try ja(ExportCopy.discardAndDelete), "破棄して削除")
+        let projectDeletion = try ja("이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.")
+        XCTAssertTrue(projectDeletion.hasSuffix("写真アプリの元の動画はそのまま残ります。"), projectDeletion)
+        XCTAssertEqual(Set([ExportCopy.saveToPhotos, ExportCopy.share, ExportCopy.discard, "삭제", "클립 교체"].map { japanese[$0] }).count, 5)
+        XCTAssertNotEqual(try ja(ExportCopy.resultTitle(.uncertain)), try ja(ExportCopy.recoveredTitle))
     }
 }

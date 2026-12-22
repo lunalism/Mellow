@@ -75,6 +75,16 @@ final class MellowUITests: XCTestCase {
         deleteMessage: "This project and its videos saved in Mellow will be deleted. The original videos in Photos stay as they are.", cancel: "Cancel", delete: "Delete",
         editorTitle: "Project", undo: "Undo", redo: "Redo", addClips: "Add Clips", edit: "Length", deleteClip: "Delete Clip", clipPrefix: "Clip ", positionMarker: " of ")
 
+    private static let japanese = LanguageCopy(
+        code: "ja", locale: "ja_JP",
+        record: "撮影", stop: "撮影を停止", switchCamera: "カメラを切り替え", projects: "プロジェクト", duration: "長さ", durationValue: "3秒",
+        saveTitle: "クリップを保存できませんでした", retained: "撮影した動画はMellowに残しています。次にアプリを起動したときに、もう一度写真アプリへの保存を試みます。",
+        denied: "設定で、Mellowによる写真ライブラリへの追加を許可してください。", openSettings: "設定を開く", ok: "OK",
+        projectsTitle: "プロジェクト", start: "新規プロジェクト", load: "保存したプロジェクトを開く", headline: "続きから作りますか？", more: "その他",
+        deleteProject: "プロジェクトを削除", deleteTitle: "プロジェクトを削除しますか？",
+        deleteMessage: "このプロジェクトと、Mellowに保存されたプロジェクトの動画が削除されます。写真アプリの元の動画はそのまま残ります。", cancel: "キャンセル", delete: "削除",
+        editorTitle: "プロジェクト", undo: "取り消す", redo: "やり直す", addClips: "クリップを追加", edit: "長さ", deleteClip: "クリップを削除", clipPrefix: "クリップ ", positionMarker: "件中")
+
     /// The real catalog lookup (`-uiTestLocalizedCopy`) in one app language.
     @MainActor
     private func languageApp(_ copy: LanguageCopy, _ arguments: [String]) -> XCUIApplication {
@@ -93,6 +103,11 @@ final class MellowUITests: XCTestCase {
         for label in labels where !label.isEmpty {
             if copy.code == "en" {
                 XCTAssertNil(label.range(of: "[\u{AC00}-\u{D7A3}]", options: .regularExpression), "\(screen): Korean leaked into English: \(label)")
+            } else if copy.code == "ja" {
+                XCTAssertNil(label.range(of: "[\u{AC00}-\u{D7A3}]", options: .regularExpression), "\(screen): Korean leaked into Japanese: \(label)")
+                var stripped = label
+                for allowed in ["Mellow", "Vlog", "iPhone", "BGM", "OK"] { stripped = stripped.replacingOccurrences(of: allowed, with: "") }
+                XCTAssertNil(stripped.range(of: "[A-Za-z]{2,}", options: .regularExpression), "\(screen): English leaked into Japanese: \(label)")
             } else {
                 var stripped = label
                 for allowed in ["Mellow", "Vlog", "iPhone"] { stripped = stripped.replacingOccurrences(of: allowed, with: "") }
@@ -214,6 +229,38 @@ final class MellowUITests: XCTestCase {
         try verifyProjectsAndEditor(Self.english)
     }
 
+    @MainActor
+    func testJapaneseAppLanguageAcrossCameraProjectsAndEditor() throws {
+        try verifyCameraAndSaveFailure(Self.japanese)
+        try verifyProjectsAndEditor(Self.japanese)
+    }
+
+    /// Owner policy 2026-12-22: the app follows the iOS preferred-language order with the standard bundle lookup —
+    /// the first supported language wins, and English is the fallback when none is supported. `-AppleLanguages` sets
+    /// the same preference list iOS writes for the system language and for the per-app language setting.
+    @MainActor
+    func testPreferredLanguageOrderPicksTheFirstSupportedLanguageOrEnglish() throws {
+        let cases: [(languages: String, locale: String, expected: LanguageCopy)] = [
+            ("(fr, ja, en)", "fr_FR", Self.japanese),
+            ("(de, ko, ja)", "de_DE", Self.korean),
+            ("(ja-JP, ko-KR)", "ja_JP", Self.japanese),
+            ("(fr, de)", "fr_FR", Self.english),
+            ("(zh-Hans)", "zh_CN", Self.english),
+        ]
+        for (languages, locale, expected) in cases {
+            let app = cameraTestApp(["-uiTestLocalizedCopy", "-AppleLanguages", languages, "-AppleLocale", locale,
+                                     "-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+            app.launch()
+            XCTAssertTrue(app.navigationBars[expected.projectsTitle].waitForExistence(timeout: 5), languages)
+            XCTAssertEqual(app.buttons["startNewProject"].label, expected.start, languages)
+            XCTAssertEqual(app.buttons["loadExistingProject"].label, expected.load, languages)
+            XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, expected.headline, languages)
+            assertNoLanguageLeak(app, expected, screen: "Projects \(languages)")
+            print("L10N-ORDER \(languages) -> \(expected.code)")
+            app.terminate()
+        }
+    }
+
     /// ADR-051 on the Phase 6 preparation sheet, through the production catalog lookup: title, message, `취소` / `Cancel`,
     /// the progress element's label and value, and the second item's position, in Korean and in English.
     /// These are the accessibility values the app exposes to XCUITest — not a recording of VoiceOver speech.
@@ -222,6 +269,7 @@ final class MellowUITests: XCTestCase {
         let expected: [(LanguageCopy, title: String, message: String, cancel: String, progress: String, first: String, second: String)] = [
             (Self.korean, "영상을 준비하고 있어요", "잠시만 기다려주세요.", "취소", "준비 진행률", "2개 중 1번째", "2개 중 2번째"),
             (Self.english, "Preparing your videos", "Just a moment.", "Cancel", "Preparation progress", "1 of 2", "2 of 2"),
+            (Self.japanese, "動画を準備しています", "少々お待ちください。", "キャンセル", "準備の進行状況", "2件中1件目", "2件中2件目"),
         ]
         for (copy, title, message, cancelLabel, progressLabel, first, second) in expected {
             let app = languageApp(copy, ["-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestProjectsEntry",
@@ -2269,6 +2317,719 @@ final class MellowUITests: XCTestCase {
         capture(app, name: "delete-confirmation-en")
         alert.buttons["Cancel"].tap()
         XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "nothing was changed")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    // MARK: - Japanese app language (2026-12-22)
+
+    private static let japaneseArguments = ["-uiTestLocalizedCopy", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+
+    /// Captures the screen and logs any text the accessibility audit reports as clipped (`.textClipped`). Logged, not
+    /// asserted: on 2026-12-22 the same audit reported the same elements in Korean and English on screens whose text is
+    /// visibly whole (onboarding rows, the saved result, `Delete Clip`), so truncation is judged from the screenshots.
+    @MainActor
+    private func captureJapanese(_ app: XCUIApplication, _ name: String) {
+        capture(app, name: name)
+        try? app.performAccessibilityAudit(for: [.textClipped]) { issue in
+            let line = "\(name): \(issue.element?.label ?? "?") | \(issue.compactDescription)"
+            print("L10N-CLIP \(line)")
+            return true
+        }
+    }
+
+    @MainActor
+    private func expectJapanese(_ element: XCUIElement, _ expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), expected, file: file, line: line)
+        XCTAssertEqual(element.label, expected, file: file, line: line)
+    }
+
+    /// Onboarding, Camera, the Video Editing tools (length, framing, captions with Japanese text, order, delete) in
+    /// Japanese through the production catalog lookup.
+    @MainActor
+    func testJapaneseOnboardingAndEditorScreens() throws {
+        var app = cameraTestApp(Self.japaneseArguments + ["-cameraNotDetermined", "-micNotDetermined", "-photosAddNotDetermined", "-uiTestResetOnboarding"])
+        app.launch()
+        expectJapanese(app.staticTexts["permissionOnboardingTitle"], "はじめる前に")
+        captureJapanese(app, "ja-onboarding-camera")
+        app.buttons["permissionAllow-camera"].tap()
+        XCTAssertTrue(app.buttons["permissionAllow-microphone"].waitForExistence(timeout: 3))
+        app.buttons["permissionAllow-microphone"].tap()
+        XCTAssertTrue(app.buttons["permissionAllow-photos"].waitForExistence(timeout: 3))
+        captureJapanese(app, "ja-onboarding-all-rows")
+        app.buttons["permissionAllow-photos"].tap()
+        expectJapanese(app.buttons["startMellow"], "Mellowをはじめる")
+        assertNoLanguageLeak(app, Self.japanese, screen: "Onboarding")
+        app.buttons["startMellow"].tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-camera")
+        app.terminate()
+
+        app = legacyRecentApp(Self.japaneseArguments + Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        expectJapanese(app.staticTexts["videoStageTitle"], "動画編集")
+        let tools = ["toolTrim": "長さ", "toolFraming": "構図", "toolCaptions": "字幕", "toolOrder": "順番", "toolDelete": "削除"]
+        for (id, name) in tools { XCTAssertEqual(app.buttons[id].label, name, id) }
+        expectJapanese(app.buttons["stageNext"], "次へ")
+        assertNoLanguageLeak(app, Self.japanese, screen: "Video Editing")
+        captureJapanese(app, "ja-video-stage")
+
+        app.buttons["editorClip-1"].tap()
+        XCTAssertEqual(app.buttons["editorClip-1"].value as? String, "選択中")
+        app.buttons["toolTrim"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5))
+        expectJapanese(app.buttons["clipEditCancel"], "キャンセル")
+        expectJapanese(app.buttons["deleteSelectedClip"], "クリップを削除")
+        assertNoLanguageLeak(app, Self.japanese, screen: "Trim")
+        captureJapanese(app, "ja-trim")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolFraming"].waitForExistence(timeout: 5))
+
+        app.buttons["toolFraming"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["framingEditor"].waitForExistence(timeout: 5))
+        expectJapanese(app.buttons["framingReset"], "構図をリセット")
+        assertNoLanguageLeak(app, Self.japanese, screen: "Framing")
+        captureJapanese(app, "ja-framing")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolCaptions"].waitForExistence(timeout: 5))
+
+        app.buttons["toolCaptions"].tap()
+        expectJapanese(app.buttons["addCaption"], "字幕を追加")
+        XCTAssertTrue(app.staticTexts["このクリップの再生中に字幕が表示されます。"].exists)
+        captureJapanese(app, "ja-captions-empty")
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("東京の週末、紅葉がきれいでした")
+        app.buttons["captionCategory_font"].tap()
+        expectJapanese(app.buttons["captionFont_serif"], "明朝")
+        expectJapanese(app.buttons["captionCategory_stroke"], "縁取り")
+        captureJapanese(app, "ja-captions-font")
+        app.buttons["captionApply"].tap()
+        expectJapanese(app.staticTexts["captionCount"], "字幕 1件")
+        captureJapanese(app, "ja-captions-list")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolOrder"].waitForExistence(timeout: 5))
+
+        app.buttons["editorClip-2"].tap()
+        app.buttons["toolOrder"].tap()
+        XCTAssertTrue(app.otherElements["orderPanel"].waitForExistence(timeout: 5))
+        expectJapanese(app.staticTexts["orderTitle"], "順番を変更")
+        expectJapanese(app.staticTexts["orderPosition"], "位置 2 / 3")
+        expectJapanese(app.buttons["orderEarlier"], "前へ")
+        expectJapanese(app.buttons["orderLater"], "後ろへ")
+        assertNoLanguageLeak(app, Self.japanese, screen: "Order")
+        captureJapanese(app, "ja-order")
+        app.buttons["orderCancel"].tap()
+        XCTAssertTrue(app.buttons["toolDelete"].waitForExistence(timeout: 5))
+        app.buttons["toolDelete"].tap()
+        let delete = app.alerts["クリップを削除しますか？"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.buttons["削除"].exists)
+        captureJapanese(app, "ja-confirm-delete-clip")
+        delete.buttons["キャンセル"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// Japanese at a large accessibility text size (AX XL): Projects, the delete warning, Video Editing, Sound, Final
+    /// Review and the saved result, for layout review (attachments `ja-axl-…`).
+    @MainActor
+    func testJapaneseScreensAtLargeTextSize() throws {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        var app = legacyRecentApp(Self.japaneseArguments + large + ["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["プロジェクト"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-axl-projects")
+        app.buttons["projectsMoreMenu"].tap()
+        app.buttons["deleteProject"].tap()
+        let delete = app.alerts["プロジェクトを削除しますか？"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-axl-confirm-delete-project")
+        delete.buttons["キャンセル"].tap()
+        app.terminate()
+
+        app = legacyRecentApp(Self.japaneseArguments + large + Self.editorArguments + ["-uiTestExport=success"])
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-axl-video-stage")
+        openSound(app)
+        captureJapanese(app, "ja-axl-sound")
+        app.buttons["stageNext"].tap()
+        XCTAssertTrue(app.staticTexts["reviewTitle"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-axl-final-review")
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "写真アプリに保存しました")
+        captureJapanese(app, "ja-axl-saved")
+        app.terminate()
+    }
+
+    // MARK: - Visual review tour (owner wording/layout review, 2026-12-22)
+
+    private struct ReviewWords {
+        let cancel, delete, discard, createNew, ok, record, adding: String
+    }
+
+    private static let reviewWords: [String: (locale: String, words: ReviewWords)] = [
+        "ko": ("ko_KR", ReviewWords(cancel: "취소", delete: "삭제", discard: "버리기", createNew: "새 프로젝트 만들기", ok: "확인",
+                                    record: "촬영", adding: "사진 앱에 추가하고 있어요")),
+        "en": ("en_US", ReviewWords(cancel: "Cancel", delete: "Delete", discard: "Discard", createNew: "Create New Project", ok: "OK",
+                                    record: "Record", adding: "Adding to Photos")),
+        "ja": ("ja_JP", ReviewWords(cancel: "キャンセル", delete: "削除", discard: "破棄", createNew: "新規プロジェクトを作成", ok: "OK",
+                                    record: "撮影", adding: "写真アプリに追加しています")),
+    ]
+
+    /// The same fixtures, selections, playheads and states in every app language, one language per run. Opt-in:
+    /// `TEST_RUNNER_MELLOW_REVIEW_LANG=ko|en|ja` (and `TEST_RUNNER_MELLOW_REVIEW_TEXT=large` for AX XL text) on the
+    /// `xcodebuild` command line; skipped in the regular suite. Attachments are named `review-NN-<screen>`.
+    @MainActor
+    func testVisualReviewTour() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let code = environment["MELLOW_REVIEW_LANG"], let entry = Self.reviewWords[code] else {
+            throw XCTSkip("visual review tour runs only with TEST_RUNNER_MELLOW_REVIEW_LANG")
+        }
+        let w = entry.words
+        var base = ["-uiTestLocalizedCopy", "-AppleLanguages", "(\(code))", "-AppleLocale", entry.locale]
+        if environment["MELLOW_REVIEW_TEXT"] == "large" {
+            base += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        }
+        func shot(_ app: XCUIApplication, _ name: String) {
+            Thread.sleep(forTimeInterval: 1.2)  // let sheets, alerts and panels finish animating so every language shows the same state
+            capture(app, name: "review-\(name)")
+        }
+        func alert(_ app: XCUIApplication, timeout: TimeInterval = 10) -> XCUIElement {
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: timeout), "alert")
+            return alert
+        }
+        func result(_ app: XCUIApplication) { XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 20)) }
+        let editor = base + Self.editorArguments
+
+        // Onboarding and Camera.
+        var app = cameraTestApp(base + ["-cameraNotDetermined", "-micNotDetermined", "-photosAddNotDetermined", "-uiTestResetOnboarding"])
+        app.launch()
+        XCTAssertTrue(app.buttons["permissionAllow-camera"].waitForExistence(timeout: 5))
+        shot(app, "01-onboarding-first")
+        app.buttons["permissionAllow-camera"].tap()
+        XCTAssertTrue(app.buttons["permissionAllow-microphone"].waitForExistence(timeout: 3))
+        app.buttons["permissionAllow-microphone"].tap()
+        XCTAssertTrue(app.buttons["permissionAllow-photos"].waitForExistence(timeout: 3))
+        app.buttons["permissionAllow-photos"].tap()
+        XCTAssertTrue(app.buttons["startMellow"].waitForExistence(timeout: 3))
+        shot(app, "02-onboarding-all-allowed")
+        app.buttons["startMellow"].tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        waitUntilRecordReady(app, recordLabel: w.record)
+        shot(app, "03-camera")
+        app.terminate()
+
+        app = cameraTestApp(base + ["-photosSaveFails"])
+        launchToCamera(app)
+        waitUntilRecordReady(app, recordLabel: w.record)
+        app.buttons["cameraShutter"].tap()
+        sleep(2)
+        app.buttons["cameraShutter"].tap()
+        XCTAssertTrue(app.buttons["dismissRecordingFailure"].waitForExistence(timeout: 5))
+        shot(app, "04-camera-clip-save-failed")
+        app.terminate()
+
+        app = cameraTestApp(base + ["-photosAddDenied", "-uiTestSkipOnboarding"])
+        launchToCamera(app)
+        waitUntilRecordReady(app, recordLabel: w.record)
+        app.buttons["cameraShutter"].tap()
+        XCTAssertTrue(app.buttons["openSettings"].waitForExistence(timeout: 3))
+        shot(app, "05-camera-photos-denied")
+        app.terminate()
+
+        app = cameraTestApp(base + ["-cameraDenied", "-uiTestSkipOnboarding"])
+        launchToCamera(app)
+        XCTAssertTrue(app.buttons["openSettings"].waitForExistence(timeout: 5))
+        shot(app, "06-camera-access-off")
+        app.terminate()
+
+        // Projects: empty, saved, new-project confirmation, delete confirmation.
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        shot(app, "07-projects-empty")
+        app.terminate()
+
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.buttons["loadExistingProject"].waitForExistence(timeout: 5))
+        shot(app, "08-projects-saved")
+        app.buttons["startNewProject"].tap()
+        alert(app).buttons[w.cancel].tap()
+        app.buttons["startNewProject"].tap()
+        _ = alert(app)
+        shot(app, "09-confirm-new-project")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        app.buttons["projectsMoreMenu"].tap()
+        XCTAssertTrue(app.buttons["deleteProject"].waitForExistence(timeout: 3))
+        shot(app, "10-projects-menu")
+        app.buttons["deleteProject"].tap()
+        _ = alert(app)
+        shot(app, "11-confirm-delete-project")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        app.terminate()
+
+        // Import: preparation, a too-short video, storage shortage, range selection.
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=mixed", "-uiTestNormalizerDelay=4000"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["preparationSheet"].waitForExistence(timeout: 180))
+        shot(app, "12-import-preparing")
+        app.buttons["cancelPreparation"].tap()
+        app.terminate()
+
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=short"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        _ = alert(app, timeout: 20)
+        shot(app, "13-import-too-short")
+        app.alerts.firstMatch.buttons[w.ok].tap()
+        app.terminate()
+
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry", "-uiTestMediaSelection=normalized", "-uiTestImportCapacityShortage=c1:1"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        _ = alert(app, timeout: 60)
+        shot(app, "14-import-storage-shortage")
+        app.alerts.firstMatch.buttons[w.ok].tap()
+        app.terminate()
+
+        app = legacyRecentApp(base + addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 180))
+        shot(app, "15-range-first")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.buttons["rangeBack"].waitForExistence(timeout: 10))
+        shot(app, "16-range-second")
+        app.buttons["rangeCancel"].tap()
+        app.terminate()
+
+        // Video Editing: stage, length, framing, captions, order, delete.
+        app = legacyRecentApp(editor)
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        shot(app, "17-video-stage")
+        app.buttons["editorClip-1"].tap()
+        app.buttons["toolTrim"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5))
+        shot(app, "18-length")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolFraming"].waitForExistence(timeout: 5))
+        app.buttons["toolFraming"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["framingEditor"].waitForExistence(timeout: 5))
+        shot(app, "19-framing")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolCaptions"].waitForExistence(timeout: 5))
+        app.buttons["toolCaptions"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        shot(app, "20-captions-empty")
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("週末の旅 Weekend 주말")
+        shot(app, "21-caption-typing")
+        app.buttons["captionCategory_font"].tap()
+        XCTAssertTrue(app.buttons["captionFont_serif"].waitForExistence(timeout: 5))
+        shot(app, "22-caption-fonts")
+        app.buttons["captionCategory_stroke"].tap()
+        shot(app, "23-caption-outline")
+        app.buttons["captionApply"].tap()
+        XCTAssertTrue(app.staticTexts["captionCount"].waitForExistence(timeout: 5))
+        shot(app, "24-captions-list")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolOrder"].waitForExistence(timeout: 5))
+        app.buttons["editorClip-2"].tap()
+        app.buttons["toolOrder"].tap()
+        XCTAssertTrue(app.otherElements["orderPanel"].waitForExistence(timeout: 5))
+        shot(app, "25-order")
+        app.buttons["orderCancel"].tap()
+        XCTAssertTrue(app.buttons["toolDelete"].waitForExistence(timeout: 5))
+        app.buttons["toolDelete"].tap()
+        _ = alert(app)
+        shot(app, "26-confirm-delete-clip")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+
+        // Sound Editing and the music list.
+        openSound(app)
+        shot(app, "27-sound-no-music")
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
+        shot(app, "28-music-list")
+        app.buttons["musicChoose-morning-light"].tap()
+        XCTAssertTrue(app.buttons["stageNext"].waitForExistence(timeout: 5))
+        shot(app, "29-sound-music-chosen")
+        app.buttons["stageNext"].tap()
+        XCTAssertTrue(app.staticTexts["reviewTitle"].waitForExistence(timeout: 5))
+        shot(app, "30-final-review")
+        app.terminate()
+
+        // Export: progress, saved, re-save.
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportSlow"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForExistence(timeout: 5))
+        shot(app, "31-export-making")
+        result(app)
+        shot(app, "32-export-saved")
+        swipeResultPanelAway(app)
+        app.buttons["reviewSaveVideo"].tap()
+        _ = alert(app)
+        shot(app, "33-confirm-resave")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        app.terminate()
+
+        // Photos failure and the unsaved-result confirmations.
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        result(app)
+        shot(app, "34-photos-save-failed")
+        app.buttons["exportDone"].tap()
+        _ = alert(app)
+        shot(app, "35-confirm-discard-on-done")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 5))
+        swipeResultPanelAway(app)
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        app.buttons["editorLeave"].tap()
+        _ = alert(app)
+        shot(app, "36-confirm-leave-unsaved")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        app.terminate()
+
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportPhotos=denied"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        result(app)
+        shot(app, "37-photos-not-allowed")
+        app.terminate()
+
+        for (outcome, name) in [("failure", "38-export-failed"), ("music", "39-export-failed-music"), ("storage", "40-export-storage")] {
+            app = legacyRecentApp(editor + ["-uiTestExport=\(outcome)"])
+            app.launch()
+            openReview(app)
+            app.buttons["reviewSaveVideo"].tap()
+            _ = alert(app)
+            shot(app, name)
+            app.terminate()
+        }
+
+        // An uncertain save, recovered after relaunch.
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportPhotos=hang"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel(w.adding, timeout: 10))
+        shot(app, "41-export-adding-to-photos")
+        app.terminate()
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        app.launch()
+        result(app)
+        shot(app, "42-uncertain-save-recovered")
+        app.buttons["exportSaveAgain"].tap()
+        _ = alert(app)
+        shot(app, "43-confirm-save-again-uncertain")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        XCTAssertTrue(app.buttons["exportDiscard"].waitForExistence(timeout: 5))
+        app.buttons["exportDiscard"].tap()
+        _ = alert(app)
+        app.alerts.firstMatch.buttons[w.discard].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        // Relaunch recovery and the Projects warnings.
+        leaveUnsavedExportOnDisk()
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.buttons["startNewProject"].tap()
+        alert(app).buttons[w.createNew].tap()
+        _ = alert(app)
+        shot(app, "44-warning-replace-unsaved")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["projectsMoreMenu"].tap()
+        app.buttons["deleteProject"].tap()
+        alert(app).buttons[w.delete].tap()
+        sleep(1)
+        _ = alert(app)
+        shot(app, "45-warning-delete-unsaved")
+        app.alerts.firstMatch.buttons[w.cancel].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        result(app)
+        shot(app, "46-relaunch-recovery")
+        app.buttons["exportDiscard"].tap()
+        _ = alert(app)
+        shot(app, "47-confirm-discard-recovered")
+        app.alerts.firstMatch.buttons[w.discard].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    /// Owner policy 2026-12-22: changing the app language and relaunching changes only the displayed language — the
+    /// user's caption, the chosen music and both volume levels read back the same in Korean, English and Japanese.
+    @MainActor
+    func testChangingAppLanguageKeepsProjectData() throws {
+        let caption = "週末の旅 Weekend 주말"
+        var app = legacyRecentApp(Self.japaneseArguments + Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-1"].waitForExistence(timeout: 5))
+        app.buttons["editorClip-1"].tap()
+        app.buttons["toolCaptions"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(caption)
+        app.buttons["captionApply"].tap()
+        app.buttons["clipEditDone"].tap()
+        XCTAssertTrue(app.buttons["toolTrim"].waitForExistence(timeout: 5))
+        openSound(app)
+        app.buttons["soundMusicRow"].tap()
+        XCTAssertTrue(app.buttons["musicChoose-morning-light"].waitForExistence(timeout: 5))
+        app.buttons["musicChoose-morning-light"].tap()
+        XCTAssertTrue(app.buttons["stageNext"].waitForExistence(timeout: 5))
+        app.sliders["soundOriginalSlider"].adjust(toNormalizedSliderPosition: 0.3)
+        let original = soundValue(app, "soundOriginalSlider"), music = soundValue(app, "soundMusicSlider")
+        XCTAssertEqual(music, "50%")
+        soundBackToVideo(app)
+        app.terminate()
+
+        for (code, locale) in [("ko", "ko_KR"), ("en", "en_US"), ("ja", "ja_JP")] {
+            app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(\(code))", "-AppleLocale", locale,
+                                   "-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+            app.launch()
+            XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 10), code)
+            XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5), code)
+            openSound(app)
+            XCTAssertEqual(soundValue(app, "soundOriginalSlider"), original, code)
+            XCTAssertEqual(soundValue(app, "soundMusicSlider"), music, code)
+            XCTAssertTrue(app.buttons["soundMusicRow"].label.contains("Morning Light"), code)
+            soundBackToVideo(app)
+            app.buttons["editorClip-1"].tap()
+            app.buttons["toolCaptions"].tap()
+            XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5), code)
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", caption)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(code): the caption keeps its text")
+            capture(app, name: "language-switch-\(code)")
+            print("L10N-DATA \(code) original=\(original) music=\(music) caption=kept")
+            app.terminate()
+        }
+        app = legacyRecentApp(Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    private static let japaneseSound = SoundCopy(next: "次へ", previous: "戻る", videoTitle: "動画編集", soundTitle: "サウンド編集",
+                                                 reviewTitle: "最終チェック", saveVideo: "動画を保存", share: "共有", zeroTime: "0.0秒",
+                                                 original: "元の音", music: "BGM", noMusic: "BGMなし", entire: "動画全体", on: "オン", off: "オフ",
+                                                 choose: "曲を選択", change: "曲を変更", previewOf: "%@を試聴", stopPreview: "試聴を停止",
+                                                 previewing: "試聴中", close: "リストを閉じる", musicSlider: "動画全体のBGM",
+                                                 clip: { "クリップ \($0)" }, originalOf: { "クリップ \($0) の元の音" })
+
+    @MainActor
+    func testSoundScreenInJapanese() throws {
+        let app = legacyRecentApp(Self.japaneseArguments + Self.editorArguments)
+        app.launch()
+        try captureSound(app, prefix: "sound-ja", copy: Self.japaneseSound)
+        try captureReview(app, prefix: "sound-ja", copy: Self.japaneseSound)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
+    @MainActor
+    func testRangeStepInJapanese() throws {
+        let app = legacyRecentApp(Self.japaneseArguments + addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.otherElements["projectEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 2))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 90))
+        expectJapanese(app.staticTexts["rangeTitle"], "範囲を選択")
+        expectJapanese(app.staticTexts["rangeProgress"], "長い動画 1 / 2")
+        expectJapanese(app.staticTexts["rangeLength"], "5.0秒を選択中")
+        expectJapanese(app.buttons["rangeConfirm"], "次へ")
+        expectJapanese(app.buttons["rangeSkip"], "スキップ")
+        XCTAssertTrue(app.staticTexts["元の動画全体"].exists)
+        XCTAssertTrue(app.staticTexts["1〜5秒を選択"].exists)
+        assertNoLanguageLeak(app, Self.japanese, screen: "Range step")
+        captureJapanese(app, "ja-range-1-of-2")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["rangeProgress"].waitForLabel("長い動画 2 / 2"))
+        expectJapanese(app.buttons["rangeConfirm"], "完了")
+        expectJapanese(app.buttons["rangeBack"], "前の動画")
+        captureJapanese(app, "ja-range-2-of-2")
+        app.buttons["rangeCancel"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Every Export, recovery and Projects warning screen in Japanese (attachments named `ja-…`), mirroring the Korean
+    /// wording review.
+    @MainActor
+    func testExportScreensInJapaneseForWordingReview() throws {
+        let ja = Self.japaneseArguments + Self.editorArguments
+        var app = legacyRecentApp(ja + ["-uiTestExport=success", "-uiTestExportSlow"])
+        app.launch()
+        openReview(app)
+        expectJapanese(app.staticTexts["reviewTitle"], "最終チェック")
+        captureJapanese(app, "ja-00-final-review")
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel("動画を作成しています", timeout: 5))
+        captureJapanese(app, "ja-01-progress-making")
+        resultTitle(app, "写真アプリに保存しました")
+        captureJapanese(app, "ja-03-saved")
+        swipeResultPanelAway(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let resave = app.alerts["写真アプリに保存済みの動画です"]
+        XCTAssertTrue(resave.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-04-confirm-resave")
+        resave.buttons["キャンセル"].tap()
+        app.terminate()
+
+        app = legacyRecentApp(ja + ["-uiTestExport=success", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "写真アプリに保存できませんでした")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label, "作成した動画はそのまま残っています。もう一度保存するか、共有できます。")
+        captureJapanese(app, "ja-05-photos-failed")
+        app.buttons["exportDone"].tap()
+        let discard = app.alerts["未保存の動画を破棄しますか？"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-08-confirm-done-unsaved")
+        discard.buttons["キャンセル"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 5))
+        swipeResultPanelAway(app)
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        app.buttons["toolDelete"].tap()
+        let deleteClip = app.alerts["クリップを削除しますか？"]
+        XCTAssertTrue(deleteClip.waitForExistence(timeout: 5))
+        deleteClip.buttons["削除"].tap()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let forNew = app.alerts["未保存の動画を破棄しますか？"]
+        XCTAssertTrue(forNew.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-09-confirm-discard-for-new-export")
+        forNew.buttons["キャンセル"].tap()
+        app.buttons["stagePrevious"].tap()
+        soundBackToVideo(app)
+        let leave = app.buttons["editorLeave"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        leave.tap()
+        let leaving = app.alerts["未保存の動画があります"]
+        XCTAssertTrue(leaving.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-10-confirm-leave")
+        leaving.buttons["キャンセル"].tap()
+        app.terminate()
+
+        app = legacyRecentApp(ja + ["-uiTestExport=success", "-uiTestExportPhotos=denied"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        resultTitle(app, "写真アプリに保存できませんでした")
+        captureJapanese(app, "ja-06-photos-not-authorized")
+        app.terminate()
+
+        for (outcome, title, name) in [("failure", "動画を作成できませんでした", "ja-11-render-failed"),
+                                       ("music", "動画を作成できませんでした", "ja-12-render-failed-music"),
+                                       ("storage", "空き容量が足りません", "ja-13-storage-blocked")] {
+            app = legacyRecentApp(ja + ["-uiTestExport=\(outcome)"])
+            app.launch()
+            openReview(app)
+            app.buttons["reviewSaveVideo"].tap()
+            XCTAssertTrue(app.alerts[title].waitForExistence(timeout: 10), name)
+            captureJapanese(app, name)
+            app.terminate()
+        }
+
+        app = legacyRecentApp(ja + ["-uiTestExport=success", "-uiTestExportPhotos=hang"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel("写真アプリに追加しています", timeout: 10))
+        captureJapanese(app, "ja-02-progress-adding")
+        app.terminate()
+        app = legacyRecentApp(Self.japaneseArguments + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        app.launch()
+        resultTitle(app, "保存されたか確認できませんでした")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label,
+                       "まず写真アプリで確認してください。もう一度保存すると、同じ動画がもう1本増えることがあります。")
+        captureJapanese(app, "ja-07-uncertain-recovered")
+        app.buttons["exportSaveAgain"].tap()
+        let retry = app.alerts["もう一度保存しますか？"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-07b-confirm-retry-uncertain")
+        retry.buttons["キャンセル"].tap()
+        XCTAssertTrue(app.buttons["exportDiscard"].waitForExistence(timeout: 5))
+        app.buttons["exportDiscard"].tap()
+        let discardRecovered = app.alerts["未保存の動画を破棄しますか？"]
+        XCTAssertTrue(discardRecovered.waitForExistence(timeout: 5))
+        discardRecovered.buttons["破棄"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        leaveUnsavedExportOnDisk()
+        app = legacyRecentApp(Self.japaneseArguments + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["プロジェクト"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-projects")
+        app.buttons["startNewProject"].tap()
+        let confirm = app.alerts["新規プロジェクトをはじめますか？"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-confirm-new-project")
+        confirm.buttons["新規プロジェクトを作成"].tap()
+        let warning = app.alerts["未保存の完成動画があります"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-14-warning-project-replace")
+        warning.buttons["キャンセル"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        app.buttons["projectsMoreMenu"].tap()
+        app.buttons["deleteProject"].tap()
+        let deleteProject = app.alerts["プロジェクトを削除しますか？"]
+        XCTAssertTrue(deleteProject.waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-confirm-delete-project")
+        deleteProject.buttons["削除"].tap()
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.buttons["破棄して削除"].exists)
+        XCTAssertTrue(warning.staticTexts["プロジェクトを削除すると、前に作成した動画も削除されます。\n残すには、先に保存または共有してください。"].exists)
+        captureJapanese(app, "ja-15-warning-project-delete")
+        warning.buttons["キャンセル"].tap()
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        app.buttons["loadExistingProject"].tap()
+        resultTitle(app, "未保存の動画があります")
+        XCTAssertEqual(app.staticTexts["exportResultMessage"].label, "保存または共有できます。")
+        XCTAssertEqual(app.buttons["exportSaveAgain"].label, "もう一度保存")
+        captureJapanese(app, "ja-16-relaunch-recovery")
+        app.buttons["exportDiscard"].tap()
+        XCTAssertTrue(app.alerts["未保存の動画を破棄しますか？"].waitForExistence(timeout: 5))
+        captureJapanese(app, "ja-17-confirm-discard-recovered")
+        app.alerts["未保存の動画を破棄しますか？"].buttons["破棄"].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["プロジェクト"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
         removeProjects(in: app)
