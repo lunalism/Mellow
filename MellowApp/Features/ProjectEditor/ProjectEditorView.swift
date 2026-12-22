@@ -409,7 +409,7 @@ struct ProjectEditorView: View {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text(editor.isNew ? L("자막 추가") : L("자막 편집"))
-                            .font(.headline)
+                            .mellowFont(.stageHeading)
                             .foregroundStyle(EditorWorkspace.primaryText)
                         Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
                             .font(.caption2).monospacedDigit()
@@ -503,7 +503,7 @@ struct ProjectEditorView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     Text(L("클립 %lld / %lld", selectedPosition ?? 0, model.orderedClips.count))
-                        .font(.headline).monospacedDigit()
+                        .mellowFont(.stageHeading, monospacedDigits: true)
                         .foregroundStyle(EditorWorkspace.primaryText)
                         .accessibilityIdentifier("clipEditTitle")
                         .accessibilityLabel(L("%lld개 중 %lld번째 클립 편집", model.orderedClips.count, selectedPosition ?? 0))

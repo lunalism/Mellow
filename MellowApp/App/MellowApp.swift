@@ -10,6 +10,7 @@ struct MellowApp: App {
         WindowGroup {
             HomeView(model: environment.home)
                 .environment(environment)
+                .mellowWidthClassRoot()
                 .preferredColorScheme(uiTestColorScheme)
         }
         .modelContainer(environment.modelContainer)

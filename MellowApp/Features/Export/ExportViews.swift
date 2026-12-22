@@ -145,7 +145,7 @@ struct FinalReviewActions: View {
         Button(action: perform) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.body.weight(.semibold))
-                Text(title).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).mellowFont(.primaryAction, weight: .semibold).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(!isEnabled ? EditorWorkspace.disabledText
                              : primary ? MellowDesignSystem.signatureForeground : EditorWorkspace.primaryText)
@@ -248,7 +248,7 @@ struct ExportResultPanel: View {
                 .foregroundStyle(status == .saved ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.primaryText)
                 .accessibilityHidden(true)
             Text(title(status))
-                .font(.title3.weight(.semibold))
+                .mellowFont(.sectionHeading, weight: .semibold)
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("exportResultTitle")
@@ -294,7 +294,7 @@ struct ExportResultPanel: View {
     private func button(_ title: String, identifier: String, primary: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.body.weight(.semibold))
+                .mellowFont(.primaryAction, weight: .semibold)
                 .foregroundStyle(primary ? MellowDesignSystem.signatureForeground : EditorWorkspace.primaryText)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(primary ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.control, in: Capsule())

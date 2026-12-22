@@ -404,7 +404,7 @@ struct MusicPickerSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(L("배경음악")).font(.headline).foregroundStyle(EditorWorkspace.primaryText)
+                Text(L("배경음악")).mellowFont(.stageHeading).foregroundStyle(EditorWorkspace.primaryText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: close) {

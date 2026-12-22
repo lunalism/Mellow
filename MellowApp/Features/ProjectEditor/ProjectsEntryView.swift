@@ -37,7 +37,7 @@ struct ProjectsEntryView: View {
                     ProjectsEntryVisualView(visual: content.visual)
                         .padding(.bottom, 24)
                     Text(content.headline)
-                        .font(.title2.weight(.semibold))
+                        .mellowFont(.screenHeading, weight: .semibold)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("projectsEntryHeadline")
                         .padding(.bottom, 8)
@@ -227,7 +227,7 @@ struct ImportPreparationSheet: View {
             Color(.systemBackground).ignoresSafeArea()
             VStack(spacing: 16) {
                 Text(ImportPreparationCopy.title)
-                    .font(.title3.weight(.semibold))
+                    .mellowFont(.sectionHeading, weight: .semibold)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($isTitleFocused)
                 Text(ImportPreparationCopy.message)
@@ -392,7 +392,7 @@ private struct ProjectsPrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "plus").font(.subheadline.weight(.semibold)).accessibilityHidden(true)
-                Text(title).font(.headline)
+                Text(title).mellowFont(.primaryAction)
             }
             .foregroundStyle(MellowDesignSystem.signatureForeground)
             .padding(.horizontal, 24)

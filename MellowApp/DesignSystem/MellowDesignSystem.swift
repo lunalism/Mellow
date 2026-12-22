@@ -86,3 +86,186 @@ func L(_ key: String) -> String { MellowLocalization.string(key) }
 func L(_ key: String, _ arguments: CVarArg...) -> String {
     String(format: MellowLocalization.string(key), locale: .current, arguments: arguments)
 }
+
+// MARK: - Width-adaptive typography (ADR-063, Option C)
+
+/// Layout width class from the app window's available width in logical points (never the device model, pixel size or
+/// `UIScreen.main`). Compact (< 400pt) is the approved baseline and the safe fallback for anything narrower than the
+/// 390pt optimisation floor; Standard is 400–419pt; Wide is 420pt and up.
+enum MellowWidthClass: String, CaseIterable, Sendable {
+    case compact, standard, wide
+
+    static let standardMinimumWidth: CGFloat = 400
+    static let wideMinimumWidth: CGFloat = 420
+
+    init(width: CGFloat) {
+        if width >= Self.wideMinimumWidth {
+            self = .wide
+        } else if width >= Self.standardMinimumWidth {
+            self = .standard
+        } else {
+            self = .compact
+        }
+    }
+}
+
+/// App-UI text roles that follow the approved width-class matrix. Video caption rendering never uses these.
+/// Base sizes are points at the default Dynamic Type size; the Compact column equals the semantic text style the role
+/// already used, so Compact renders exactly the approved semantic font.
+enum MellowTextRole: CaseIterable, Sendable {
+    case screenHeading, sectionHeading, stageHeading, primaryAction, body, supporting, footnote, toolLabel, metadata
+
+    /// The semantic style the role used before Option C; also the Dynamic Type curve its sizes scale along.
+    var textStyle: Font.TextStyle {
+        switch self {
+        case .screenHeading: .title2
+        case .sectionHeading: .title3
+        case .stageHeading: .headline
+        case .primaryAction: .headline
+        case .body: .body
+        case .supporting: .subheadline
+        case .footnote: .footnote
+        case .toolLabel: .caption
+        case .metadata: .caption2
+        }
+    }
+
+    func baseSize(for widthClass: MellowWidthClass) -> CGFloat {
+        let sizes: (compact: CGFloat, standard: CGFloat, wide: CGFloat) = switch self {
+        case .screenHeading: (22, 23, 24)
+        case .sectionHeading: (20, 21, 22)
+        case .stageHeading: (17, 17, 18)
+        case .primaryAction: (17, 17, 18)
+        case .body: (17, 17, 17)
+        case .supporting: (15, 15, 15)
+        case .footnote: (13, 13, 13)
+        case .toolLabel: (12, 12, 13)
+        case .metadata: (11, 11, 11)
+        }
+        return switch widthClass {
+        case .compact: sizes.compact
+        case .standard: sizes.standard
+        case .wide: sizes.wide
+        }
+    }
+
+    /// The exact semantic font the role used before Option C (`.title2`, `.headline`, …).
+    var semanticFont: Font {
+        switch self {
+        case .screenHeading: .title2
+        case .sectionHeading: .title3
+        case .stageHeading, .primaryAction: .headline
+        case .body: .body
+        case .supporting: .subheadline
+        case .footnote: .footnote
+        case .toolLabel: .caption
+        case .metadata: .caption2
+        }
+    }
+
+    /// Weight of the semantic style itself (`headline` is semibold); explicit weights at call sites override it.
+    var defaultWeight: Font.Weight { textStyle == .headline ? .semibold : .regular }
+
+    fileprivate var uiTextStyle: UIFont.TextStyle {
+        switch textStyle {
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+}
+
+enum MellowTypography {
+    /// Point size for `role` at `dynamicTypeSize`: the width-class base size scaled once along the role's own Dynamic
+    /// Type curve (`UIFontMetrics`), so a larger text setting grows Standard / Wide exactly as it grows Compact.
+    static func pointSize(_ role: MellowTextRole, widthClass: MellowWidthClass, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        return UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: role.baseSize(for: widthClass), compatibleWith: traits)
+    }
+
+    /// The font for `role`. When the width class keeps the Compact base size, this is the unchanged semantic style;
+    /// otherwise a system font at `pointSize`, which already includes Dynamic Type (never scaled a second time).
+    static func font(_ role: MellowTextRole, weight: Font.Weight? = nil, widthClass: MellowWidthClass,
+                     dynamicTypeSize: DynamicTypeSize) -> Font {
+        if role.baseSize(for: widthClass) == role.baseSize(for: .compact) {
+            let semantic = role.semanticFont
+            return weight.map { semantic.weight($0) } ?? semantic
+        }
+        return .system(size: pointSize(role, widthClass: widthClass, dynamicTypeSize: dynamicTypeSize),
+                       weight: weight ?? role.defaultWeight)
+    }
+}
+
+private struct MellowWidthClassKey: EnvironmentKey {
+    static let defaultValue: MellowWidthClass = .compact
+}
+
+extension EnvironmentValues {
+    /// Set once at the scene root from the window's available width; sheets and covers inherit it.
+    var mellowWidthClass: MellowWidthClass {
+        get { self[MellowWidthClassKey.self] }
+        set { self[MellowWidthClassKey.self] = newValue }
+    }
+}
+
+private struct MellowRoleFont: ViewModifier {
+    let role: MellowTextRole
+    let weight: Font.Weight?
+    let monospacedDigits: Bool
+    @Environment(\.mellowWidthClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        let font = MellowTypography.font(role, weight: weight, widthClass: widthClass, dynamicTypeSize: dynamicTypeSize)
+        content.font(monospacedDigits ? font.monospacedDigit() : font)
+    }
+}
+
+/// Measures the scene root's available width and publishes its width class to the whole hierarchy.
+private struct MellowWidthClassReader: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .environment(\.mellowWidthClass, MellowWidthClass(width: width))
+            #if DEBUG
+            .overlay(alignment: .topLeading) { MellowWidthClassProbe(width: width) }
+            #endif
+    }
+}
+
+#if DEBUG
+/// UI-test seam (`-uiTestReportWidthClass` only): a tiny element whose label reports the measured width and class.
+private struct MellowWidthClassProbe: View {
+    let width: CGFloat
+    private static let isEnabled = ProcessInfo.processInfo.arguments.contains("-uiTestReportWidthClass")
+
+    var body: some View {
+        if Self.isEnabled {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel("\(MellowWidthClass(width: width).rawValue) \(Int(width.rounded()))")
+                .accessibilityIdentifier("mellowWidthClass")
+        }
+    }
+}
+#endif
+
+extension View {
+    /// Applies the width-adaptive font for an app-UI text role (ADR-063).
+    func mellowFont(_ role: MellowTextRole, weight: Font.Weight? = nil, monospacedDigits: Bool = false) -> some View {
+        modifier(MellowRoleFont(role: role, weight: weight, monospacedDigits: monospacedDigits))
+    }
+
+    /// Install once at the scene root.
+    func mellowWidthClassRoot() -> some View {
+        modifier(MellowWidthClassReader())
+    }
+}

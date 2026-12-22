@@ -213,7 +213,7 @@ struct PermissionOnboardingView: View {
                         .accessibilityHidden(true)
                     VStack(spacing: 6) {
                         Text(L("Before you start"))
-                            .font(.title2.weight(.semibold))
+                            .mellowFont(.screenHeading, weight: .semibold)
                             .accessibilityIdentifier("permissionOnboardingTitle")
                         Text(L("A few permissions help Mellow capture and save moments."))
                             .font(.subheadline)
@@ -232,7 +232,7 @@ struct PermissionOnboardingView: View {
                     if model.showsStart {
                         Button { model.start() } label: {
                             Text(L("Start Mellow"))
-                                .font(.headline)
+                                .mellowFont(.primaryAction)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 52)
                         }

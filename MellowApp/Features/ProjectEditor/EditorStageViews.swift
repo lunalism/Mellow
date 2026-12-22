@@ -12,7 +12,7 @@ struct EditorStageTitle: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(title)
-                .font(.headline)
+                .mellowFont(.stageHeading)
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .lineLimit(1)
                 .accessibilityIdentifier(identifier)

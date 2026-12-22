@@ -75,7 +75,7 @@ struct EditorToolRow: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 icon().font(.system(size: 19, weight: .medium)).frame(height: 22)
-                Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).mellowFont(.toolLabel, weight: .medium).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(enabled ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
             .frame(maxWidth: .infinity, minHeight: 52)

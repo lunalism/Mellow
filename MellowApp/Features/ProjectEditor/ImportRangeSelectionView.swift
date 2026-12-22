@@ -84,7 +84,7 @@ struct ImportRangeSelectionView: View {
         ToolbarItem(placement: .principal) {
             VStack(spacing: 1) {
                 Text(L("구간 선택"))
-                    .font(.headline)
+                    .mellowFont(.stageHeading)
                     .foregroundStyle(EditorWorkspace.primaryText)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("rangeTitle")

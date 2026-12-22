@@ -297,7 +297,7 @@ private struct ClipEditToolRow: View {
     private func item<Icon: View>(title: String, color: Color, selected: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         VStack(spacing: 3) {
             icon().font(.system(size: 18, weight: .medium)).frame(height: 22)
-            Text(title).font(.caption.weight(selected ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).mellowFont(.toolLabel, weight: selected ? .semibold : .medium).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 48)
