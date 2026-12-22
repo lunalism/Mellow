@@ -2484,6 +2484,25 @@ final class MellowUITests: XCTestCase {
     /// The same fixtures, selections, playheads and states in every app language, one language per run. Opt-in:
     /// `TEST_RUNNER_MELLOW_REVIEW_LANG=ko|en|ja` (and `TEST_RUNNER_MELLOW_REVIEW_TEXT=large` for AX XL text) on the
     /// `xcodebuild` command line; skipped in the regular suite. Attachments are named `review-NN-<screen>`.
+    /// ADR-063: the app measures its window width in logical points and classifies it (Compact < 400 ≤ Standard < 420
+    /// ≤ Wide). Runs on any simulator; with `MELLOW_EXPECT_WIDTH` (via `TEST_RUNNER_`) it also asserts the exact width.
+    @MainActor
+    func testWindowWidthClass() throws {
+        let app = legacyRecentApp(["-uiTestReportWidthClass", "-uiTestSkipOnboarding"])
+        app.launch()
+        let probe = app.descendants(matching: .any)["mellowWidthClass"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 10))
+        let parts = probe.label.split(separator: " ")
+        XCTAssertEqual(parts.count, 2, probe.label)
+        let width = Int(parts[1]) ?? 0
+        let expectedClass = width >= 420 ? "wide" : width >= 400 ? "standard" : "compact"
+        XCTAssertEqual(String(parts[0]), expectedClass, probe.label)
+        print("WIDTH-CLASS \(probe.label) device=\(UIDevice.current.name)")
+        if let expected = ProcessInfo.processInfo.environment["MELLOW_EXPECT_WIDTH"].flatMap(Int.init) {
+            XCTAssertEqual(width, expected, "window width in logical points")
+        }
+    }
+
     @MainActor
     func testVisualReviewTour() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -2494,6 +2513,9 @@ final class MellowUITests: XCTestCase {
         var base = ["-uiTestLocalizedCopy", "-AppleLanguages", "(\(code))", "-AppleLocale", entry.locale]
         if environment["MELLOW_REVIEW_TEXT"] == "large" {
             base += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        }
+        if let appearance = environment["MELLOW_REVIEW_APPEARANCE"], ["dark", "light"].contains(appearance) {
+            base += ["-uiTestAppearance=\(appearance)"]
         }
         func shot(_ app: XCUIApplication, _ name: String) {
             Thread.sleep(forTimeInterval: 1.2)  // let sheets, alerts and panels finish animating so every language shows the same state

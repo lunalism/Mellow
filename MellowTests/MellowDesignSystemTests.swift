@@ -198,3 +198,61 @@ final class MellowLocalizationTests: XCTestCase {
         XCTAssertNotEqual(try ja(ExportCopy.resultTitle(.uncertain)), try ja(ExportCopy.recoveredTitle))
     }
 }
+
+/// ADR-063 (Option C): width classes from the window's logical width and the approved typography matrix.
+final class MellowTypographyTests: XCTestCase {
+    func testWidthClassBoundaries() {
+        let expected: [(CGFloat, MellowWidthClass)] = [
+            (320, .compact), (375, .compact), (389.5, .compact), (390, .compact), (393, .compact), (399.99, .compact),
+            (400, .standard), (402, .standard), (419.99, .standard),
+            (420, .wide), (428, .wide), (430, .wide), (440, .wide), (1024, .wide),
+        ]
+        for (width, widthClass) in expected {
+            XCTAssertEqual(MellowWidthClass(width: width), widthClass, "\(width)pt")
+        }
+        XCTAssertEqual(MellowWidthClass(width: 0), .compact, "an unmeasured window falls back to Compact")
+    }
+
+    func testApprovedTypographyMatrix() {
+        let matrix: [(MellowTextRole, CGFloat, CGFloat, CGFloat)] = [
+            (.screenHeading, 22, 23, 24), (.sectionHeading, 20, 21, 22), (.stageHeading, 17, 17, 18),
+            (.primaryAction, 17, 17, 18), (.body, 17, 17, 17), (.supporting, 15, 15, 15), (.footnote, 13, 13, 13),
+            (.toolLabel, 12, 12, 13), (.metadata, 11, 11, 11),
+        ]
+        XCTAssertEqual(matrix.count, MellowTextRole.allCases.count)
+        for (role, compact, standard, wide) in matrix {
+            XCTAssertEqual(role.baseSize(for: .compact), compact, "\(role)")
+            XCTAssertEqual(role.baseSize(for: .standard), standard, "\(role)")
+            XCTAssertEqual(role.baseSize(for: .wide), wide, "\(role)")
+        }
+    }
+
+    /// Compact keeps the approved semantic style exactly, and the Compact base sizes are that style's default sizes.
+    func testCompactIsTheUnchangedSemanticStyle() {
+        for role in MellowTextRole.allCases {
+            XCTAssertEqual(MellowTypography.font(role, widthClass: .compact, dynamicTypeSize: .large), role.semanticFont, "\(role)")
+            XCTAssertEqual(MellowTypography.font(role, weight: .semibold, widthClass: .compact, dynamicTypeSize: .xxxLarge),
+                           role.semanticFont.weight(.semibold), "\(role)")
+            XCTAssertEqual(MellowTypography.pointSize(role, widthClass: .compact, dynamicTypeSize: .large), role.baseSize(for: .compact),
+                           accuracy: 0.01, "\(role) default size")
+        }
+        // A role whose Standard size equals Compact also stays semantic there.
+        XCTAssertEqual(MellowTypography.font(.stageHeading, widthClass: .standard, dynamicTypeSize: .large), Font.headline)
+    }
+
+    /// Larger sizes scale once, along the role's own Dynamic Type curve, by the same ratio as the Compact size.
+    func testStandardAndWideScaleWithDynamicTypeOnce() {
+        for role in MellowTextRole.allCases {
+            for size in [DynamicTypeSize.xSmall, .large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5] {
+                let compact = MellowTypography.pointSize(role, widthClass: .compact, dynamicTypeSize: size)
+                for widthClass in [MellowWidthClass.standard, .wide] {
+                    let scaled = MellowTypography.pointSize(role, widthClass: widthClass, dynamicTypeSize: size)
+                    let ratio = role.baseSize(for: widthClass) / role.baseSize(for: .compact)
+                    XCTAssertEqual(scaled, compact * ratio, accuracy: 0.6, "\(role) \(widthClass) \(size)")
+                }
+            }
+        }
+        XCTAssertEqual(MellowTypography.pointSize(.screenHeading, widthClass: .wide, dynamicTypeSize: .large), 24, accuracy: 0.01)
+        XCTAssertGreaterThan(MellowTypography.pointSize(.screenHeading, widthClass: .wide, dynamicTypeSize: .accessibility3), 40)
+    }
+}
