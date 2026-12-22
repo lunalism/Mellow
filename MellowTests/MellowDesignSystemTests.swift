@@ -255,4 +255,25 @@ final class MellowTypographyTests: XCTestCase {
         XCTAssertEqual(MellowTypography.pointSize(.screenHeading, widthClass: .wide, dynamicTypeSize: .large), 24, accuracy: 0.01)
         XCTAssertGreaterThan(MellowTypography.pointSize(.screenHeading, widthClass: .wide, dynamicTypeSize: .accessibility3), 40)
     }
+
+    /// ADR-063 D1-B: accessibility text sizes drop only the width step; ordinary sizes keep the measured width class.
+    func testAccessibilityTextSizesUseCompactTypographyAtEveryWidth() {
+        for size in DynamicTypeSize.allCases {
+            for measured in MellowWidthClass.allCases {
+                let typography = MellowTypography.typographyWidthClass(measured: measured, systemDynamicTypeSize: size)
+                XCTAssertEqual(typography, size.isAccessibilitySize ? .compact : measured, "\(size) \(measured)")
+            }
+        }
+    }
+
+    /// At an accessibility size the font is exactly the unchanged semantic style for every role, so native Dynamic Type
+    /// scaling is the only scaling and nothing is capped or reduced.
+    func testAccessibilityTextSizesKeepTheSemanticStyle() {
+        for role in MellowTextRole.allCases {
+            for measured in MellowWidthClass.allCases {
+                let typography = MellowTypography.typographyWidthClass(measured: measured, systemDynamicTypeSize: .accessibility3)
+                XCTAssertEqual(MellowTypography.font(role, widthClass: typography, dynamicTypeSize: .accessibility3), role.semanticFont, "\(role) \(measured)")
+            }
+        }
+    }
 }

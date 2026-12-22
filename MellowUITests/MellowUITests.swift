@@ -2493,13 +2493,32 @@ final class MellowUITests: XCTestCase {
         let probe = app.descendants(matching: .any)["mellowWidthClass"]
         XCTAssertTrue(probe.waitForExistence(timeout: 10))
         let parts = probe.label.split(separator: " ")
-        XCTAssertEqual(parts.count, 2, probe.label)
+        XCTAssertEqual(parts.count, 3, probe.label)
         let width = Int(parts[1]) ?? 0
         let expectedClass = width >= 420 ? "wide" : width >= 400 ? "standard" : "compact"
         XCTAssertEqual(String(parts[0]), expectedClass, probe.label)
+        XCTAssertEqual(String(parts[2]), expectedClass, "default text size uses the measured width class: \(probe.label)")
         print("WIDTH-CLASS \(probe.label) device=\(UIDevice.current.name)")
         if let expected = ProcessInfo.processInfo.environment["MELLOW_EXPECT_WIDTH"].flatMap(Int.init) {
             XCTAssertEqual(width, expected, "window width in logical points")
+        }
+    }
+
+    /// ADR-063 D1-B: at an accessibility text size every width uses Compact typography; at the largest ordinary size the
+    /// measured width class still applies. Meaningful on 400pt+ simulators; on Compact widths both sides are "compact".
+    @MainActor
+    func testAccessibilityTextSizeDropsTheWidthIncrease() throws {
+        for (category, accessibility) in [("UICTContentSizeCategoryAccessibilityXL", true), ("UICTContentSizeCategoryAccessibilityM", true),
+                                          ("UICTContentSizeCategoryXXXL", false)] {
+            let app = legacyRecentApp(["-uiTestReportWidthClass", "-uiTestSkipOnboarding", "-UIPreferredContentSizeCategoryName", category])
+            app.launch()
+            let probe = app.descendants(matching: .any)["mellowWidthClass"]
+            XCTAssertTrue(probe.waitForExistence(timeout: 10), category)
+            let parts = probe.label.split(separator: " ").map(String.init)
+            XCTAssertEqual(parts.count, 3, probe.label)
+            XCTAssertEqual(parts[2], accessibility ? "compact" : parts[0], "\(category): \(probe.label)")
+            print("TYPOGRAPHY-CLASS \(category) \(probe.label) device=\(UIDevice.current.name)")
+            app.terminate()
         }
     }
 
