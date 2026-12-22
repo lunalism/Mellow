@@ -6060,9 +6060,16 @@ Japanese Caption 입력과 다국어 번들 Caption 글꼴은 이미 지원 · �
 - 세 언어 화면 비교 Gallery(작은 화면 · 큰 화면, 기본 · 큰 글자)는 소유자 검토용으로 외부 증거 폴더에 있다.
 - 실제 iPhone 설치와 확인은 수행하지 않았다(별도 승인 단계).
 
+## Owner copy review (2026-12-22)
+
+- 소유자가 ★ 용어 9개(動画, 字幕, BGM, 元の音, 試聴, 最終チェック, 破棄, あとで, 新規プロジェクト)를 승인했다.
+- 큰 글자에서 잘리던 Japanese 문구를 바꿨다: `許可済み` → `許可済`, 클립 편집 도구 `クリップを削除` → `削除`, `フォント` → `書体`, `文字の色` → `文字色`, 클립 위치 `クリップ %lld / %lld` → `クリップ %lld/%lld`.
+- 작은 화면에서 잘리던 English 영상 편집 제목을 `Video Editing` → `Edit Video`로 바꿨다.
+- 큰 글자에서 권한 안내 제목이 상태 표시 옆에서 줄바꿈되는 문제와 자막 글꼴 이름(`丸ゴシック`, `Handwriting`) 잘림은 English에도 있는 기존 큰 글자 제한으로 분류했다.
+
 ## Known gaps
 
-- 기존 Key `뒤로`가 순서 Panel의 `Later`와 편집 화면 나가기 Button의 Accessibility Label에 함께 쓰여, 나가기 Button의 Label이 English `Later`, Japanese `後ろへ`로 읽힌다; 2026-11-24 이전부터 있던 문제이며 수정은 별도 승인이 필요하다.
+- 해결(2026-12-22 소유자 승인): 편집 화면 나가기 Button은 전용 Key `Back`(English `Back`, Korean `뒤로`, Japanese `戻る`)을 쓰고, 순서 Panel은 기존 Key `뒤로`(`Later` / `後ろへ`)를 그대로 쓴다.
 - Debug 전용 Recent Projects 화면(`-uiTestLegacyRecentProjects`)은 Production 화면이 아니므로 번역하지 않았다(ADR-051과 같음).
 - 최대 Dynamic Type에서의 기존 제목 잘림(FU-1)은 Japanese에서도 같은 성격의 제한으로 남는다.
 
