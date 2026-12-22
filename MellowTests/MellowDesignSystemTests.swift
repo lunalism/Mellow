@@ -167,6 +167,18 @@ final class MellowLocalizationTests: XCTestCase {
 
     /// Saving to Photos, sharing, discarding, deleting and replacing stay distinct in Japanese, and the deletion copy
     /// says the Photos originals stay.
+    /// Owner review 2026-12-22: the editor's leave button has its own key, so it reads Back / 뒤로 / 戻る, while the
+    /// clip-order control keeps the shared 뒤로 key that means "later in the order" (Later / 後ろへ).
+    func testEditorLeaveButtonHasItsOwnBackLabel() throws {
+        let english = try table("en"), korean = try table("ko"), japanese = try table("ja")
+        XCTAssertEqual(ExportCopy.leave, "Back")
+        XCTAssertEqual(english["Back"], "Back")
+        XCTAssertEqual(korean["Back"], "뒤로")
+        XCTAssertEqual(japanese["Back"], "戻る")
+        XCTAssertEqual(english["뒤로"], "Later")
+        XCTAssertEqual(japanese["뒤로"], "後ろへ")
+    }
+
     func testJapaneseKeepsTheSaveShareDiscardDeleteDistinctions() throws {
         let japanese = try table("ja")
         func ja(_ key: String) throws -> String { try XCTUnwrap(japanese[key], key) }

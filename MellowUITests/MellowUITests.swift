@@ -83,7 +83,7 @@ final class MellowUITests: XCTestCase {
         projectsTitle: "プロジェクト", start: "新規プロジェクト", load: "保存したプロジェクトを開く", headline: "続きから作りますか？", more: "その他",
         deleteProject: "プロジェクトを削除", deleteTitle: "プロジェクトを削除しますか？",
         deleteMessage: "このプロジェクトと、Mellowに保存されたプロジェクトの動画が削除されます。写真アプリの元の動画はそのまま残ります。", cancel: "キャンセル", delete: "削除",
-        editorTitle: "プロジェクト", undo: "取り消す", redo: "やり直す", addClips: "クリップを追加", edit: "長さ", deleteClip: "クリップを削除", clipPrefix: "クリップ ", positionMarker: "件中")
+        editorTitle: "プロジェクト", undo: "取り消す", redo: "やり直す", addClips: "クリップを追加", edit: "長さ", deleteClip: "削除", clipPrefix: "クリップ ", positionMarker: "件中")
 
     /// The real catalog lookup (`-uiTestLocalizedCopy`) in one app language.
     @MainActor
@@ -1428,7 +1428,7 @@ final class MellowUITests: XCTestCase {
                                       on: "켬", off: "끔", choose: "곡 선택", change: "곡 변경", previewOf: "%@ 미리 듣기", stopPreview: "미리 듣기 중지",
                                       previewing: "미리 듣는 중", close: "목록 닫기", musicSlider: "전체 영상 배경음악",
                                       clip: { "클립 \($0)" }, originalOf: { "클립 \($0) 원본 소리" })
-        static let english = SoundCopy(next: "Next", previous: "Back", videoTitle: "Video Editing", soundTitle: "Sound Editing",
+        static let english = SoundCopy(next: "Next", previous: "Back", videoTitle: "Edit Video", soundTitle: "Sound Editing",
                                        reviewTitle: "Final Review", saveVideo: "Save Video", share: "Share", zeroTime: "0.0s",
                                        original: "Original Sound", music: "Background Music", noMusic: "No Music",
                                        entire: "Entire Video", on: "On", off: "Off", choose: "Choose", change: "Change", previewOf: "Preview %@",
@@ -2297,7 +2297,7 @@ final class MellowUITests: XCTestCase {
         let app = legacyRecentApp(["-uiTestLocalizedCopy", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + Self.editorArguments)
         app.launch()
         XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["videoStageTitle"].label, "Video Editing")
+        XCTAssertEqual(app.staticTexts["videoStageTitle"].label, "Edit Video")
         let names = ["toolTrim": "Length", "toolFraming": "Framing", "toolCaptions": "Captions", "toolOrder": "Order", "toolDelete": "Delete"]
         for (id, name) in names { XCTAssertEqual(app.buttons[id].label, name, id) }
         try auditAndCapture(app, name: "video-stage-en")
@@ -2381,7 +2381,7 @@ final class MellowUITests: XCTestCase {
         app.buttons["toolTrim"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5))
         expectJapanese(app.buttons["clipEditCancel"], "キャンセル")
-        expectJapanese(app.buttons["deleteSelectedClip"], "クリップを削除")
+        expectJapanese(app.buttons["deleteSelectedClip"], "削除")
         assertNoLanguageLeak(app, Self.japanese, screen: "Trim")
         captureJapanese(app, "ja-trim")
         app.buttons["clipEditCancel"].tap()
@@ -2469,16 +2469,16 @@ final class MellowUITests: XCTestCase {
     // MARK: - Visual review tour (owner wording/layout review, 2026-12-22)
 
     private struct ReviewWords {
-        let cancel, delete, discard, createNew, ok, record, adding: String
+        let cancel, delete, discard, createNew, ok, record, adding, back: String
     }
 
     private static let reviewWords: [String: (locale: String, words: ReviewWords)] = [
         "ko": ("ko_KR", ReviewWords(cancel: "취소", delete: "삭제", discard: "버리기", createNew: "새 프로젝트 만들기", ok: "확인",
-                                    record: "촬영", adding: "사진 앱에 추가하고 있어요")),
+                                    record: "촬영", adding: "사진 앱에 추가하고 있어요", back: "뒤로")),
         "en": ("en_US", ReviewWords(cancel: "Cancel", delete: "Delete", discard: "Discard", createNew: "Create New Project", ok: "OK",
-                                    record: "Record", adding: "Adding to Photos")),
+                                    record: "Record", adding: "Adding to Photos", back: "Back")),
         "ja": ("ja_JP", ReviewWords(cancel: "キャンセル", delete: "削除", discard: "破棄", createNew: "新規プロジェクトを作成", ok: "OK",
-                                    record: "撮影", adding: "写真アプリに追加しています")),
+                                    record: "撮影", adding: "写真アプリに追加しています", back: "戻る")),
     ]
 
     /// The same fixtures, selections, playheads and states in every app language, one language per run. Opt-in:
@@ -2704,6 +2704,7 @@ final class MellowUITests: XCTestCase {
         swipeResultPanelAway(app)
         app.buttons["stagePrevious"].tap()
         soundBackToVideo(app)
+        XCTAssertEqual(app.buttons["editorLeave"].label, w.back, "the editor's leave button reads Back, not the order panel's Later")
         app.buttons["editorLeave"].tap()
         _ = alert(app)
         shot(app, "36-confirm-leave-unsaved")
