@@ -12,7 +12,7 @@ enum ExportCopy {
     static let saveAgain = "다시 저장"
     static let shareAction = "공유하기"
     static let done = "완료"
-    static let leave = "뒤로"
+    static let leave = "Back"
     static let saveToPhotos = "사진 앱에 저장"
     static let saveVideo = "영상 저장"
     static let saveVideoHint = "영상을 만들어 사진 앱에 저장해요."

@@ -726,7 +726,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "許可済み"
+            "value": "許可済"
           }
         },
         "ko": {
@@ -756,6 +756,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "클립에 소리가 담기도록 마이크를 허용합니다"
+          }
+        }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로"
           }
         }
       }
@@ -2658,7 +2681,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フォント"
+            "value": "書体"
           }
         },
         "ko": {
@@ -2704,7 +2727,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "文字の色"
+            "value": "文字色"
           }
         },
         "ko": {
@@ -6269,7 +6292,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クリップ %lld / %lld"
+            "value": "クリップ %lld/%lld"
           }
         },
         "ko": {
@@ -6430,7 +6453,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クリップを削除"
+            "value": "削除"
           }
         },
         "ko": {
@@ -8908,7 +8931,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Returns to Video Editing and keeps your sound settings."
+            "value": "Returns to Edit Video and keeps your sound settings."
           }
         },
         "ja": {
@@ -9115,7 +9138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Video Editing"
+            "value": "Edit Video"
           }
         },
         "ja": {
