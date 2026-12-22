@@ -1034,6 +1034,7 @@
 			knownRegions = (
 				en,
 				Base,
+				ja,
 				ko,
 			);
 			mainGroup = 000000000000000000000301;

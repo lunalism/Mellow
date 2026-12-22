@@ -10,6 +10,12 @@
             "value": "%.1fs"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f秒"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -22,6 +28,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / %@"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ / %@"
@@ -44,6 +56,12 @@
             "value": "%@ → %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ → %@"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -59,6 +77,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Redo %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@をやり直す"
           }
         },
         "ko": {
@@ -78,6 +102,12 @@
             "value": "Redid %@."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@をやり直しました。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -93,6 +123,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Undo %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を取り消す"
           }
         },
         "ko": {
@@ -112,6 +148,12 @@
             "value": "Undid %@."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を取り消しました。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -129,6 +171,12 @@
             "value": "Align %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に揃える"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -141,6 +189,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld / %lld"
@@ -163,6 +217,12 @@
             "value": "%lld percent"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldパーセント"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -180,6 +240,12 @@
             "value": "%lld seconds"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld秒"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -192,6 +258,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld%%"
@@ -214,6 +286,12 @@
             "value": "%llds"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld秒"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -229,6 +307,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$lld of %1$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件中%lld件目"
           }
         },
         "ko": {
@@ -248,6 +332,12 @@
             "value": "Editing clip %2$lld of %1$lld"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを編集中（%1$lld件中%2$lld件目）"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -263,6 +353,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moved to position %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld番目に移動しました"
           }
         },
         "ko": {
@@ -282,6 +378,12 @@
             "value": ", loading"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、読み込み中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -297,6 +399,12 @@
           "stringUnit": {
             "state": "translated",
             "value": ", thumbnail unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、サムネイルなし"
           }
         },
         "ko": {
@@ -316,6 +424,12 @@
             "value": ", unavailable"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -331,6 +445,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 second"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1秒"
           }
         },
         "ko": {
@@ -350,6 +470,12 @@
             "value": "Videos shorter than 1 second can’t be added."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1秒未満の動画は追加できません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -365,6 +491,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Videos shorter than 1 second or longer than 5 seconds can’t be added."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1秒未満または5秒を超える動画は追加できません。"
           }
         },
         "ko": {
@@ -384,6 +516,12 @@
             "value": "Choose a video that’s at least 1 second long."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1秒以上の動画を選んでください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -399,6 +537,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a video that’s 5 seconds or shorter."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5秒以下の動画を選んでください。"
           }
         },
         "ko": {
@@ -418,6 +562,12 @@
             "value": "Videos longer than 5 seconds can’t be added."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5秒を超える動画は追加できません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -433,6 +583,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "A camera is not available on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスではカメラを使用できません。"
           }
         },
         "ko": {
@@ -452,6 +608,12 @@
             "value": "A few permissions help Mellow capture and save moments."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mellowで瞬間を撮影・保存するには、いくつかの許可が必要です。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -467,6 +629,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add sound to your clips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップに音を残しましょう"
           }
         },
         "ko": {
@@ -486,6 +654,12 @@
             "value": "Allow"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -501,6 +675,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow Mellow to add to your Photos library in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定で、Mellowによる写真ライブラリへの追加を許可してください。"
           }
         },
         "ko": {
@@ -520,6 +700,12 @@
             "value": "Allow camera access in Settings to record. You can still import videos from Photos in Projects."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影するには、設定でカメラへのアクセスを許可してください。プロジェクトでは、写真アプリの動画を引き続き読み込めます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -535,6 +721,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allowed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可済み"
           }
         },
         "ko": {
@@ -554,6 +746,12 @@
             "value": "Allows the microphone so clips include sound"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップに音が入るようにマイクを許可します"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -569,6 +767,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before you start"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめる前に"
           }
         },
         "ko": {
@@ -588,6 +792,12 @@
             "value": "Camera"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -603,6 +813,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera access is off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラへのアクセスがオフです"
           }
         },
         "ko": {
@@ -622,6 +838,12 @@
             "value": "Camera preview"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラのプレビュー"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -637,6 +859,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera temporarily unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを一時的に使用できません"
           }
         },
         "ko": {
@@ -656,6 +884,12 @@
             "value": "Camera unavailable"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -671,6 +905,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera zoom couldn’t be changed. Try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラのズームを変更できませんでした。もう一度お試しください。"
           }
         },
         "ko": {
@@ -690,6 +930,12 @@
             "value": "Capture your moments"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瞬間を撮影しましょう"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -705,6 +951,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip %lld of %lld, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ %1$lld/%2$lld、%3$@"
           }
         },
         "ko": {
@@ -724,6 +976,12 @@
             "value": "Clip review is not available yet"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの確認はまだ利用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -739,6 +997,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clips are recorded without sound"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップは音なしで撮影されます"
           }
         },
         "ko": {
@@ -758,6 +1022,12 @@
             "value": "Couldn’t save clip"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを保存できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -773,6 +1043,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さ"
           }
         },
         "ko": {
@@ -792,6 +1068,12 @@
             "value": "Free up space on your iPhone to record."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影するには、iPhoneの空き容量を増やしてください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -807,6 +1089,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Front camera"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前面カメラ"
           }
         },
         "ko": {
@@ -826,6 +1114,12 @@
             "value": "Landscape isn’t available yet"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横向きの撮影にはまだ対応していません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -841,6 +1135,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last recording preview"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に撮影したクリップのプレビュー"
           }
         },
         "ko": {
@@ -860,6 +1160,12 @@
             "value": "Loading project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを読み込み中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -875,6 +1181,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maximum clip length. Swipe up or down to adjust."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの最大の長さです。上下にスワイプして調整します。"
           }
         },
         "ko": {
@@ -894,6 +1206,12 @@
             "value": "Mellow kept this clip and will try to save it to Photos the next time the app starts."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影した動画はMellowに残しています。次にアプリを起動したときに、もう一度写真アプリへの保存を試みます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -909,6 +1227,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Microphone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイク"
           }
         },
         "ko": {
@@ -928,6 +1252,12 @@
             "value": "Microphone isn’t available on this device"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスではマイクを使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -943,6 +1273,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Microphone off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイクオフ"
           }
         },
         "ko": {
@@ -962,6 +1298,12 @@
             "value": "Muted"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュート"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -977,6 +1319,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not allowed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可されていません"
           }
         },
         "ko": {
@@ -996,6 +1344,12 @@
             "value": "Not enough storage"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が足りません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1011,6 +1365,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not selected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選択"
           }
         },
         "ko": {
@@ -1030,6 +1390,12 @@
             "value": "Not yet allowed"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ許可されていません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1042,6 +1408,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "OK"
@@ -1064,6 +1436,12 @@
             "value": "On"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1079,6 +1457,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を開く"
           }
         },
         "ko": {
@@ -1098,6 +1482,12 @@
             "value": "Opens Settings to allow the microphone"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイクを許可するために設定を開きます"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1113,6 +1503,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens your saved vlogs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したVlogを開きます"
           }
         },
         "ko": {
@@ -1132,6 +1528,12 @@
             "value": "Optional"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1147,6 +1549,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真"
           }
         },
         "ko": {
@@ -1166,6 +1574,12 @@
             "value": "Preparing camera"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを準備中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1181,6 +1595,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview, no clip selected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビュー、クリップ未選択"
           }
         },
         "ko": {
@@ -1200,6 +1620,12 @@
             "value": "Preview, selected clip %lld"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビュー、選択中のクリップ %lld"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1215,6 +1641,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト"
           }
         },
         "ko": {
@@ -1234,6 +1666,12 @@
             "value": "Project content, %lld clips"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトの内容、クリップ%lld本"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1249,6 +1687,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project content, empty"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトの内容、空"
           }
         },
         "ko": {
@@ -1268,6 +1712,12 @@
             "value": "Project unavailable"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1283,6 +1733,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト"
           }
         },
         "ko": {
@@ -1302,6 +1758,12 @@
             "value": "Rear camera"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背面カメラ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1317,6 +1779,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rear camera preview"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背面カメラのプレビュー"
           }
         },
         "ko": {
@@ -1336,6 +1804,12 @@
             "value": "Record"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1351,6 +1825,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording failed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影できませんでした"
           }
         },
         "ko": {
@@ -1370,6 +1850,12 @@
             "value": "Records a clip up to the selected duration"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した長さまでクリップを撮影します"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1385,6 +1871,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Required"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須"
           }
         },
         "ko": {
@@ -1404,6 +1896,12 @@
             "value": "Hold your iPhone upright"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneを縦に持ってください"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1419,6 +1917,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rotate your iPhone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneの向きを変えてください"
           }
         },
         "ko": {
@@ -1438,6 +1942,12 @@
             "value": "Save your clips"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを保存しましょう"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1453,6 +1963,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saving to Photos isn’t available on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでは写真アプリに保存できません。"
           }
         },
         "ko": {
@@ -1472,6 +1988,12 @@
             "value": "Selected"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1487,6 +2009,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
           }
         },
         "ko": {
@@ -1506,6 +2034,12 @@
             "value": "Something went wrong"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "問題が発生しました"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1521,6 +2055,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start Mellow"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mellowをはじめる"
           }
         },
         "ko": {
@@ -1540,6 +2080,12 @@
             "value": "Stop recording"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影を停止"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1555,6 +2101,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stops the clip; clips shorter than one second are discarded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影を停止します。1秒未満のクリップは保存されません"
           }
         },
         "ko": {
@@ -1574,6 +2126,12 @@
             "value": "Switch camera"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを切り替え"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1589,6 +2147,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switches between front and rear camera"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前面カメラと背面カメラを切り替えます"
           }
         },
         "ko": {
@@ -1608,6 +2172,12 @@
             "value": "The camera couldn’t be prepared. Try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを準備できませんでした。もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1623,6 +2193,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera stopped unexpectedly. Try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラが予期せず停止しました。もう一度お試しください。"
           }
         },
         "ko": {
@@ -1642,6 +2218,12 @@
             "value": "The clip couldn’t be recorded. Try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを撮影できませんでした。もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1657,6 +2239,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This project is no longer available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトはもう利用できません。"
           }
         },
         "ko": {
@@ -1676,6 +2264,12 @@
             "value": "This vlog couldn’t be opened. Please try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このVlogを開けませんでした。もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1691,6 +2285,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This vlog is no longer available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このVlogはもう利用できません。"
           }
         },
         "ko": {
@@ -1710,6 +2310,12 @@
             "value": "This vlog was made in landscape. Mellow currently records in portrait only."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このVlogは横向きで作成されています。Mellowは現在、縦向きでのみ撮影できます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1725,6 +2331,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Too short — 1s minimum"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短すぎます — 最低1秒"
           }
         },
         "ko": {
@@ -1744,6 +2356,12 @@
             "value": "Try Again"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度試す"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1759,6 +2377,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用できません"
           }
         },
         "ko": {
@@ -1778,6 +2402,12 @@
             "value": "Your vlog couldn’t be deleted. Please try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlogを削除できませんでした。もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1793,6 +2423,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your vlog couldn’t be saved. Please try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlogを保存できませんでした。もう一度お試しください。"
           }
         },
         "ko": {
@@ -1812,6 +2448,12 @@
             "value": "Deletes the caption “%@”. Asks to confirm."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕「%@」を削除します。削除の前に確認します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1827,6 +2469,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Middle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中央"
           }
         },
         "ko": {
@@ -1846,6 +2494,12 @@
             "value": "Black"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黒"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1861,6 +2515,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free up space and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量を増やしてから、もう一度お試しください。"
           }
         },
         "ko": {
@@ -1880,6 +2540,12 @@
             "value": "The project you wanted to replace can’t be found."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置き換えるプロジェクトが見つかりません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1895,6 +2561,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Framing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "構図調整"
           }
         },
         "ko": {
@@ -1914,6 +2586,12 @@
             "value": "Finish or cancel the framing to delete this clip."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "構図調整を完了するかキャンセルすると、削除できます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1929,6 +2607,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset framing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "構図をリセット"
           }
         },
         "ko": {
@@ -1948,6 +2632,12 @@
             "value": "Bold Gothic"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太ゴシック"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1963,6 +2653,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Font"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォント"
           }
         },
         "ko": {
@@ -1982,6 +2678,12 @@
             "value": "Clear Text"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストを消去"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -1997,6 +2699,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text Color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字の色"
           }
         },
         "ko": {
@@ -2016,6 +2724,12 @@
             "value": "Free up storage on your device and try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスの空き容量を増やしてから、もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2031,6 +2745,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gothic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴシック"
           }
         },
         "ko": {
@@ -2050,6 +2770,12 @@
             "value": "Default framing"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準の構図"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2065,6 +2791,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Load Existing Project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したプロジェクトを開く"
           }
         },
         "ko": {
@@ -2084,6 +2816,12 @@
             "value": "Long videos were left out"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長い動画は除外されました"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2099,6 +2837,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Videos that don’t meet the length limits or can’t be used can’t be added."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さの条件に合わない動画や、使用できない動画は追加できません。"
           }
         },
         "ko": {
@@ -2118,6 +2862,12 @@
             "value": "Trim"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さ調整"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2133,6 +2883,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finish or cancel the trim to delete this clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さ調整を完了するかキャンセルすると、削除できます。"
           }
         },
         "ko": {
@@ -2152,6 +2908,12 @@
             "value": "Drag to move, or use actions to change the position."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドラッグで移動するか、アクションで位置を変更します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2167,6 +2929,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "End point"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了位置"
           }
         },
         "ko": {
@@ -2186,6 +2954,12 @@
             "value": "Yellow"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黄"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2201,6 +2975,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a different video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の動画を選んでください。"
           }
         },
         "ko": {
@@ -2220,6 +3000,12 @@
             "value": "Reload"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再読み込み"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2235,6 +3021,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try Again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度試す"
           }
         },
         "ko": {
@@ -2254,6 +3046,12 @@
             "value": "Try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2269,6 +3067,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again. Your project is unchanged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度お試しください。プロジェクトは変更されていません。"
           }
         },
         "ko": {
@@ -2288,6 +3092,12 @@
             "value": "Redo"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "やり直す"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2303,6 +3113,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t redo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "やり直せませんでした。"
           }
         },
         "ko": {
@@ -2322,6 +3138,12 @@
             "value": "More"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2337,6 +3159,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thick"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太い"
           }
         },
         "ko": {
@@ -2356,6 +3184,12 @@
             "value": "Width"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太さ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2371,6 +3205,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Width %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太さ %@"
           }
         },
         "ko": {
@@ -2390,6 +3230,12 @@
             "value": "Rounded"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丸ゴシック"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2405,6 +3251,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move Later"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後ろへ移動"
           }
         },
         "ko": {
@@ -2424,6 +3276,12 @@
             "value": "You have a saved project."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に保存したプロジェクトがあります。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2439,6 +3297,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Asks for confirmation before replacing your last saved project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に保存したプロジェクトを置き換える前に確認します"
           }
         },
         "ko": {
@@ -2458,6 +3322,12 @@
             "value": "Serif"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "明朝"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2473,6 +3343,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The preview can’t play."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューを再生できません。"
           }
         },
         "ko": {
@@ -2492,6 +3368,12 @@
             "value": "Mint"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミント"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2507,6 +3389,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your changes were saved, but Mellow couldn’t confirm them right now. Reopen the project from the Projects screen to check."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更は保存されましたが、今は確認できませんでした。プロジェクト画面から開き直して確認してください。"
           }
         },
         "ko": {
@@ -2526,6 +3414,12 @@
             "value": "Couldn’t save changes"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を保存できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2541,6 +3435,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mellow can’t tell right now whether your changes were saved. Reopen the project from the Projects screen to check."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更が保存されたかどうか、今は確認できません。プロジェクト画面から開き直して確認してください。"
           }
         },
         "ko": {
@@ -2560,6 +3460,12 @@
             "value": "Lavender"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラベンダー"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2575,6 +3481,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Medium"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準"
           }
         },
         "ko": {
@@ -2594,6 +3506,12 @@
             "value": "Pink"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ピンク"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2609,6 +3527,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opacity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不透明度"
           }
         },
         "ko": {
@@ -2628,6 +3552,12 @@
             "value": "Font Size"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字サイズ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2643,6 +3573,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maximum"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大"
           }
         },
         "ko": {
@@ -2662,6 +3598,12 @@
             "value": "Screen width"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の幅"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2677,6 +3619,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Screen height"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の高さ"
           }
         },
         "ko": {
@@ -2696,6 +3644,12 @@
             "value": "A clip is unavailable, so the whole project can’t play."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用できないクリップがあるため、全体を再生できません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2711,6 +3665,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Replaces this clip with a video from your photo library."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真ライブラリの動画でこのクリップを差し替えます。"
           }
         },
         "ko": {
@@ -2730,6 +3690,12 @@
             "value": "Adds clips to the project from your photo library."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真ライブラリからプロジェクトにクリップを追加します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2745,6 +3711,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
           }
         },
         "ko": {
@@ -2764,6 +3736,12 @@
             "value": "Apricot"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリコット"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2779,6 +3757,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vertical Center"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下中央"
           }
         },
         "ko": {
@@ -2798,6 +3782,12 @@
             "value": "Create New Project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規プロジェクトを作成"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2813,6 +3803,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start New Project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規プロジェクト"
           }
         },
         "ko": {
@@ -2832,6 +3828,12 @@
             "value": "Mellow can’t tell right now whether the new project was created. Check the Projects screen before creating it again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロジェクトが作成されたかどうか、今は確認できません。もう一度作成する前に、プロジェクト画面で確認してください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2847,6 +3849,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The new project wasn’t saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロジェクトは保存されませんでした。"
           }
         },
         "ko": {
@@ -2866,6 +3874,12 @@
             "value": "The new project was saved, but Mellow couldn’t confirm it right now. Check again from the Projects screen."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロジェクトは保存されましたが、今は確認できませんでした。プロジェクト画面でもう一度確認してください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2881,6 +3895,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Creating a new project will replace your last saved project."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロジェクトを作成すると、最後に保存したプロジェクトが置き換えられます。"
           }
         },
         "ko": {
@@ -2900,6 +3920,12 @@
             "value": "Start a new project?"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規プロジェクトをはじめますか？"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2915,6 +3941,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selected %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択 %@"
           }
         },
         "ko": {
@@ -2934,6 +3966,12 @@
             "value": "Play selection"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択範囲を再生"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2949,6 +3987,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The selected video is no longer available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した動画はもう利用できません。"
           }
         },
         "ko": {
@@ -2968,6 +4012,12 @@
             "value": "The selected video can’t be read. Choose a different video."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した動画を読み込めません。別の動画を選んでください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -2983,6 +4033,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deletes the selected clip. You can undo this."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップを削除します。取り消すことができます。"
           }
         },
         "ko": {
@@ -3002,6 +4058,12 @@
             "value": "Edits the length, framing or captions of the selected clip, or deletes it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの長さ、構図、字幕を編集するか、削除します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3017,6 +4079,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trims, frames or deletes the selected clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの長さや構図を調整するか、削除します。"
           }
         },
         "ko": {
@@ -3036,6 +4104,12 @@
             "value": "Choose a portrait video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縦向きの動画を選んでください"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3051,6 +4125,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a portrait video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縦向きの動画を選んでください。"
           }
         },
         "ko": {
@@ -3070,6 +4150,12 @@
             "value": "Videos that aren’t in portrait can’t be added."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縦向きではない動画は追加できません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3085,6 +4171,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Handwriting"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手書き"
           }
         },
         "ko": {
@@ -3104,6 +4196,12 @@
             "value": "Start %@, end %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始 %@、終了 %@"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3119,6 +4217,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start point"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始位置"
           }
         },
         "ko": {
@@ -3138,6 +4242,12 @@
             "value": "Undo"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消す"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3153,6 +4263,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t undo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消せませんでした。"
           }
         },
         "ko": {
@@ -3172,6 +4288,12 @@
             "value": "Bottom"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3187,6 +4309,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move down"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下へ移動"
           }
         },
         "ko": {
@@ -3206,6 +4334,12 @@
             "value": "Bottom Edge"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下端"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3221,6 +4355,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No projects yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだプロジェクトがありません"
           }
         },
         "ko": {
@@ -3240,6 +4380,12 @@
             "value": "Move Earlier"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前へ移動"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3255,6 +4401,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thin"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "細い"
           }
         },
         "ko": {
@@ -3274,6 +4426,12 @@
             "value": "None"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3289,6 +4447,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag the caption on the video to place it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画上の字幕をドラッグして、好きな位置に置いてください。"
           }
         },
         "ko": {
@@ -3308,6 +4472,12 @@
             "value": "Starts a new project from videos you choose"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ動画で新しいプロジェクトをはじめます"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3323,6 +4493,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose the video again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度動画を選んでください"
           }
         },
         "ko": {
@@ -3342,6 +4518,12 @@
             "value": "Choose the video again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度動画を選んでください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3357,6 +4539,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can’t open video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を開けません"
           }
         },
         "ko": {
@@ -3376,6 +4564,12 @@
             "value": "Preparing your videos"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を準備しています"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3391,6 +4585,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t prepare videos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を準備できませんでした"
           }
         },
         "ko": {
@@ -3410,6 +4610,12 @@
             "value": "To add videos, free up storage on your device and try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を追加するには、デバイスの空き容量を増やしてから、もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3425,6 +4631,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t add videos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を追加できませんでした"
           }
         },
         "ko": {
@@ -3444,6 +4656,12 @@
             "value": "Can’t add video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を追加できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3459,6 +4677,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video is too long"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画が長すぎます"
           }
         },
         "ko": {
@@ -3478,6 +4702,12 @@
             "value": "Video is too short"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画が短すぎます"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3493,6 +4723,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Right Edge"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右端"
           }
         },
         "ko": {
@@ -3512,6 +4748,12 @@
             "value": "Move right"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右へ移動"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3527,6 +4769,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Done"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
           }
         },
         "ko": {
@@ -3546,6 +4794,12 @@
             "value": "Left Edge"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左端"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3561,6 +4815,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左へ移動"
           }
         },
         "ko": {
@@ -3580,6 +4840,12 @@
             "value": "Top"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3595,6 +4861,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe up or down to adjust."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下にスワイプして調整します。"
           }
         },
         "ko": {
@@ -3614,6 +4886,12 @@
             "value": "Swipe up or down to zoom in or out. Use the actions to move it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下にスワイプして拡大・縮小します。アクションで位置を移動します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3629,6 +4907,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上へ移動"
           }
         },
         "ko": {
@@ -3648,6 +4932,12 @@
             "value": "Top Edge"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上端"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3663,6 +4953,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置"
           }
         },
         "ko": {
@@ -3682,6 +4978,12 @@
             "value": "Outline"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縁取り"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3697,6 +4999,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outline %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縁取り %@"
           }
         },
         "ko": {
@@ -3716,6 +5024,12 @@
             "value": "This video can’t be used as is"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画はそのままでは使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3731,6 +5045,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the caption “%@” from this clip?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクリップから字幕「%@」を削除しますか？"
           }
         },
         "ko": {
@@ -3750,6 +5070,12 @@
             "value": "Captions show while this clip plays."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクリップの再生中に字幕が表示されます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3765,6 +5091,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This project and its videos saved in Mellow will be deleted. The original videos in Photos stay as they are."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトと、Mellowに保存されたプロジェクトの動画が削除されます。写真アプリの元の動画はそのまま残ります。"
           }
         },
         "ko": {
@@ -3784,6 +5116,12 @@
             "value": "Pick up where you left off?"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続きから作りますか？"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3799,6 +5137,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy Previous Clip Captions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のクリップの字幕をコピー"
           }
         },
         "ko": {
@@ -3818,6 +5162,12 @@
             "value": "Some videos can’t be added"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部の動画を追加できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3833,6 +5183,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some videos were left out"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部の動画が除外されました"
           }
         },
         "ko": {
@@ -3852,6 +5208,12 @@
             "value": "Pause"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3867,6 +5229,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Videos that can’t be read or aren’t supported were left out."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めない動画や、対応していない動画は除外されました。"
           }
         },
         "ko": {
@@ -3886,6 +5254,12 @@
             "value": "This video can’t be read or isn’t supported. Choose a different video."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めないか、対応していない動画です。別の動画を選んでください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3901,6 +5275,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Captions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕"
           }
         },
         "ko": {
@@ -3920,6 +5300,12 @@
             "value": "Caption %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕 %@"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3935,6 +5321,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caption %lld, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕 %lld、%@"
           }
         },
         "ko": {
@@ -3954,6 +5346,12 @@
             "value": "Captions: %lld"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕 %lld件"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -3969,6 +5367,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Captions copied: %lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を%lld件コピーしました。"
           }
         },
         "ko": {
@@ -3988,6 +5392,12 @@
             "value": "Copies %lld captions with their style and position."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕%lld件を、スタイルと位置も含めてコピーします。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4003,6 +5413,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caption Text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕のテキスト"
           }
         },
         "ko": {
@@ -4022,6 +5438,12 @@
             "value": "Delete Caption"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を削除"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4037,6 +5459,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add Caption"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を追加"
           }
         },
         "ko": {
@@ -4056,6 +5484,12 @@
             "value": "Edit Caption"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を編集"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4071,6 +5505,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel Caption Editing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕の編集をキャンセル"
           }
         },
         "ko": {
@@ -4090,6 +5530,12 @@
             "value": "Caption deleted."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を削除しました。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4105,6 +5551,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finish or cancel the caption changes to delete."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕の編集を完了するかキャンセルすると、削除できます。"
           }
         },
         "ko": {
@@ -4124,6 +5576,12 @@
             "value": "Enter a caption"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を入力"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4139,6 +5597,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Please enter a caption."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を入力してください。"
           }
         },
         "ko": {
@@ -4158,6 +5622,12 @@
             "value": "Edits the caption."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕を編集します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4173,6 +5643,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free Position"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自由な位置"
           }
         },
         "ko": {
@@ -4192,6 +5668,12 @@
             "value": "Small"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4207,6 +5689,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again in a moment."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "しばらくしてから、もう一度お試しください。"
           }
         },
         "ko": {
@@ -4226,6 +5714,12 @@
             "value": "Just a moment."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "少々お待ちください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4241,6 +5735,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Play"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生"
           }
         },
         "ko": {
@@ -4260,6 +5760,12 @@
             "value": "Playback position"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生位置"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4275,6 +5781,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t confirm the save"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存結果を確認できませんでした"
           }
         },
         "ko": {
@@ -4294,6 +5806,12 @@
             "value": "Not enough storage"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が足りません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4309,6 +5827,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save needs to be checked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存の確認が必要です"
           }
         },
         "ko": {
@@ -4328,6 +5852,12 @@
             "value": "Opens your saved project in the editor"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したプロジェクトを編集画面で開きます"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4343,6 +5873,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your saved project can’t be checked. Reload to try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存したプロジェクトを確認できません。再読み込みしてください。"
           }
         },
         "ko": {
@@ -4362,6 +5898,12 @@
             "value": "Apply"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4377,6 +5919,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Centered"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中央"
           }
         },
         "ko": {
@@ -4396,6 +5944,12 @@
             "value": "Adjusted framing"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調整した構図"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4411,6 +5965,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Horizontal Center"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右中央"
           }
         },
         "ko": {
@@ -4430,6 +5990,12 @@
             "value": "Orange"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オレンジ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4445,6 +6011,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparation progress"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備の進行状況"
           }
         },
         "ko": {
@@ -4464,6 +6036,12 @@
             "value": "Preparation progress %lld%%"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備の進行状況 %lld%%"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4479,6 +6057,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This video isn’t supported"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応していない動画です"
           }
         },
         "ko": {
@@ -4498,6 +6082,12 @@
             "value": "Short videos were left out"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短い動画は除外されました"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4513,6 +6103,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Returns to the original centered framing. Saved when you tap Done."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の中央の構図に戻します。「完了」をタップすると保存されます。"
           }
         },
         "ko": {
@@ -4532,6 +6128,12 @@
             "value": "Reset"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リセット"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4547,6 +6149,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose moments you’ve captured\nand make your first vlog."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撮影した瞬間を選んで\nはじめてのVlogを作りましょう。"
           }
         },
         "ko": {
@@ -4566,6 +6174,12 @@
             "value": "Cancel"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4581,6 +6195,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Large"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
           }
         },
         "ko": {
@@ -4600,6 +6220,12 @@
             "value": "Size"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4615,6 +6241,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Size %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ %@"
           }
         },
         "ko": {
@@ -4634,6 +6266,12 @@
             "value": "Clip %lld / %lld"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ %lld / %lld"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4649,6 +6287,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clips added: %lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを%lld本追加しました。"
           }
         },
         "ko": {
@@ -4668,6 +6312,12 @@
             "value": "Replace Clip"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを差し替え"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4683,6 +6333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip framing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの構図調整"
           }
         },
         "ko": {
@@ -4702,6 +6358,12 @@
             "value": "Clip framing adjusted. You can undo it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの構図を調整しました。取り消すことができます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4717,6 +6379,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trim Clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの長さ調整"
           }
         },
         "ko": {
@@ -4736,6 +6404,12 @@
             "value": "Clip trimmed. You can undo this."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの長さを調整しました。取り消すことができます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4751,6 +6425,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete Clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを削除"
           }
         },
         "ko": {
@@ -4770,6 +6450,12 @@
             "value": "Reorder Clips"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの順番を変更"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4785,6 +6471,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No clips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップなし"
           }
         },
         "ko": {
@@ -4804,6 +6496,12 @@
             "value": "Clip Captions"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの字幕"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4819,6 +6517,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip captions edited. You can undo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの字幕を編集しました。取り消すことができます。"
           }
         },
         "ko": {
@@ -4838,6 +6542,12 @@
             "value": "Add Clips"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを追加"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4853,6 +6563,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip edit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ編集"
           }
         },
         "ko": {
@@ -4872,6 +6588,12 @@
             "value": "Couldn’t replace clip"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを差し替えられませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4887,6 +6609,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip replaced. You can undo this."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを差し替えました。取り消すことができます。"
           }
         },
         "ko": {
@@ -4906,6 +6634,12 @@
             "value": "Clip unavailable"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを使用できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4921,6 +6655,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip deleted. You can undo this."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを削除しました。取り消すことができます。"
           }
         },
         "ko": {
@@ -4940,6 +6680,12 @@
             "value": "Couldn’t add clips."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを追加できませんでした。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4955,6 +6701,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip edited. You can undo it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを編集しました。取り消すことができます。"
           }
         },
         "ko": {
@@ -4974,6 +6726,12 @@
             "value": "The file can’t be found."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルが見つかりません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -4989,6 +6747,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集"
           }
         },
         "ko": {
@@ -5008,6 +6772,12 @@
             "value": "Finish or cancel the edits to delete."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を完了するかキャンセルすると、削除できます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5023,6 +6793,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト"
           }
         },
         "ko": {
@@ -5042,6 +6818,12 @@
             "value": "Delete Project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを削除"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5057,6 +6839,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reopen the project from the Projects screen to check."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト画面から開き直して確認してください。"
           }
         },
         "ko": {
@@ -5076,6 +6864,12 @@
             "value": "Check again from the Projects screen."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト画面でもう一度確認してください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5091,6 +6885,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Go to Projects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト画面へ"
           }
         },
         "ko": {
@@ -5110,6 +6910,12 @@
             "value": "Couldn’t replace project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを置き換えられませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5125,6 +6931,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check the project again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトをもう一度確認してください"
           }
         },
         "ko": {
@@ -5144,6 +6956,12 @@
             "value": "Couldn’t create project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを作成できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5159,6 +6977,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t load project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを読み込めませんでした"
           }
         },
         "ko": {
@@ -5178,6 +7002,12 @@
             "value": "Couldn’t delete project"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを削除できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5193,6 +7023,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete this project?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを削除しますか？"
           }
         },
         "ko": {
@@ -5212,6 +7048,12 @@
             "value": "Project not found"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトが見つかりません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5227,6 +7069,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t check project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを確認できませんでした"
           }
         },
         "ko": {
@@ -5246,6 +7094,12 @@
             "value": "Your changes weren’t saved to the project."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトに変更が保存されませんでした。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5261,6 +7115,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your changes weren’t saved to the project. Try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトに変更が保存されませんでした。もう一度お試しください。"
           }
         },
         "ko": {
@@ -5280,6 +7140,12 @@
             "value": "Your changes weren’t saved to the project. Choose the videos again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトに変更が保存されませんでした。もう一度動画を選んでください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5295,6 +7161,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sky"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水色"
           }
         },
         "ko": {
@@ -5314,6 +7186,12 @@
             "value": "This project can use portrait videos as they are."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトでは、縦向きの動画をそのまま使用できます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5331,6 +7209,12 @@
             "value": "Visible area"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面に映る範囲"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5343,6 +7227,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "OK"
@@ -5365,6 +7255,12 @@
             "value": "White"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5380,6 +7276,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を試聴"
           }
         },
         "ko": {
@@ -5399,6 +7301,12 @@
             "value": "Choose %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を選択"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5414,6 +7322,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲を変更"
           }
         },
         "ko": {
@@ -5433,6 +7347,12 @@
             "value": "Choose"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲を選択"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5448,6 +7368,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ"
           }
         },
         "ko": {
@@ -5467,6 +7393,12 @@
             "value": "Next Clip"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のクリップ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5482,6 +7414,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playback continues to the next clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のクリップへ続けて再生します。"
           }
         },
         "ko": {
@@ -5501,6 +7439,12 @@
             "value": "Close List"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストを閉じる"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5516,6 +7460,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop Preview"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試聴を停止"
           }
         },
         "ko": {
@@ -5535,6 +7485,12 @@
             "value": "Previewing"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試聴中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5550,6 +7506,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Background Music"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGM"
           }
         },
         "ko": {
@@ -5569,6 +7531,12 @@
             "value": "Opens the background music list."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGMのリストを開きます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5584,6 +7552,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mute Background Music"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGMをミュート"
           }
         },
         "ko": {
@@ -5603,6 +7577,12 @@
             "value": "Unmute Background Music"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGMのミュートを解除"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5618,6 +7598,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Background Music, %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGM、%@"
           }
         },
         "ko": {
@@ -5637,6 +7623,12 @@
             "value": "Nothing changed."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更はありません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5652,6 +7644,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用できません"
           }
         },
         "ko": {
@@ -5671,6 +7669,12 @@
             "value": "Tap play to preview a track, tap its title to choose it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生ボタンで試聴し、曲名をタップして選択します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5686,6 +7690,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sound"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド"
           }
         },
         "ko": {
@@ -5705,6 +7715,12 @@
             "value": "Cancel Sound Changes"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンドの変更をキャンセル"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5720,6 +7736,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sound changes canceled."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンドの変更をキャンセルしました。"
           }
         },
         "ko": {
@@ -5739,6 +7761,12 @@
             "value": "Sound settings applied. You can undo this."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド設定を適用しました。取り消すことができます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5754,6 +7782,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unknown Music"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明な曲"
           }
         },
         "ko": {
@@ -5773,6 +7807,12 @@
             "value": "Original Sound"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の音"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5788,6 +7828,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mute Original Sound"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の音をミュート"
           }
         },
         "ko": {
@@ -5807,6 +7853,12 @@
             "value": "Unmute Original Sound"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の音のミュートを解除"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5822,6 +7874,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Music"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGMなし"
           }
         },
         "ko": {
@@ -5841,6 +7899,12 @@
             "value": "This music can't be played"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この曲は再生できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5856,6 +7920,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous Clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のクリップ"
           }
         },
         "ko": {
@@ -5875,6 +7945,12 @@
             "value": "Entire Video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画全体"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5890,6 +7966,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Background Music for the Entire Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画全体のBGM"
           }
         },
         "ko": {
@@ -5909,6 +7991,12 @@
             "value": "On"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5924,6 +8012,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ %lld"
           }
         },
         "ko": {
@@ -5943,6 +8037,12 @@
             "value": "Clip %lld · No Sound"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ %lld · 音なし"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5958,6 +8058,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip %lld Original Sound"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップ %lld の元の音"
           }
         },
         "ko": {
@@ -5977,6 +8083,12 @@
             "value": "Adjusts the clips' original sound and the background music."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの元の音とBGMを調整します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -5992,6 +8104,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repeat Current Clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクリップをリピート"
           }
         },
         "ko": {
@@ -6011,6 +8129,12 @@
             "value": "The current clip repeats."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクリップを繰り返し再生します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6026,6 +8150,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select Range"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲を選択"
           }
         },
         "ko": {
@@ -6045,6 +8175,12 @@
             "value": "Cancel Range Selection"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲選択をキャンセル"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6060,6 +8196,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Long Video %lld of %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長い動画 %lld / %lld"
           }
         },
         "ko": {
@@ -6079,6 +8221,12 @@
             "value": "Original %@"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の動画 %@"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6094,6 +8242,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次へ"
           }
         },
         "ko": {
@@ -6113,6 +8267,12 @@
             "value": "This video can't be played"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画は再生できません"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6130,6 +8290,12 @@
             "value": "Preview"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビュー"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6142,6 +8308,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ – %@"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ – %@"
@@ -6164,6 +8336,12 @@
             "value": "%.1fs Selected"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f秒を選択中"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6179,6 +8357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select 1 to 5 seconds"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1〜5秒を選択"
           }
         },
         "ko": {
@@ -6198,6 +8382,12 @@
             "value": "Back"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6213,6 +8403,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の動画"
           }
         },
         "ko": {
@@ -6232,6 +8428,12 @@
             "value": "Skip"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6247,6 +8449,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This video won't be imported."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画は読み込みません。"
           }
         },
         "ko": {
@@ -6266,6 +8474,12 @@
             "value": "Selected Range"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択範囲"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6281,6 +8495,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Range Start"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲の開始"
           }
         },
         "ko": {
@@ -6300,6 +8520,12 @@
             "value": "Range End"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲の終了"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6315,6 +8541,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Full Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の動画全体"
           }
         },
         "ko": {
@@ -6334,6 +8566,12 @@
             "value": "Position in Full Video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の動画全体での位置"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6349,6 +8587,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ to %@, %.1f seconds"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から%@まで、%.1f秒"
           }
         },
         "ko": {
@@ -6368,6 +8612,12 @@
             "value": "Video Length"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の動画の長さ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6383,6 +8633,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position %lld of %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置 %lld / %lld"
           }
         },
         "ko": {
@@ -6402,6 +8658,12 @@
             "value": "Position %lld"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld番目の位置"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6417,6 +8679,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position %lld, clip to move"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld番目の位置、移動するクリップ"
           }
         },
         "ko": {
@@ -6436,6 +8704,12 @@
             "value": "Share"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6451,6 +8725,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Framing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "構図"
           }
         },
         "ko": {
@@ -6470,6 +8750,12 @@
             "value": "Length"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長さ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6485,6 +8771,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Later"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後ろへ"
           }
         },
         "ko": {
@@ -6504,6 +8796,12 @@
             "value": "Earlier"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前へ"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6519,6 +8817,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adjusts the framing of the selected clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの構図を調整します。"
           }
         },
         "ko": {
@@ -6538,6 +8842,12 @@
             "value": "Adjusts the length of the selected clip."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの長さを調整します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6553,6 +8863,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changes the position of the selected clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの順番を変更します。"
           }
         },
         "ko": {
@@ -6572,6 +8888,12 @@
             "value": "Edits the captions of the selected clip."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップの字幕を編集します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6587,6 +8909,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Returns to Video Editing and keeps your sound settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド設定はそのままで、動画編集に戻ります。"
           }
         },
         "ko": {
@@ -6606,6 +8934,12 @@
             "value": "Sound Editing"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド編集"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6621,6 +8955,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Returns to Sound Editing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド編集に戻ります。"
           }
         },
         "ko": {
@@ -6640,6 +8980,12 @@
             "value": "Goes to Sound Editing."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド編集へ進みます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6655,6 +9001,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Order"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順番"
           }
         },
         "ko": {
@@ -6674,6 +9026,12 @@
             "value": "Change Order"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順番を変更"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6689,6 +9047,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel Order Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順番の変更をキャンセル"
           }
         },
         "ko": {
@@ -6708,6 +9072,12 @@
             "value": "Save Video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を保存"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6723,6 +9093,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saving and sharing videos are coming soon."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画の保存と共有は準備中です。"
           }
         },
         "ko": {
@@ -6742,6 +9118,12 @@
             "value": "Video Editing"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画編集"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6757,6 +9139,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Original Size"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のサイズに戻す"
           }
         },
         "ko": {
@@ -6776,6 +9164,12 @@
             "value": "The remaining clips will be joined together. You can undo this."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクリップを除いて、残りのクリップをつなげます。取り消して元に戻せます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6791,6 +9185,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Final Review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終チェック"
           }
         },
         "ko": {
@@ -6810,6 +9210,12 @@
             "value": "Goes to Final Review."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終チェックへ進みます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6825,6 +9231,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expand"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きく表示"
           }
         },
         "ko": {
@@ -6844,6 +9256,12 @@
             "value": "Clip order changed. You can undo this."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの順番を変更しました。取り消すことができます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6859,6 +9277,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete this clip?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを削除しますか？"
           }
         },
         "ko": {
@@ -6878,6 +9302,12 @@
             "value": "Making your video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を作成しています"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6893,6 +9323,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adding to Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに追加しています"
           }
         },
         "ko": {
@@ -6912,6 +9348,12 @@
             "value": "Save Again"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度保存"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6927,6 +9369,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有"
           }
         },
         "ko": {
@@ -6946,6 +9394,12 @@
             "value": "Saved to Photos"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに保存しました"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6961,6 +9415,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't Save to Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに保存できませんでした"
           }
         },
         "ko": {
@@ -6980,6 +9440,12 @@
             "value": "Couldn't Confirm the Save"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存されたか確認できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -6995,6 +9461,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your Video Is Ready"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画ができました"
           }
         },
         "ko": {
@@ -7014,6 +9486,12 @@
             "value": "Your project stays as it is."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトはそのまま残っています。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7029,6 +9507,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow Mellow to add photos in Settings, then save again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定でMellowによる写真の追加を許可してから、もう一度保存してください。"
           }
         },
         "ko": {
@@ -7048,6 +9532,12 @@
             "value": "Your video is still here. You can save it again or share it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作成した動画はそのまま残っています。もう一度保存するか、共有できます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7063,6 +9553,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check Photos first. Saving again may add a second copy of the same video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず写真アプリで確認してください。もう一度保存すると、同じ動画がもう1本増えることがあります。"
           }
         },
         "ko": {
@@ -7082,6 +9578,12 @@
             "value": "It hasn't been saved to Photos yet."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ写真アプリに保存していません。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7097,6 +9599,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Clips to Export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出すクリップがありません"
           }
         },
         "ko": {
@@ -7116,6 +9624,12 @@
             "value": "A Clip Can't Be Used"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用できないクリップがあります"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7131,6 +9645,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't Check Storage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量を確認できませんでした"
           }
         },
         "ko": {
@@ -7150,6 +9670,12 @@
             "value": "Couldn't Make the Video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を作成できませんでした"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7165,6 +9691,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add a clip and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップを追加してから、もう一度お試しください。"
           }
         },
         "ko": {
@@ -7184,6 +9716,12 @@
             "value": "A clip can't be read. Replace or delete it, then try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めないクリップがあります。クリップを差し替えるか削除してから、もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7199,6 +9737,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "You need %@ more to make this video. Free up space and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画を作成するには、あと%@必要です。空き容量を増やしてから、もう一度お試しください。"
           }
         },
         "ko": {
@@ -7218,6 +9762,12 @@
             "value": "Storage ran out while making the video. Free up space and try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作成中に空き容量が足りなくなりました。空き容量を増やしてから、もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7233,6 +9783,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Please try again in a moment."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "しばらくしてから、もう一度お試しください。"
           }
         },
         "ko": {
@@ -7252,6 +9808,12 @@
             "value": "A clip's sound couldn't be read, so the video wasn't made. Please try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの音を読み込めなかったため、動画は作成されませんでした。もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7267,6 +9829,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The background music couldn't be read, so the video wasn't made. Try again, or change the music in Sound Editing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BGMを読み込めなかったため、動画は作成されませんでした。もう一度試すか、サウンド編集で曲を変更してください。"
           }
         },
         "ko": {
@@ -7286,6 +9854,12 @@
             "value": "Please try again."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度お試しください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7301,6 +9875,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard the Unsaved Video?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存の動画を破棄しますか？"
           }
         },
         "ko": {
@@ -7320,6 +9900,12 @@
             "value": "Already Saved to Photos"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに保存済みの動画です"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7335,6 +9921,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save Again?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度保存しますか？"
           }
         },
         "ko": {
@@ -7354,6 +9946,12 @@
             "value": "You Have an Unsaved Video"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存の動画があります"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7369,6 +9967,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "To make a new video with your changes, the earlier video will be discarded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更した内容で新しく作成するには、前に作成した動画を破棄する必要があります。"
           }
         },
         "ko": {
@@ -7388,6 +9992,12 @@
             "value": "A video not saved to Photos will be removed."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに保存していない動画は消えます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7403,6 +10013,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save it once more?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度保存しますか？"
           }
         },
         "ko": {
@@ -7422,6 +10038,12 @@
             "value": "Mellow couldn't confirm the earlier save. If it was saved, Photos will have a second copy."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の保存が完了したか確認できませんでした。すでに保存されている場合は、同じ動画がもう1本増えます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7437,6 +10059,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "If you leave, the video you made will be removed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を離れると、作成した動画は消えます。"
           }
         },
         "ko": {
@@ -7456,6 +10084,12 @@
             "value": "Discard and Make New"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄して新しく作成"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7471,6 +10105,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄"
           }
         },
         "ko": {
@@ -7490,6 +10130,12 @@
             "value": "Discard and Leave"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄して戻る"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7505,6 +10151,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Makes the video and saves it to Photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を作成して写真アプリに保存します。"
           }
         },
         "ko": {
@@ -7524,6 +10176,12 @@
             "value": "Makes the video and shares it."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を作成して共有します。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7539,6 +10197,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel Making the Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画の作成をキャンセル"
           }
         },
         "ko": {
@@ -7558,6 +10222,12 @@
             "value": "You have an unsaved video."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存の動画があります。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7573,6 +10243,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save to Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真アプリに保存"
           }
         },
         "ko": {
@@ -7592,6 +10268,12 @@
             "value": "Later"
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとで"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7607,6 +10289,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can save or share it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存または共有できます。"
           }
         },
         "ko": {
@@ -7626,6 +10314,12 @@
             "value": "%lld more unsaved videos."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存の動画があと%lld本あります。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7641,6 +10335,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "You Have an Unsaved Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存の完成動画があります"
           }
         },
         "ko": {
@@ -7660,6 +10360,12 @@
             "value": "Creating a new project deletes the video you made earlier.\nTo keep it, save or share it first."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロジェクトを作成すると、前に作成した動画は削除されます。\n残すには、先に保存または共有してください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7677,6 +10383,12 @@
             "value": "Deleting the project also deletes the video you made earlier.\nTo keep it, save or share it first."
           }
         },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを削除すると、前に作成した動画も削除されます。\n残すには、先に保存または共有してください。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
@@ -7692,6 +10404,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard and Delete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄して削除"
           }
         },
         "ko": {
