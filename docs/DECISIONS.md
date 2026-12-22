@@ -6101,6 +6101,8 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 - 폭 분류와 글자 역할은 `MellowDesignSystem`(`MellowWidthClass`, `MellowTextRole`, `MellowTypography`, `mellowFont`)에 모은다.
 - Compact는 기존 승인된 Semantic Text Style을 그대로 쓴다; Standard와 Wide는 같은 Text Style의 Dynamic Type 곡선(`UIFontMetrics`)으로 한 번만 확대한 System Font를 쓴다.
 - 글꼴 Family, Weight, 위계, 색, 접근성 동작은 바꾸지 않고, Dynamic Type 제한을 새로 추가하지 않는다.
+- D1-B (소유자 승인 2026-12-23): 사용자의 시스템 글자 크기가 접근성 크기(AX1–AX5)이면 폭에 따른 추가 확대를 끄고 모든 폭에서 Compact(기존 Semantic Style)를 쓴다.
+- D1-B 판정은 화면별 `.dynamicTypeSize(...)` 상한이 아니라 Scene Root에서 읽은 사용자 설정으로 하며, 기본 Dynamic Type 확대와 기존 상한은 그대로 두고 접근성 크기를 줄이거나 새 상한을 두지 않는다; 한국어 · English · 日本語에 똑같이 적용한다.
 
 초기 크기 표(기본 Dynamic Type 크기 기준, point):
 
@@ -6134,12 +6136,14 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 ## Verification
 
 - Unit: 폭 경계(390 · 393 · 399.99 · 400 · 402 · 419.99 · 420 · 428 · 430 · 440pt), 크기 표, Compact가 기존 Semantic Style과 같음, Dynamic Type 한 번 확대(`MellowTypographyTests`).
-- UI: 각 Simulator에서 App이 측정한 창 폭과 분류(`testWindowWidthClass`, `-uiTestReportWidthClass`).
+- UI: 각 Simulator에서 App이 측정한 창 폭과 분류(`testWindowWidthClass`, `-uiTestReportWidthClass`), 접근성 크기에서 Compact로 바뀌고 XXXL에서는 측정 구간을 유지함(`testAccessibilityTextSizeDropsTheWidthIncrease`).
+- Unit: 모든 Dynamic Type 크기 × 폭 구간의 D1-B 규칙과 접근성 크기에서 역할별 Semantic Style 유지(`MellowTypographyTests`).
 - 전후 비교 화면(390 · 402 · 440pt, 세 언어, 기본 · 큰 글자, Light · Dark 일부)과 393 · 420pt 확인은 외부 증거 폴더의 Gallery에 있다.
 
 ## Known limitations
 
-- 큰 글자(AX XL)에서 402pt 이상 일본어 제목의 줄바꿈 위치가 단어 중간으로 옮겨지는 화면이 있다(프로젝트 이어하기, 영상 준비, 사진 앱 저장 결과); 잘림은 없으며 처리 방법은 Owner 결정 대기다.
+- 큰 글자(AX XL)에서 402pt 이상 일본어 제목이 단어 중간에서 줄바꿈되던 문제(프로젝트 이어하기, 영상 준비, 사진 앱 저장 결과)는 D1-B로 해결했다; 접근성 크기(AX XL) 화면은 390·393·402·440pt × 한·영·일 비교에서 Option C 이전과 Pixel 단위로 같다(메뉴 애니메이션, 입력 커서, 재생 표시, 진행률처럼 촬영 시점에 따라 달라지는 화면 10·21·28·31·41은 제외).
+- D1-B로 Projects 화면의 큰 글자 시작 Button 줄바꿈과 보조 문구 잘림도 RC와 같은 상태로 돌아갔다; 이는 RC에 있던 기존 접근성 배치 문제이며 해결안은 소유자 결정 대기다.
 - 큰 글자에서 편집 도구 이름이 붙어 보이는 현상과 권한 행 단어 분리는 이 변경 이전부터 있던 FU-1 계열 후속 항목으로 유지한다.
 
 ## Non-goals

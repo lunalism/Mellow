@@ -1096,6 +1096,8 @@ Compact는 지금까지 승인된 Semantic Text Style 그대로이고, Standard�
 
 모든 크기는 Dynamic Type을 따라 한 번만 확대되며, 영상 자막의 글꼴 · 크기 · 위치와 Export 결과는 바뀌지 않는다.
 
+사용자의 시스템 글자 크기가 접근성 크기(AX1–AX5)이면 폭에 따른 추가 확대를 하지 않고 모든 폭에서 Compact 크기를 쓴다(D1-B); 기본 Dynamic Type 확대와 기존 상한은 그대로다.
+
 공식 최적화 최소 폭은 390pt(iPhone 12)이며 iPhone mini와 SE는 별도 최적화 범위가 아니다; 더 좁은 화면은 Compact 배치로 표시된다.
 
 크기 표와 적용 Component는 ADR-063을 따른다.
