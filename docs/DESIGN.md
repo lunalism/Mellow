@@ -1086,6 +1086,20 @@ Primary, Secondary, Metadata 정도의 명확한 Hierarchy를 유지한다.
 
 정확한 Typeface와 Size는 디자인 테스트 후 결정한다.
 
+### 31.1 Width-adaptive Typography — ADR-063 (2026-12-22 승인, Option C)
+
+App UI 글자는 기기 모델이 아니라 창의 사용 가능 폭으로 Compact(400pt 미만) · Standard(400–419pt) · Wide(420pt 이상)를 나눈다.
+
+Compact는 지금까지 승인된 Semantic Text Style 그대로이고, Standard와 Wide에서만 주요 화면 제목 · 구역 제목 · 편집 단계 제목 · 주요 동작 Button · 편집 도구 이름이 1–2pt 커진다.
+
+본문 · 보조 설명 · 각주 · 작은 Metadata는 모든 폭에서 같은 크기다.
+
+모든 크기는 Dynamic Type을 따라 한 번만 확대되며, 영상 자막의 글꼴 · 크기 · 위치와 Export 결과는 바뀌지 않는다.
+
+공식 최적화 최소 폭은 390pt(iPhone 12)이며 iPhone mini와 SE는 별도 최적화 범위가 아니다; 더 좁은 화면은 Compact 배치로 표시된다.
+
+크기 표와 적용 Component는 ADR-063을 따른다.
+
 ---
 
 ## 32. Shape Language

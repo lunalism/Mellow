@@ -6076,3 +6076,72 @@ Japanese Caption 입력과 다국어 번들 Caption 글꼴은 이미 지원 · �
 ## Non-goals
 
 - App 내 언어 선택, 네 번째 언어, App Store Metadata 번역, 번들 Music 곡 이름 번역.
+
+---
+
+# ADR-063 — Width-adaptive App UI Typography (Option C) and V1 Screen-width Scope
+
+**Date:** 2026-12-22
+**Status:** Accepted (소유자 승인 2026-12-22 — Option C, 화면 폭에 따른 선택적 App UI Typography) — 표의 초기 크기 값은 소유자의 전후 비교 화면 검토 후 최종 승인한다.
+**Relation:** DESIGN.md 31절(Typography)과 33절(Accessibility)을 구체화한다. ADR-062(Japanese)와 함께 읽는다. 영상 자막 렌더링(ADR-056)은 대상이 아니다.
+
+## Context
+
+Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이가 드러났다.
+소유자는 기종 모델별 글꼴 조절 대신, 실제 화면 폭에 따라 일부 App UI 글자만 키우는 Option C를 승인했다.
+이 결정은 2026-12-22에 화면 폭에 따른 Typography를 도입하지 않기로 한 앞선 제안을 대체한다.
+
+## Decision
+
+- 성능 · 품질 기준 기기는 iPhone 12이고, 공식 최적화 최소 화면 폭은 390 logical point다.
+- iPhone mini와 SE 계열은 V1의 별도 최적화 · 검증 범위에서 제외한다.
+- 배포 대상(iOS 18)은 그대로 두고, 설치 제한 · 하드웨어 요구 · 모델 기반 실행 차단을 추가하지 않는다; 더 좁은 화면은 Compact 배치로 안전하게 표시한다.
+- 폭 분류는 Scene Root가 실제로 받은 사용 가능 폭(logical point, 내부 Padding 전)으로 정한다: Compact는 400pt 미만, Standard는 400pt 이상 420pt 미만, Wide는 420pt 이상이다.
+- 기기 모델 식별자, 물리 Pixel 해상도, `UIScreen.main.bounds`는 배치 기준으로 쓰지 않는다.
+- 폭 분류와 글자 역할은 `MellowDesignSystem`(`MellowWidthClass`, `MellowTextRole`, `MellowTypography`, `mellowFont`)에 모은다.
+- Compact는 기존 승인된 Semantic Text Style을 그대로 쓴다; Standard와 Wide는 같은 Text Style의 Dynamic Type 곡선(`UIFontMetrics`)으로 한 번만 확대한 System Font를 쓴다.
+- 글꼴 Family, Weight, 위계, 색, 접근성 동작은 바꾸지 않고, Dynamic Type 제한을 새로 추가하지 않는다.
+
+초기 크기 표(기본 Dynamic Type 크기 기준, point):
+
+| 역할 | Compact | Standard | Wide | 기존 Style |
+| --- | --- | --- | --- | --- |
+| 주요 화면 제목 | 22 | 23 | 24 | `title2` |
+| 구역 · 결과 제목 | 20 | 21 | 22 | `title3` |
+| 편집 단계 제목 | 17 | 17 | 18 | `headline` |
+| 주요 동작 Button 이름 | 17 | 17 | 18 | `headline` / `body` semibold |
+| 일반 본문 | 17 | 17 | 17 | `body` |
+| 보조 설명 | 15 | 15 | 15 | `subheadline` |
+| 도움말 · 각주 | 13 | 13 | 13 | `footnote` |
+| 편집 도구 이름 | 12 | 12 | 13 | `caption` |
+| 작은 Metadata | 11 | 11 | 11 | `caption2` |
+
+## Applied components
+
+- 주요 화면 제목: 권한 안내 제목, Projects 제목.
+- 구역 · 결과 제목: 영상 준비 Sheet 제목, Export 결과 제목.
+- 편집 단계 제목: 영상 편집 · 소리 편집 · 최종 확인 · 순서 변경 제목, 클립 편집 제목, 자막 편집 제목, 구간 선택 제목, 배경음악 목록 제목.
+- 주요 동작 Button 이름: `Mellow 시작하기`, Projects 시작 Button, 최종 확인의 저장 · 공유, Export 결과 Button.
+- 편집 도구 이름: 영상 편집 도구 줄과 클립 편집 도구 줄.
+
+## Preserved as they are (documented discrepancies)
+
+- Navigation Bar의 글자 Button(`다음`, `완료`, `적용`, `취소`)은 제목과 같은 줄의 공간을 나누므로 `body` semibold를 그대로 쓴다.
+- 자막 도구 Tab, 글꼴 · 윤곽선 · 크기 Tile 이름은 기존 `caption2` / `caption` 기준이며 Tile 폭이 고정이라 키우지 않는다.
+- 상태 · 오류 안내 제목(`headline`), 자막 개수, Export 진행 제목, Camera 안내, 아이콘 크기, 숫자 Badge는 바꾸지 않는다.
+- System Alert, 권한 Dialog, Share Sheet는 iOS가 그리므로 대상이 아니다.
+
+## Verification
+
+- Unit: 폭 경계(390 · 393 · 399.99 · 400 · 402 · 419.99 · 420 · 428 · 430 · 440pt), 크기 표, Compact가 기존 Semantic Style과 같음, Dynamic Type 한 번 확대(`MellowTypographyTests`).
+- UI: 각 Simulator에서 App이 측정한 창 폭과 분류(`testWindowWidthClass`, `-uiTestReportWidthClass`).
+- 전후 비교 화면(390 · 402 · 440pt, 세 언어, 기본 · 큰 글자, Light · Dark 일부)과 393 · 420pt 확인은 외부 증거 폴더의 Gallery에 있다.
+
+## Known limitations
+
+- 큰 글자(AX XL)에서 402pt 이상 일본어 제목의 줄바꿈 위치가 단어 중간으로 옮겨지는 화면이 있다(프로젝트 이어하기, 영상 준비, 사진 앱 저장 결과); 잘림은 없으며 처리 방법은 Owner 결정 대기다.
+- 큰 글자에서 편집 도구 이름이 붙어 보이는 현상과 권한 행 단어 분리는 이 변경 이전부터 있던 FU-1 계열 후속 항목으로 유지한다.
+
+## Non-goals
+
+- 기기 모델별 글꼴 조절, Landscape 전용 Typography, 영상 자막의 글꼴 · 위치 · 크기 · Export 결과 변경, iPad 대응.
