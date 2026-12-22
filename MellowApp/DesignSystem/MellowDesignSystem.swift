@@ -181,6 +181,13 @@ enum MellowTextRole: CaseIterable, Sendable {
 }
 
 enum MellowTypography {
+    /// The width class typography uses (ADR-063 D1-B): when the system text size is an accessibility size, text is already
+    /// large, so the extra width-based increase is dropped and every width uses the Compact (unchanged semantic) sizes.
+    /// Native Dynamic Type scaling is untouched; only the additional width step is removed.
+    static func typographyWidthClass(measured widthClass: MellowWidthClass, systemDynamicTypeSize: DynamicTypeSize) -> MellowWidthClass {
+        systemDynamicTypeSize.isAccessibilitySize ? .compact : widthClass
+    }
+
     /// Point size for `role` at `dynamicTypeSize`: the width-class base size scaled once along the role's own Dynamic
     /// Type curve (`UIFontMetrics`), so a larger text setting grows Standard / Wide exactly as it grows Compact.
     static func pointSize(_ role: MellowTextRole, widthClass: MellowWidthClass, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
@@ -206,7 +213,8 @@ private struct MellowWidthClassKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Set once at the scene root from the window's available width; sheets and covers inherit it.
+    /// The typography width class, set once at the scene root from the window's available width and the system text
+    /// size (Compact at accessibility sizes, ADR-063 D1-B); sheets and covers inherit it.
     var mellowWidthClass: MellowWidthClass {
         get { self[MellowWidthClassKey.self] }
         set { self[MellowWidthClassKey.self] = newValue }
@@ -226,24 +234,30 @@ private struct MellowRoleFont: ViewModifier {
     }
 }
 
-/// Measures the scene root's available width and publishes its width class to the whole hierarchy.
+/// Measures the scene root's available width and publishes the typography width class to the whole hierarchy. The
+/// root sits above every `.dynamicTypeSize(...)` clamp, so `systemDynamicTypeSize` is the user's own setting.
 private struct MellowWidthClassReader: ViewModifier {
     @State private var width: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var systemDynamicTypeSize
 
     func body(content: Content) -> some View {
+        let typographyClass = MellowTypography.typographyWidthClass(measured: MellowWidthClass(width: width),
+                                                                    systemDynamicTypeSize: systemDynamicTypeSize)
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .environment(\.mellowWidthClass, MellowWidthClass(width: width))
+            .environment(\.mellowWidthClass, typographyClass)
             #if DEBUG
-            .overlay(alignment: .topLeading) { MellowWidthClassProbe(width: width) }
+            .overlay(alignment: .topLeading) { MellowWidthClassProbe(width: width, typographyClass: typographyClass) }
             #endif
     }
 }
 
 #if DEBUG
-/// UI-test seam (`-uiTestReportWidthClass` only): a tiny element whose label reports the measured width and class.
+/// UI-test seam (`-uiTestReportWidthClass` only): a tiny element whose label reports the measured class, the measured
+/// width and the typography class in use.
 private struct MellowWidthClassProbe: View {
     let width: CGFloat
+    let typographyClass: MellowWidthClass
     private static let isEnabled = ProcessInfo.processInfo.arguments.contains("-uiTestReportWidthClass")
 
     var body: some View {
@@ -251,7 +265,7 @@ private struct MellowWidthClassProbe: View {
             Color.clear
                 .frame(width: 1, height: 1)
                 .accessibilityElement()
-                .accessibilityLabel("\(MellowWidthClass(width: width).rawValue) \(Int(width.rounded()))")
+                .accessibilityLabel("\(MellowWidthClass(width: width).rawValue) \(Int(width.rounded())) \(typographyClass.rawValue)")
                 .accessibilityIdentifier("mellowWidthClass")
         }
     }
