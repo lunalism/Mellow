@@ -3039,6 +3039,8 @@ Phase 6 · 7 · 8은 닫히지 않았다; 이 기록은 내부 RC의 판정이�
 3. G-0 밖에서 열린 항목의 처리: Phase 7 7-1a(가져온 구간 소리 청취, Replace 경로 구간 확정).
 4. Phase 9 Export 구현과 그 자체의 Gate · 기기 확인 — G-0과 별개다.
 
+(2026-12-22 갱신: 1–3의 결과와 내부 RC 결정은 Phase 9 "내부 RC 증거 대조와 결정 (2026-12-22, `f8d2b92`)"에 기록했다 — A11 기기 PASS, A4 · A21 기기 PASS(범위 한정), 7-1a는 구간 소리 기기 PASS이고 Replace 경로는 기기 기록 없음; G-0 표의 원래 분류는 바꾸지 않았다.)
+
 ### Preview Baseline Measurement Evidence
 
 Phase 8은 Physical iPhone 12에서 Individual Clip Preview, Representative Multiple Clip Project, Trim / Framing / Front Mirroring이 적용된 Edited Project와 Repeated Preview Open / Close를 포함한 재현 가능한 Preview Baseline Measurement Evidence를 남긴다.
@@ -3290,6 +3292,81 @@ Phase 9는 Physical iPhone 12에서 Short, Representative, Larger Project와 Mix
 Evidence에는 Scenario, Build / Commit, Approved Export Codec / Container / Bitrate Profile, Immutable Export Snapshot Duration / State와 Project Shape, Elapsed Export Observation, Throughput 또는 Duration Relationship, Peak Memory, Peak Storage, Thermal, Output Validation, Preview / Export Parity와 Repeated Export Stability를 기록한다.
 
 이 Baseline Measurement는 ADR-024 Storage Contract와 ADR-025 Artifact Lifecycle을 유지하며 Final Numeric Performance Threshold는 해당 Export Profile과 함께 Phase 13 Performance Acceptance Profile에서 승인한다.
+
+### 내부 RC 증거 대조와 결정 (2026-12-22, `f8d2b92`)
+
+이 절은 내부 Release Candidate(RC) `integration/rc-1` `f8d2b92`의 증거와 2026-12-22 소유자 결정을 기록한다.
+내부 RC는 실제 사용 시험을 위한 내부 빌드이며 공개 출시 준비 완료를 뜻하지 않는다; Phase 6 · 7 · 8 · 9는 닫히지 않았다.
+분류: **기기 PASS**(실기기에서 확인), **자동 Test PASS**(Unit · UI Test만), **PARTIAL**(일부만 확인), **UNVERIFIED**(확인하지 않음), **내부 RC 예외**(소유자가 항목별로 승인한 예외, PASS가 아님), **미해결 후속**(열린 채 추적).
+일괄 예외 승인은 없다; 자동 Test 증거를 기기 PASS로 바꾸지 않는다.
+원본 Log · Snapshot · 측정 파일은 저장소 밖 비공개 증거 저장소에 있다.
+
+**빌드와 자동 검증**
+
+| 항목 | 결과 | 분류 |
+| --- | --- | --- |
+| Unit Test (`f8d2b92`, iPhone 16e Simulator) | 1,541개 통과, 실패 0, 기존 Skip 1 | 자동 Test PASS |
+| UI Test (`f8d2b92`, iPhone 16e Simulator) | 2차 전체 138개 통과, 실패 0 | 자동 Test PASS |
+| UI Test 1차 정체 | `testCaptionFontsAcrossScriptsAndStyles`에서 XCTest가 매 동작 "animations complete"를 기다리며 약 8,500초 정체, 앱은 대기 상태; Simulator 재부팅 뒤 단독 · 전체 모두 통과; 증거 보존, 원인은 확정하지 않음 | 미해결 후속 (Test 환경) |
+| iPhone 18 Pro Max Simulator 전용 UI 실패 5건 | 기존 기록 그대로 | 미해결 후속 (Simulator 전용) |
+| `CameraSessionWorker` 컴파일러 경고 3개 | `f8d2b92`에서 0개; 해당 Object File의 Disassembly는 차이 0(실행 명령 동일) | 자동 검증 |
+| 번들 음악 10곡 | SHA-256 Manifest(`Tools/bundled-music.sha256`)와 Release 무결성 검사 10/10 | 자동 검증 |
+
+**실기기 — iPhone 14 Pro (Release `c70e0f8` · `f8d2b92`)**
+
+| 항목 | 결과 | 분류 |
+| --- | --- | --- |
+| Export 품질 A–D(자막, Clip 순서 · 구도 · Crop, 원본 소리와 음악 균형 · Crossfade · 두 끝 Fade, A/V Sync와 재생) | 소유자 확인 | 기기 PASS |
+| 165–175초 30 → 24 fps 구간 | 소유자 확인; 객관 측정 5,717 Frame 모두 1/30초 간격, Keyframe 간격 ≤0.967초 | 기기 PASS |
+| 공유(공유 창, 중복 `비디오 저장` 없음, 받는 쪽 재생) | 소유자 확인 | 기기 PASS |
+| 300 ms 원본 소리 끝 Fade (A11) | 소유자 청취와 회귀 Test | 기기 PASS |
+| 구간 가져오기 소리 (7-1a 일부) | 구간으로 가져온 Clip 3개 소리 · Sync · 잡음 없음 소유자 확인 | 기기 PASS |
+| ADR-033 Amendment 3 자세 | 기기 검증; 거의 수평 · 차가운 시작 한계 기록 | 기기 PASS (한계 기록) |
+| A4 Import 중 Project 삭제 · 대체, A21 Preview 중 삭제 뒤 Media 해제 | Test Project에서 실행; Normalization · Commit 도중 삭제는 실제 UI로 도달할 수 없음(한계 기록) | 기기 PASS (범위 한정) |
+| Export 결과 관리(ADR-061): 렌더와 Photos 저장, 중복 저장 확인, 재실행 뒤 복구 화면과 네 동작, 저장하지 않은 영상 2개, 교체 경고와 각 단계 취소, 삭제 경고, 저장된 결과 정리, Background 취소와 작업 폴더 정리 | 자동 실기기 실행 | 기기 PASS |
+| 안정성 | 녹화 39회, 전 · 후면 전환 22회, Background 11회, Siri 6회, 3분 이상 Export 8회, 취소 5회; 앱 실패 · Crash · Watchdog 0; Jetsam은 시스템 Process만 종료; 최대 메모리 72.4 MB | 기기 PASS |
+| 지속 사용 | 충전 중 약 4분마다 3분 영상 렌더 조건에서 19.6분에 Serious로 규칙대로 중단 | PARTIAL → 내부 RC 예외 E4 |
+
+**실기기 — 소유자 iPhone 12, 격리 앱 Mellow Test (2026-12-22)**
+
+Mellow Test는 `f8d2b92`를 Bundle ID와 표시 이름만 바꾸어 같은 Release 설정으로 빌드한 별도 앱이다; 기계어 Disassembly 차이 0, 55개 Section 동일, Resource 동일, 음악 10/10.
+기존 Mellow와 개인 여행 Project에는 쓰지 않았다.
+
+| 항목 | 결과 | 분류 |
+| --- | --- | --- |
+| 원래 여행 Project 무결성 | 시험 전 · 후 30개 파일 중 29개 바이트 동일(Project 저장소와 원본 영상 5개 포함); 다른 1개는 iOS Metal Cache 잠금 파일(`Library/Caches`)로 사용자 데이터가 아님 | 기기 PASS |
+| Photos 권한 요청 · 설명 문구 | 실기기 System Alert가 승인 문구와 일치 | 기기 PASS |
+| Photos 권한 거부: 녹화 차단 안내, Export 저장 실패 안내, 결과 보존(`saveFailed`) | 확인 | 기기 PASS |
+| 거부 뒤 재시도 | 재실행 → 복구 화면 → `다시 저장` → Photos에 200초 영상 1개, 결과 정리; 연결 끊김으로 Tap · 허용 단계 Log가 없어 결과로 확인 | 기기 PASS (결과로 확인) |
+| 공유 중 결과 보호 | 공유 창이 열린 동안 결과 파일 유지 | 기기 PASS |
+| 화면 꺼짐 방지 (E6) | 렌더 중 켜짐 유지, 완료 뒤 · 취소 뒤 자동 잠금 정상, 원래 설정 복원(소유자 확인); 화면을 보는 동안 어두워지지 않은 것은 Face ID 주의 인식 기능 때문으로 판단 | 기기 PASS |
+| 카메라 | 실행 직후 Shutter 활성 0.05초, 전환 0.30–0.31초, Background 복귀 0.75초; 녹화 26회, 전환 20회, Background 10회, Siri 5회 실패 0 | 기기 PASS |
+| 가져오기 · 구간 가져오기 · 편집 · 재생 | 40 → 47 Clip, 232초 Project; 232초 전체 재생 끊김 0 | 기기 PASS |
+| Export 성능과 결과물 | 232초 Project 렌더 44.3–53.8초(보충 세션 21회 실패 0, 연속 15회 동안 느려지지 않음); 1080 × 1920 H.264 30 fps, 6,000 Frame 모두 1/30초, Keyframe 간격 ≤0.967초, AAC 48 kHz Stereo | 기기 PASS |
+| 메모리 (E5) | 같은 Process 6회 왕복(편집기 진입 · 재생 · 취소 · 렌더 · 버리기)에서 카메라 대기 약 56–58 MB로 안정, 연속 렌더 15회 동안 62–66 MB, 최대 74.0 MB; 측정 범위에서 끝없는 증가 없음 | 기기 PASS (측정 범위 한정) |
+| 발열 (E4) | 첫 세션 Serious 3회(약 35분 혼합 사용 뒤, 휴식 뒤 9분 · 3분); 보충 세션 약 20분 반복 작업 Nominal, 연속 렌더 15회 Fair 이하, 3분 안에 Nominal 회복 | PARTIAL → 내부 RC 예외 E4 |
+| Crash · Jetsam · Watchdog | 앱 Crash 0, Watchdog 0; Jetsam 3건은 시스템 Process만 종료 | 기기 PASS |
+| 자동화 연결 | 첫 세션 USB 재연결 반복으로 자동화 중단; 재연결 뒤 안정; 원인(케이블 · 포트 · 충전)은 확정하지 않음 | 앱 결함 아님 (Test 환경) |
+
+**2026-12-22 소유자 결정 (내부 RC)**
+
+| # | 항목 | 결정 | 분류 | 남은 조건 |
+| --- | --- | --- | --- | --- |
+| E1 | Photos 저장 결과 불확실 | 승인 | 내부 RC 예외 | 기기 UNVERIFIED 유지; 근거 `ExportFlowModelTests` 2개(`testRelaunchRestoresAnUnknownSaveOutcomeAndNeverRetriesSilently`, `testFailedOrUncertainSaveNeverCausesDeletion`); 공개 출시 전 재검토 |
+| E2 | Project 생성 실패 | 승인 | 내부 RC 예외 | 기기 UNVERIFIED 유지; 근거 `HomeModelTests` · `SelectClipsImportFlowTests` · `SelectClipsSaveOutcomeTests` · `ProjectsEntryModelTests`의 6개; 공개 출시 전 재검토 |
+| E3 | 가져오기 결과 불확실 | 승인 | 내부 RC 예외 | 기기 UNVERIFIED 유지; 근거 `EditorSaveOutcomeTests` · `ImportAttemptCoordinatorTests` · `ImportRetryControllerTests`의 4개; 공개 출시 전 재검토 |
+| E4 | 지속 사용 · 발열 | 승인 | 내부 RC 예외 | 첫 발열 결과가 해결되었다고 보지 않는다; USB · 충전을 원인으로 확정하지 않는다; 발열 상태에 따른 앱 동작은 향후 개선, 공개 출시 전 재검토 |
+| E5 | 메모리 안정성 | 측정 범위 안에서 PASS | 기기 PASS (범위 한정) | 더 긴 사용은 검증하지 않았다; 모든 누수를 배제했다고 주장하지 않는다 |
+| E6 | 화면 꺼짐 방지 | 소유자 참여 확인으로 PASS | 기기 PASS | 없음 |
+| A26 | 원인 미확인 녹화 미시작 | 열린 채 관찰; 내부 RC에서 차단하지 않음 | 미해결 후속 | 원래 실패 증거와 Release 진단 Log 유지; 이후 iPhone 14 Pro RC 세션 39회와 iPhone 12 26회 모두 시작(재현 없음); 신혼여행 iPhone 12 Smoke Test에 녹화 시작 확인 포함; 해결로 분류하지 않음 |
+
+E1–E3 근거 12개는 모두 `f8d2b92` 전체 Unit Test 실행에서 통과했다.
+
+**남은 미해결 후속 (변경 없음)**
+
+- FU-1 최대 Dynamic Type 제목 잘림: iPhone 16e Simulator, 한국어, 가장 큰 접근성 글자 크기에서 복구 결과 화면(ko-16) 제목이 한 줄로 잘려 보인다; 본문과 네 동작은 보이고 누를 수 있으며 접근성 Label에는 전체 제목이 있다; 연기된 접근성 문제로 기록하며 접근성 PASS가 아니다.
+- Phase 7 7-1a의 사용할 수 없는 Clip Replace 경로 구간 확정: 기기 기록 없음.
+- G-0 마일스톤 예외(A5 · A6 · A8 · A9 · A10 · A17)와 조건부 수용(A1 · A2 · A15 · A19 · A24)은 그대로다.
 
 ## UI Accessibility Verification
 
