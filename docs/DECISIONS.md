@@ -4897,7 +4897,7 @@ W_op = Σ_{Operation의 각 Repository Save s} (W_save + W_row × R_s)
 # ADR-051 — V1 App Languages: English and Korean
 
 **Date:** 2026-11-24
-**Status:** Accepted (소유자 승인)
+**Status:** Accepted (소유자 승인) — 2026-12-22 ADR-062가 Japanese를 세 번째 App 언어로 추가하고 언어 선택 정책을 명시했다; 아래 Non-goals의 "세 번째 언어"는 ADR-062로 대체되었다.
 
 ## Context
 
@@ -5982,3 +5982,90 @@ Phase 9 Structural UX Gate는 Export UI 구현 전에 Action 배치, Progress, �
 - Background Export.
 
 **상태:** Accepted(위 범위) · 구현 전. Phase 9는 시작되지 않았다; 진입에는 Phase 6–8 미종료 항목별 예외 승인이 여전히 필요하다.
+
+---
+
+# ADR-062 — Japanese App Language and Language Selection Policy
+
+**Date:** 2026-12-22
+**Status:** Accepted (소유자 승인 2026-12-22 — V1 공개 출시용 Japanese App UI 현지화와 언어 선택 정책) — 일본어 문구의 최종 승인은 소유자의 화면 비교 검토 후 별도로 받는다.
+**Relation:** ADR-051을 확장한다(Revision이 아니다). ADR-054(수동 VoiceOver 기기 Test 제외)와 함께 읽는다.
+
+## Context
+
+V1 공개 출시 언어는 Korean(ko), English(en), Japanese(ja)다.
+
+2026-12-22 기준 `Localizable.xcstrings`의 453개 항목과 `InfoPlist.xcstrings`의 4개 항목은 English와 Korean만 가지고 있었고, `knownRegions`는 `en`, `Base`, `ko`였다.
+
+Japanese Caption 입력과 다국어 번들 Caption 글꼴은 이미 지원 · 검증되어 있다(ADR-056).
+
+## Decision
+
+- 지원 App 언어는 Korean, English, Japanese다.
+- 표준 Apple 현지화 Mechanism(`Bundle`의 Localization 선택)만 쓴다.
+- iOS의 선호 언어 순서를 따른다: 목록에서 처음 나오는 지원 언어가 표시 언어다.
+- English는 Development 언어이자 Fallback 언어로 유지한다; 선호 목록에 지원 언어가 없으면 English로 표시한다.
+- iOS의 App별 언어 설정(설정 → Mellow → 언어)을 그대로 따른다.
+- App 안에 언어 선택 UI를 두지 않고, 첫 실행에 언어를 고르게 하지 않으며, App 전용 언어 설정을 저장하지 않는다.
+- Locale을 전역으로 덮어쓰거나 English를 강제하지 않고, Native 현지화로 충분한 곳에 별도 언어 전환 Logic을 만들지 않는다.
+- 표시 언어를 바꿔도 Project Data, 사용자가 쓴 Caption, 사용자가 입력한 이름, 저장된 Music 선택과 Volume, 원본 Media, Export 동작은 바뀌지 않는다.
+- 다국어 Caption 렌더링은 App UI 언어와 독립적이다.
+- 번들 Music 곡 이름(예: `Morning Light`)은 승인된 고유 이름이므로 모든 언어에서 그대로 쓴다.
+- 기존 English와 Korean 승인 문구는 바꾸지 않는다; 수정이 필요해 보이는 기존 번역은 따로 보고한다.
+
+## Japanese 용어
+
+| 개념 | Korean | English | Japanese |
+| --- | --- | --- | --- |
+| 프로젝트 | 프로젝트 | Project | プロジェクト |
+| 클립 | 클립 | Clip | クリップ |
+| 영상 | 영상 | Video | 動画 |
+| 사진 앱에 저장 | 사진 앱에 저장 | Save to Photos | 写真アプリに保存 |
+| 사진 보관함 | 사진 보관함 | Photos library | 写真ライブラリ |
+| 공유 | 공유 | Share | 共有 |
+| 버리기 | 버리기 | Discard | 破棄 |
+| 삭제 | 삭제 | Delete | 削除 |
+| 교체(Project) | 교체 | Replace | 置き換え |
+| 교체(Clip) | 교체 | Replace | 差し替え |
+| 저장하지 않은 영상 | 저장하지 않은 영상 | Unsaved video | 未保存の動画 |
+| 실행 취소 / 다시 실행 | 실행 취소 / 다시 실행 | Undo / Redo | 取り消す / やり直す |
+| 길이 조절 | 길이 조절 | Trim | 長さ調整 |
+| 구도 조절 | 구도 조절 | Framing | 構図調整 |
+| 자막 | 자막 | Captions | 字幕 |
+| 배경음악 | 배경음악 | Background Music | BGM |
+| 원본 소리 | 원본 소리 | Original Sound | 元の音 |
+| 미리 듣기 | 미리 듣기 | Preview (music) | 試聴 |
+| 소리 편집 | 소리 편집 | Sound Editing | サウンド編集 |
+| 최종 확인 | 최종 확인 | Final Review | 最終チェック |
+| 저장 공간 | 저장 공간 | Storage | 空き容量 |
+| 세로 영상 | 세로 영상 | Portrait video | 縦向きの動画 |
+
+문체는 です · ます체의 부드럽고 짧은 표현이며 오류 안내는 "〜できませんでした。もう一度お試しください。" 형식을 쓴다.
+
+삭제 · 교체 안내는 Mellow 안의 Project와 영상만 지운다고 말하고 사진 앱의 원본은 "そのまま残ります"로 남는다고 밝힌다.
+
+## Implementation
+
+- `knownRegions`에 `ja`를 추가했다.
+- `Localizable.xcstrings` 453개 항목과 `InfoPlist.xcstrings` 4개 항목에 `ja` 값을 넣었다; Key와 English · Korean 값은 바꾸지 않았다.
+- 형식 지정자(`%lld`, `%@`, `%.1f`, `%%`)의 개수 · 종류 · 인자 순서를 Key와 같게 유지했고, 순서가 다른 문장은 위치 지정자(`%1$lld`)를 쓴다.
+- App Code는 바꾸지 않았다: `MellowLocalization` / `L(_:)`가 이미 `Bundle.main`의 표준 Lookup을 쓴다.
+- 날짜와 숫자는 기존 Locale 기반 Formatter(`DateFormatter`, `ByteCountFormatter`, `String(format:locale:)`)가 표시 언어에 맞게 표시한다; Export 파일 이름은 `en_US_POSIX`로 고정되어 언어와 무관하다.
+
+## Verification (2026-12-22, Simulator만)
+
+- Resource: 세 언어의 Key 집합 일치, Japanese 값에 Hangul 없음, 승인된 용어(`Mellow`, `Vlog`, `iPhone`, `BGM`, `OK`) 외 Latin 단어 없음, 형식 지정자 일치, 인자 순서, 권한 설명 문구(`MellowLocalizationTests`).
+- 선호 언어 순서: `(fr, ja, en)` → Japanese, `(de, ko, ja)` → Korean, `(fr, de)` · `(zh-Hans)` → English(`testPreferredLanguageOrderPicksTheFirstSupportedLanguageOrEnglish`).
+- Japanese Render: Onboarding, Camera, Projects, 준비 진행, 구간 선택, 영상 편집(길이 · 구도 · 자막 · 순서 · 삭제), 소리 편집과 음악 목록, 최종 확인, Export 진행 · 결과 · 실패 · 복구, Project 교체 · 삭제 경고.
+- 세 언어 화면 비교 Gallery(작은 화면 · 큰 화면, 기본 · 큰 글자)는 소유자 검토용으로 외부 증거 폴더에 있다.
+- 실제 iPhone 설치와 확인은 수행하지 않았다(별도 승인 단계).
+
+## Known gaps
+
+- 기존 Key `뒤로`가 순서 Panel의 `Later`와 편집 화면 나가기 Button의 Accessibility Label에 함께 쓰여, 나가기 Button의 Label이 English `Later`, Japanese `後ろへ`로 읽힌다; 2026-11-24 이전부터 있던 문제이며 수정은 별도 승인이 필요하다.
+- Debug 전용 Recent Projects 화면(`-uiTestLegacyRecentProjects`)은 Production 화면이 아니므로 번역하지 않았다(ADR-051과 같음).
+- 최대 Dynamic Type에서의 기존 제목 잘림(FU-1)은 Japanese에서도 같은 성격의 제한으로 남는다.
+
+## Non-goals
+
+- App 내 언어 선택, 네 번째 언어, App Store Metadata 번역, 번들 Music 곡 이름 번역.

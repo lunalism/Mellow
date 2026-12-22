@@ -19,6 +19,16 @@ Mellow의 핵심은 복잡한 영상 편집이 아니다.
 이라는 짧고 자연스러운 과정만으로
 자신의 하루와 순간을 작은 영상으로 남길 수 있도록 하는 것이 목표다.
 
+### Supported Languages
+
+V1 App은 Korean, English, Japanese를 지원한다(ADR-051, ADR-062).
+
+App은 iOS의 선호 언어 순서와 App별 언어 설정을 따르며, 지원 언어가 하나도 없으면 English로 표시한다.
+
+App 안에 언어 선택 화면이나 별도 언어 설정은 두지 않는다.
+
+표시 언어를 바꿔도 Project, Caption, Music 설정, 원본 Media, Export 결과는 바뀌지 않는다.
+
 ---
 
 ## 2. Product Vision
