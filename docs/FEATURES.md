@@ -471,7 +471,7 @@ Camera 또는 Microphone Permission 상태와 관계없이 Photos Video Import�
 
 사용자는 iPhone Photos Library의 기존 영상을 현재 Vlog 프로젝트에 추가할 수 있어야 한다.
 
-ADR-042에 따라 Photos에서 가져오는 원본 영상은 1.0초 미만이면 받아들이지 않고 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)이면 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.0초를 초과하는 영상은 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 가져온다(F-MVP-019, F-MVP-019A).
+ADR-042에 따라 Photos에서 가져오는 원본 영상은 1.0초 미만이면 받아들이지 않고 `1.0s <= sourceDuration <= 5.2s`(양 끝 포함, 2026-12-23 ADR-029 Amendment)이면 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.2초를 초과하는 영상은 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 가져온다(F-MVP-019, F-MVP-019A).
 
 4K를 포함한 고해상도 Source Video를 Import할 수 있다.
 
@@ -483,7 +483,7 @@ HDR / Dolby Vision Source도 5초 이하 전체 Source 또는 긴 Source에서 �
 
 ## F-MVP-019 — Imported Video Duration Policy
 
-ADR-042에 따라 Photos Source Video는 **전체 길이**가 1.0초 이상이어야 가져올 수 있고 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)이면 전체를 가져온다; 5.0초 초과 Source는 ADR-058에 따라 F-MVP-019A `구간 선택`을 거친다.
+ADR-042에 따라 Photos Source Video는 **전체 길이**가 1.0초 이상이어야 가져올 수 있고 `1.0s <= sourceDuration <= 5.0s`(양 끝 포함)이면 전체를 가져온다; 2026-12-23 ADR-029 Amendment로 전체 Import 상한은 5.2초이며 5.2초 초과 Source만 ADR-058에 따라 F-MVP-019A `구간 선택`을 거친다.
 
 1.0초 미만 원본 영상은 Import를 거부한다. (ADR-058 이전 기록: 5.0초 초과 원본도 거부되었고 Segment Selection이 없었다.)
 
@@ -545,9 +545,9 @@ System PhotosPicker는 길이로 항목을 미리 숨기거나 비활성화하�
 
 ## F-MVP-020 — Normalize Clip Duration Rule
 
-Mellow 프로젝트에서 사용하는 하나의 최종 Clip은 촬영 방식과 관계없이 `0 < effectiveClipDuration <= 5 seconds`를 만족한다.
+Mellow 프로젝트에서 사용하는 하나의 최종 Clip은 촬영 방식과 관계없이 `0 < effectiveClipDuration <= 5.2 seconds`를 만족한다(2026-12-23 ADR-029 Amendment).
 
-Imported Clip은 전체 Source Duration이 `1.0s <= duration <= 5.0s`인 Photos Video 전체(ADR-042) 또는 더 긴 Video에서 고른 1.0–5.0초 구간(ADR-058)이며 1.3초, 2.7초, 4.5초, 5.0초처럼 정수가 아니어도 되고 Camera Preset에 맞출 필요가 없다.
+Imported Clip은 전체 Source Duration이 `1.0s <= duration <= 5.2s`인 Photos Video 전체(ADR-042, 2026-12-23 Amendment) 또는 더 긴 Video에서 고른 1.0–5.0초 구간(ADR-058)이며 1.3초, 2.7초, 4.5초, 5.0초처럼 정수가 아니어도 되고 Camera Preset에 맞출 필요가 없다.
 
 직접 촬영한 Clip과 Photos에서 가져온 Clip은 이후 Clip 관리, Preview, Trim, Export 단계에서 가능한 한 동일한 구조로 취급한다.
 
@@ -735,7 +735,7 @@ Trim 작업은 원본 Clip을 직접 수정하지 않는 비파괴 방식으로 
 
 사용자는 Photos에서 가져온 Clip(전체 길이 5초 이하, F-MVP-019)의 시작점과 종료점을 Recorded Clip과 같은 방식으로 조정할 수 있어야 한다.
 
-ADR-042에 따라 Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며(`0 < trimDuration <= 5 seconds`, `trimStart + trimDuration <= sourceDuration`) 원본 Source 전체 범위로 확장할 수 없고 Source Reference를 유지하지 않는다. 긴 영상에서 고른 구간을 가져온 Clip의 Editable End는 그 구간 길이이므로 구간 밖 영상을 보여줄 수 없다(ADR-058).
+ADR-042에 따라 Imported Clip의 Re-trim은 받아들여진 Project-owned Clip Media 범위 안에서만 가능하며(`0 < trimDuration <= 5.2 seconds`, `trimStart + trimDuration <= sourceDuration`) 원본 Source 전체 범위로 확장할 수 없고 Source Reference를 유지하지 않는다. 긴 영상에서 고른 구간을 가져온 Clip의 Editable End는 그 구간 길이이므로 구간 밖 영상을 보여줄 수 없다(ADR-058).
 
 ADR-053(2026-12-15): 받아들여진 범위의 끝은 첫 Trim이 기록한 `editableEnd`이며 Normalization Padding은 편집할 수 없다; Trim UI는 Editor Dock의 `편집`으로 여는 Clip Edit Mode(B안)다(DESIGN 16절).
 
@@ -1443,7 +1443,7 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 - Camera 또는 Photos Add Permission이 없으면 Direct Recording을 시작하지 않으며 Microphone이 없으면 무음으로 기록한다(ADR-033); Photos Import는 독립적으로 사용할 수 있다.
 - Orientation mismatch / Face Up / Face Down / Unknown / Unstable 상태에서는 새 Recording을 시작하지 않고 Mid-record Rotation은 현재 Recording이나 Project Orientation / Active Rear Zoom을 변경하지 않는다. (ADR-033 Amendment 3, 2026-12-21: Face Up / Face Down은 이번 Camera 방문에서 확정된 방향이 없는 거의 수평 자세(θ > 80°에서 진입, 75° 이하에서 해제)만 뜻한다. 앞뒤 기울기 자체는 새 Recording 시작을 막지 않으며, 확정된 Portrait는 거의 수평까지 숙이거나 올려도 유지된다.)
 - Recording Interruption은 Successful Completion으로 표시하지 않으며 ADR-033에 따라 1.0초 이상이고 Finalization이 성공하면 Photos에 저장하고 미만이면 폐기한다.
-- 하나의 촬영 Clip은 최대 5초다.
+- 하나의 촬영 Clip은 최대 5초 Preset이다(공칭 길이; 1s Preset은 1.0–1.2초, 5s Preset 자동 종료는 5.0–5.2초, 2026-12-23 ADR-029 Amendment).
 - Mellow에서 직접 촬영한 Clip은 QuickTime `.mov` · H.264 · SDR · 1080p 30 fps로 기록된다(ADR-046; 내부 불변조건, 사용자 설정 아님; Capture Session이 H.264를 명시 요청하고 확인하지 못하면 Recording을 시작하지 않는다 — `bfc4451`).
 - 사용자는 선택한 최대 Duration 이전에는 자유롭게 녹화를 종료할 수 있다.
 - 촬영 시간이 선택한 최대 Duration에 도달하면 자동으로 녹화를 종료한다.
@@ -1454,13 +1454,13 @@ Mellow MVP는 다음 사용자 시나리오가 실제 iPhone에서 처음부터 
 - Successful Manual Stop과 Successful selected-maximum Auto-stop에는 동일한 Recording 종료 의미의 subtle completion haptic을 제공한다.
 - Recording Haptic은 보조 Feedback이며 기존 Visual Recording State / Circular Progress / Completion State를 대체하지 않는다.
 - Photos Library의 기존 영상을 프로젝트에 Import할 수 있다.
-- Imported Video는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를, 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간 하나를 가져온다(ADR-058).
+- Imported Video는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.2s`(양 끝 포함)이면 전체를, 5.2초 초과이면 사용자가 고른 1.0–5.0초 구간 하나를 가져온다(ADR-058).
 - SDR, HDR / Dolby Vision, 4K / High-resolution 및 30 fps 초과 Source Import를 허용한다.
 - 5초 이하 전체 Source의 Project-owned Working Media는 1080p-class / 30 fps / SDR을 기준으로 하며 Photos 원본은 변경하지 않는다.
 - Project Fill + Crop을 Working File에 bake-in하지 않고 이후 Framing에 필요한 Source의 유효 화면 영역을 보존한다.
 - Trim / Fill + Crop / Framing은 가능한 한 Metadata 기반 비파괴 편집으로 유지한다.
 - 정상적으로 추가된 Project-owned Clip은 이후 Photos 원본이 삭제되어도 Draft에 유지한다.
-- 프로젝트에서 사용하는 하나의 최종 Clip 길이는 최대 5초다.
+- 프로젝트에서 사용하는 하나의 최종 Clip 길이는 최대 5.2초다(2026-12-23 ADR-029 Amendment; Preset 표시는 공칭 `1s`–`5s`).
 - Project orientation은 9:16 Portrait와 16:9 Landscape를 지원하며 ADR-032에 따라 V1의 새 Capture는 9:16 Portrait만 사용한다.
 - Recording은 Project를 만들지 않으며 Camera Clip은 Photos Add 권한으로 Photos에 직접 저장된다(ADR-033).
 - Direct Capture 최소 길이는 1.0초이며 Microphone은 선택 권한이다(ADR-033).

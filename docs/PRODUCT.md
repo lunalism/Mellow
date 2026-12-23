@@ -304,7 +304,7 @@ Clip이 0개인 Project도 정상적인 Draft이며 Projects 화면의 `기존 �
 
 Photos Library의 기존 영상을 MVP에서 프로젝트에 추가할 수 있다.
 
-1.0초 미만 영상은 가져오지 않고(ADR-042) 1.0초 이상 5.0초 이하(양 끝 포함) 영상은 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.0초를 넘는 영상은 거부하지 않고 `구간 선택` 화면에서 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(처음 5초를 말없이 가져오지 않는다).
+1.0초 미만 영상은 가져오지 않고(ADR-042) 1.0초 이상 5.2초 이하(양 끝 포함, 2026-12-23 ADR-029 Amendment) 영상은 전체를 가져온다. ADR-058(2026-12-18)에 따라 5.2초를 넘는 영상은 거부하지 않고 `구간 선택` 화면에서 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(처음 5초를 말없이 가져오지 않는다).
 
 ### Clip Organizer
 
@@ -426,7 +426,7 @@ Camera는 `1s / 2s / 3s / 4s / 5s` 최대 Recording Duration을 제공하고 기
 
 선택한 값은 다음 Clip의 최대 길이이며 정확히 그 길이로 출력해야 한다는 뜻이 아니다.
 
-Source와 관계없이 Mellow Vlog의 모든 Clip은 `0 < effectiveClipDuration <= 5 seconds`를 만족한다.
+Source와 관계없이 Mellow Vlog의 모든 Clip은 `0 < effectiveClipDuration <= 5.2 seconds`를 만족한다(2026-12-23 ADR-029 Amendment: Camera Preset은 공칭 길이이며 5s Preset 자동 종료는 5.0–5.2초, 1s Preset은 1.0–1.2초다).
 
 예를 들어 3s 선택 후 1.4초에 수동 Stop하면 약 1.4초 Clip을 만든다.
 
@@ -482,9 +482,9 @@ Interruption으로 생성된 Valid Partial Clip의 최종 처리와 Minimum Vali
 
 Photos Library의 기존 Video를 프로젝트에 추가할 수 있다.
 
-ADR-042에 따라 Mellow는 **선택한 Photos Video의 전체 길이**가 1.0초 미만이면 가져오지 않고 `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져온다. ADR-058(2026-12-18, ADR-042의 상한을 대체)에 따라 5.0초를 초과하는 Source는 길이로 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 Clip이 된다. (2026-12-18 이전 기록: 5.0초 초과 Source는 거부되었고 Segment 선택이 없었다.)
+ADR-042에 따라 Mellow는 **선택한 Photos Video의 전체 길이**가 1.0초 미만이면 가져오지 않고 `1.0s <= duration <= 5.2s`(양 끝 포함, 2026-12-23 ADR-029 Amendment)이면 전체를 가져온다. ADR-058(2026-12-18, ADR-042의 상한을 대체)에 따라 5.2초를 초과하는 Source는 길이로 거부하지 않고 사용자가 `구간 선택`에서 고른 1.0–5.0초 구간 하나만 Clip이 된다. (2026-12-18 이전 기록: 5.0초 초과 Source는 거부되었고 Segment 선택이 없었다.)
 
-1.0초 이상 5.0초 이하인 Source Video는 전체 구간이 그대로 Clip이 된다. 정확히 1.0초와 5.0초는 허용되고 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 유효하며 Camera Preset은 Photos Import와 무관하다. 0.4초 / 0.8초 같은 1.0초 미만은 거부, 5.0초 초과는 `구간 선택`(ADR-058), 0 이하 / 읽을 수 없음은 Invalid다. Imported 최소 1.0초는 Direct Capture 최소 1.0초(ADR-033)와 값이 같지만 별개의 규칙이다.
+1.0초 이상 5.2초 이하인 Source Video는 전체 구간이 그대로 Clip이 된다. 정확히 1.0초, 5.0초, 5.2초는 허용되고 1.3초, 2.7초, 4.5초처럼 정수가 아닌 길이도 유효하며 Camera Preset은 Photos Import와 무관하다. 0.4초 / 0.8초 같은 1.0초 미만은 거부, 5.2초 초과는 `구간 선택`(ADR-058), 0 이하 / 읽을 수 없음은 Invalid다. Imported 최소 1.0초는 Direct Capture 최소 1.0초(ADR-033)와 값이 같지만 별개의 규칙이다.
 
 System PhotosPicker는 길이로 항목을 미리 숨기지 못하므로 사용자가 1.0초 미만 영상을 탭할 수 있다. Mellow는 Metadata 검사 후 해당 항목을 거부하고 Project-owned Media 생성, Clip Metadata Commit, 부분 Project 변경 없이 Photos 원본을 그대로 둔다. 아래 5.0초 초과 거부 안내는 ADR-058 이전의 기록이며 Phase 6 경로에서는 더 이상 표시되지 않는다(5.0초 초과는 `구간 선택`으로 간다). 단일 항목 선택과 Replace 후보에서 5.0초 초과 안내는 기존 `영상이 너무 길어요` / `5초 이하의 영상을 선택해주세요.`이고 1.0초 미만 안내는 `영상이 너무 짧아요` / `1초 이상의 영상을 선택해주세요.`다(ADR-042 Revision 2, 두 안내는 별개). 여러 영상을 고른 경우(Select Clips / Add)에는 ADR-042 Revision 3에 따라 길이 조건에 맞지 않는 영상만 제외하고 나머지 유효한 영상으로 계속 진행하며 통합 안내를 한 번 보여준다: `짧은 영상이 제외되었어요` / `1초 미만의 영상은 추가할 수 없어요.` / `긴 영상이 제외되었어요` / `5초를 초과한 영상은 추가할 수 없어요.` / `일부 영상이 제외되었어요` / `1초 미만이거나 5초를 초과한 영상은 추가할 수 없어요.`. 모두 제외되면 프로젝트를 만들거나 바꾸지 않는다. Replace는 한 개 후보만 다루므로 후보가 조건에 맞지 않으면 기존 Clip을 그대로 두고 개별 안내로 거부한다. 세 경로가 같은 규칙을 사용한다.
 
@@ -1198,7 +1198,7 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - 사진 촬영 및 사진 편집 기능은 제품 범위에서 제외한다.
 - 핵심 콘텐츠는 Video다.
 - Mellow 내부에서 짧은 영상 Clip을 여러 개 촬영할 수 있다.
-- 직접 촬영 Clip은 자유롭게 촬영하며 최대 5초다. Mellow가 직접 촬영한 영상은 항상 같은 형식(QuickTime `.mov`, H.264, SDR, 1080p 30 fps)으로 저장되며 사용자가 Codec을 고르지 않는다(ADR-046).
+- 직접 촬영 Clip은 자유롭게 촬영하며 최대 5초 Preset이다(공칭 길이; 5s Preset 자동 종료는 5.0–5.2초, 2026-12-23 ADR-029 Amendment). Mellow가 직접 촬영한 영상은 항상 같은 형식(QuickTime `.mov`, H.264, SDR, 1080p 30 fps)으로 저장되며 사용자가 Codec을 고르지 않는다(ADR-046).
 - 사용자는 선택한 최대 Duration 전에 수동 Stop할 수 있고 선택한 최대 Duration에 도달하면 자동 Stop한다.
 - Camera는 `1s / 2s / 3s / 4s / 5s` 최대 Recording Duration을 제공하고 기본 선택은 `3s`다.
 - 선택은 Camera / Capture-level 설정으로 Clip 사이에 변경할 수 있으며 Project-level 불변 속성이 아니다.
@@ -1214,7 +1214,7 @@ Mellow의 핵심 제품에 추가하지 않는 것을 기본 원칙으로 한다
 - Mid-record Device Rotation은 현재 Recording을 자동 Stop / Restart하거나 Project Orientation / Clip Aspect Ratio를 변경하지 않고 Rear Zoom을 회전만으로 Reset하지 않으며 다음 Recording 전에 Orientation을 다시 확인한다.
 - Recording Interruption은 Successful Manual / Auto-stop으로 표시하지 않고 Media Safety 계약을 따르며 Valid Partial Clip의 최종 처리(1.0초 이상 + Finalization 성공 시 저장, 미만 폐기)와 Direct Capture Minimum Valid Clip Duration(1.0초)은 ADR-033으로 확정되었다.
 - Photos Video Import는 MVP 필수 기능이다.
-- Photos Source는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.0s`(양 끝 포함)이면 전체를 가져오며 5.0초 초과이면 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(ADR-058이 ADR-042의 상한을 대체).
+- Photos Source는 1.0초 미만이면 거부하고(ADR-042) `1.0s <= duration <= 5.2s`(양 끝 포함)이면 전체를 가져오며 5.2초 초과이면 사용자가 고른 1.0–5.0초 구간 하나만 가져온다(ADR-058이 ADR-042의 상한을 대체).
 - SDR, HDR / Dolby Vision, 4K / High-resolution 및 30 fps 초과 Source Import를 허용하며 Photos 원본은 수정하거나 삭제하지 않는다.
 - 5초 이하 전체 Source의 Project-owned Working Media는 1080p-class / 30 fps / SDR을 기준으로 한다.
 - Project Fill + Crop을 Working Media에 미리 적용하여 저장하지 않으며 이후 사용자 Framing에 필요한 Source의 유효 화면 영역을 보존한다.

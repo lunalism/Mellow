@@ -1513,6 +1513,23 @@ Domain / Persistence Architecture 변경, 실제 Camera / Thumbnail / Media 기�
 
 **Partial Supersession (ADR-042, 2026-09-17):** 아래 "Imported Video"의 "Photos Source Video의 전체 Duration은 제한하지 않으며 2분 또는 20분 Source도 선택할 수 있다"와 "사용자는 Source에서 원하는 구간을 자유롭게 선택 / Trim하며", Consequences의 "길이 제한 없는 Source … Segment를 구현·검증한다"는 **더 이상 현재 정책이 아니다**. 현재 정책은 `1.0s <= entire Photos source duration <= 5.0s`이며 Long-source Segment Selection은 제공하지 않는다. Direct Capture 항목, 비정수 Duration 허용, Camera Preset의 Import 미적용, Canonical Invariant `0 < effectiveClipDuration <= 5 seconds`, Photos 원본 보존 / Project-owned Working Media 방향은 그대로 유효하다. 아래 원문은 당시 기준의 기록이다.
 
+**Amendment (2026-12-23, 소유자 승인 B′ · B1 — 실기기 측정 근거):**
+
+- Camera Preset은 공칭(Nominal) 길이이며 프레임 단위로 정확한 Output Duration을 보장하지 않는다.
+- 측정 근거: `AVCaptureMovieFileOutput`의 `maxRecordedDuration` 자동 종료는 짧은 Preset에서 상한보다 0.06–0.11초 일찍 끝났고(iPhone 14 Pro), 그래서 1s Preset은 항상 0.893–0.937초로 1.0초 최소에 못 미쳐 버려졌다.
+- 같은 측정에서 iPhone 12 후면 5s Preset은 5.032초로 끝나 5.0초 전체 Import 상한을 넘었고 가져올 때 `구간 선택`이 나타났다.
+- 1s Preset은 내부 녹화 상한 1.2초로 촬영하고 1.0–1.2초(양 끝 포함)를 저장한다.
+- 5s Preset은 내부 녹화 상한 5.1초로 촬영하고 1.0–5.2초(양 끝 포함)를 저장하며 자동 종료 목표는 5.0–5.2초다.
+- 2s–4s Preset은 바뀌지 않는다: 녹화 상한은 Preset이고 저장 상한은 Preset + 1/30초다.
+- 1.0초 엄격 최소, 수동 조기 종료, 화면 표시 `1s`–`5s`는 바뀌지 않는다.
+- Canonical Invariant는 `0 < effectiveClipDuration <= 5.2 seconds`로 바뀌며 Camera 판정, 전체 Photos Import(ADR-042 / ADR-058), Domain 검증이 같은 상수 `ClipPolicy.maximumDuration`을 쓴다.
+- `구간 선택`의 길이(1.0–5.0초)는 별도 상수 `ImportPreflightPolicy.rangeSelectionMaximumDuration`이며 바뀌지 않는다(ADR-058 Amendment).
+- 반올림, 전역 Tolerance, 잘라내기, 재인코딩은 추가하지 않으며 5.2초를 넘는 녹화는 저장하지 않는다.
+- 하위 호환: Schema / Migration 변경은 없고 기존 Project는 그대로 열린다.
+- 5.0초를 넘는 Clip이 들어 있는 Project는 이전 RC(`c735e9a` 이하)에서 열 수 없다(`invalidPersistedMetadata`).
+- 새 Build 이후에 만든 Project Data 위에 이전 Build를 설치하거나 Database를 Downgrade하지 않으며 업그레이드 전 Backup과 이전 RC Artifact는 보존한다.
+- 기기 측정값과 검증 기록은 Device Evidence(`phase-09-readiness/one-second-fix`, `five-two-policy`)에 둔다.
+
 ## Context
 
 Phase 2 완료 후 사용자가 Mini Vlog의 짧은 순간과 리듬을 강화하는 Product Direction 변경을 승인했다.
@@ -1810,6 +1827,8 @@ Phase 3의 Landscape Camera Layout, Control Rail, Landscape 전용 Physical Vali
 # ADR-033 — Capture-First Recording, Photos Save, and Single-Project V1 Policy
 
 > **Revision 1 (2026-10-02, 사용자 승인 — ADR-050 OD-14 (a)):** 아래 "Safe Atomic Project Replacement"의 5–9단계는 역사 기록이며, 현재 계약은 그 절 끝의 Revision 1(B 삽입과 A Metadata 삭제를 하나의 Save로 Commit, "failed replacement" 불변식 범위 축소)이다.
+
+> **Amendment (2026-12-23, 소유자 승인 B′ · B1):** 선택한 Preset의 자동 종료는 공칭 길이다; 1s Preset은 1.2초, 5s Preset은 5.1초 녹화 상한으로 촬영하고 각각 1.0–1.2초와 1.0–5.2초를 저장하며 2s–4s, 1.0초 최소, 수동 종료, 중단 처리, Photos Save는 바뀌지 않는다. 근거와 하위 호환 조건은 ADR-029 Amendment(2026-12-23)에 있다.
 
 > **Clarification (ADR-046, 2026-09-18):** Mellow 직접 촬영의 출력 Format은 QuickTime `.mov` · H.264 · SDR · 1080p 30 fps로 고정되며 Capture Session 구성 시 H.264를 명시 요청하고 불가 시 안전 실패한다(HEVC / ProRes Fallback 없음). 이 ADR의 Recording / Photos Save / Single-Project 정책은 변경되지 않는다.
 
@@ -2627,6 +2646,7 @@ Phase 5 STEP 14는 ADR-034 §6 문구대로 Camera 좌하단 Slot을 "저장 Pro
 
 **Date:** 2026-09-17
 **Status:** Accepted
+**Amendment (2026-12-23, 소유자 승인 B1):** 전체 Import 상한은 공유 Clip 상한 5.2초다 — `1.0s <= sourceDuration <= 5.2s`(양 끝 포함)인 Source는 `구간 선택` 없이 전체를 가져오고 5.2초를 넘는 Source만 ADR-058 `구간 선택`을 거친다(ADR-029 Amendment).
 **Partially superseded (ADR-058, 2026-12-18):** 5.0초 초과 Source 거부와 "Long-source Segment Selection 없음"은 ADR-058로 대체되었다 — 5.0초를 넘는 Source는 사용자가 고른 1.0–5.0초 구간만 가져온다. 1.0초 최소와 아래 Revision 2–4의 Filtering / Preparation / 취소 / Retry / Storage 계약은 그대로 유효하며 아래 본문은 당시 결정의 기록이다.
 
 **Revision (2026-09-17, 사용자 승인):** 최초 초안의 Canonical Invariant `0 < entire Photos source duration <= 5 seconds`는 같은 날 사용자 승인으로 **Imported 최소 길이 1.0초**를 포함한 `1.0s <= entire Photos source duration <= 5.0s`로 확정되었다. 이 ADR의 본문은 확정된 Invariant를 기준으로 기술하며 "Imported Clip 최소 길이" Pending은 해소되었다. 1.0초 최소는 승인된 Product Policy이고 현재 Phase 5 구현(`Phase5ReadyMediaValidator`는 `0 < d`만 검사, `testShortClipsAreAcceptedWithoutCameraMinimum`이 0.4초를 Ready로 고정)은 아직 이를 강제하지 않으므로 Phase 6 구현 요구사항이다.
@@ -5578,6 +5598,7 @@ PRODUCT · FEATURES(F-POST-006) · ROADMAP은 Background Music을 Post-MVP로 �
 
 **Date:** 2026-12-18
 **Status:** Accepted (소유자 승인, Level 3 Product / UX Change) — 구현됨, Needs Device Test.
+**Amendment (2026-12-23, 소유자 승인 B1):** `구간 선택`은 공유 Clip 상한 5.2초를 넘는 Source에만 나타난다(정확히 5.2초 이하는 전체 Import). 고를 수 있는 구간 길이는 그대로 1.0–5.0초이고 별도 명시 상수 `ImportPreflightPolicy.rangeSelectionMaximumDuration`(5.0초)를 쓰며 다국어 안내 `1초에서 5초까지 선택`은 바뀌지 않는다. 근거는 ADR-029 Amendment(2026-12-23)에 있다.
 **Supersedes in part:** ADR-042의 Photos Source 상한(`sourceDuration <= 5.0 s`)과 "Long-source Segment Selection 없음"; ADR-042의 1.0초 최소, Per-item Filtering, Preparation Sheet, 취소 / Retry / 실패 / Storage 계약과 Re-trim 경계는 유지한다.
 
 ## Context
