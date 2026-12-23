@@ -5146,7 +5146,11 @@ final class MellowUITests: XCTestCase {
         // A pushed NavigationStack destination: navigation title + Back, no modal sheet.
         XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "projectsEntry").firstMatch.exists)
-        XCTAssertEqual(app.navigationBars["프로젝트"].buttons.count, 1, "standard Back only")
+        // Besides Back, the bar carries only the always-available More menu (ADR-064); its unlabelled inner button is part of that Menu.
+        let projectsBar = app.navigationBars["프로젝트"]
+        XCTAssertEqual(projectsBar.buttons.matching(NSPredicate(format: "identifier != %@ AND identifier != %@", "", "projectsMoreMenu")).count, 1, "standard Back only besides the More menu")
+        XCTAssertTrue(projectsBar.buttons["BackButton"].exists)
+        XCTAssertTrue(projectsBar.buttons["projectsMoreMenu"].isEnabled)
         XCTAssertEqual(app.sheets.count, 0)
 
         // Neutral placeholder visual + no-project copy above two centered choices; loading is
@@ -6452,7 +6456,8 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["잠시만 기다려주세요."].exists)
         XCTAssertTrue(app.staticTexts["preparationPosition"].exists, "two normalization items show a position")
         XCTAssertTrue(app.buttons["cancelPreparation"].exists)
-        XCTAssertEqual(app.navigationBars["프로젝트"].buttons.count, 0, "Back is unavailable while preparing")
+        XCTAssertFalse(app.navigationBars["프로젝트"].buttons["BackButton"].exists, "Back is unavailable while preparing")
+        XCTAssertFalse(app.navigationBars["프로젝트"].buttons["projectsMoreMenu"].isEnabled, "the More menu is unavailable while preparing")
         let background = ["startNewProject", "loadExistingProject", "projectsEntryHeadline", "projectsEntrySupporting"]
         let exposed = background.filter { app.descendants(matching: .any)[$0].exists }
         XCTAssertEqual(exposed, [], "Projects elements reachable under the preparation sheet:\n\(app.debugDescription)")
