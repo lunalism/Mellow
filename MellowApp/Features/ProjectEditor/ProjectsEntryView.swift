@@ -26,6 +26,8 @@ struct ProjectsEntryView: View {
             : .resolve(hasSavedProject: model.hasSavedProject, representativeImage: representativeImage)
     }
 
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
+
     var body: some View {
         // Geometry-aware centering (same pattern as Permission Onboarding): the group takes the
         // available height below the navigation bar as a minimum and is centered inside it; if
@@ -46,6 +48,8 @@ struct ProjectsEntryView: View {
                     Text(content.supporting)
                         .font(.subheadline)
                         .foregroundStyle(MellowDesignSystem.secondaryText)
+                        // ADR-063 A7: at accessibility sizes the copy claims its full height first, never truncated.
+                        .fixedSize(horizontal: false, vertical: accessibilityTextSize)
                         .accessibilityIdentifier("projectsEntrySupporting")
                         .padding(.bottom, 28)
                     ProjectsPrimaryButton(L("새 프로젝트 시작"), action: model.requestNewProject)
@@ -386,6 +390,7 @@ private struct ProjectsEntryVisualView: View {
 private struct ProjectsPrimaryButton: View {
     let title: String
     let action: () -> Void
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
     init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
 
     var body: some View {
@@ -396,7 +401,10 @@ private struct ProjectsPrimaryButton: View {
             }
             .foregroundStyle(MellowDesignSystem.signatureForeground)
             .padding(.horizontal, 24)
-            .frame(width: 260)
+            // ADR-063 A7: at accessibility sizes the button may widen to the content column (at most 360pt) so the
+            // label wraps less; ordinary sizes keep the approved 260pt.
+            .frame(width: accessibilityTextSize ? nil : 260)
+            .frame(maxWidth: accessibilityTextSize ? 360 : nil)
             .frame(minHeight: 52)
             .background(MellowDesignSystem.signatureGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

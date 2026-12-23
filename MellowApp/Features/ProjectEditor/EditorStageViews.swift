@@ -8,6 +8,7 @@ struct EditorStageTitle: View {
     let identifier: String
     /// One-based position and count; nil on `최종 확인`.
     var position: (index: Int, count: Int)?
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,6 +16,10 @@ struct EditorStageTitle: View {
                 .mellowFont(.stageHeading)
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .lineLimit(1)
+                // ADR-063 A3: at accessibility sizes, and only when the name would not fit the bar's centre, tighten the
+                // letter spacing and shrink this one title by at most 15% before truncating.
+                .allowsTightening(accessibilityTextSize)
+                .minimumScaleFactor(accessibilityTextSize ? 0.85 : 1)
                 .accessibilityIdentifier(identifier)
                 .accessibilityAddTraits(.isHeader)
             if let position {

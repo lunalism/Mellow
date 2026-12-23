@@ -287,9 +287,11 @@ private struct OnboardingPermissionRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 10) {
             Image(systemName: icon)
-                .font(.title3)
+                // ADR-063 A1: the decorative icon (hidden from VoiceOver) keeps a size that fits its 28pt column at
+                // accessibility sizes instead of growing into the title.
+                .font(dynamicTypeSize.isAccessibilitySize ? .system(size: 22) : .title3)
                 .frame(width: 28)
                 .foregroundStyle(.primary)
                 .accessibilityHidden(true)
@@ -300,23 +302,32 @@ private struct OnboardingPermissionRow: View {
             // card's geometry. `titleTrailingInset` keeps the title clear of the status.
             VStack(alignment: .leading, spacing: 1) {
                 if dynamicTypeSize.isAccessibilitySize {
-                    // At accessibility sizes the status flows in the title row and is free to wrap;
-                    // the row grows naturally and the control stays near the top, on screen.
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(title).font(.body.weight(.semibold))
-                        Spacer(minLength: 8)
-                        trailing
-                    }
+                    // At accessibility sizes the title takes the whole row so a word is never split, and the
+                    // status / Allow control sits on its own line under the requirement (ADR-063 A1).
+                    // A permission name is one word: shrink it onto one line rather than splitting it mid-word.
+                    Text(title).font(.body.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 } else {
                     // At standard sizes the title reserves trailing space and the status is placed by
                     // the overlay below, out of the layout flow.
                     Text(title).font(.body.weight(.semibold))
                         .padding(.trailing, titleTrailingInset)
                 }
-                Text(purpose).font(.subheadline).foregroundStyle(onboardingSecondaryText)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Text(requirement).font(.caption).foregroundStyle(onboardingSecondaryText)
-                    .lineLimit(1)
+                if dynamicTypeSize.isAccessibilitySize {
+                    // The purpose is essential information: wrap it in full instead of shrinking or truncating.
+                    Text(purpose).font(.subheadline).foregroundStyle(onboardingSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(requirement).font(.caption).foregroundStyle(onboardingSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    trailing
+                        .padding(.top, 6)
+                } else {
+                    Text(purpose).font(.subheadline).foregroundStyle(onboardingSecondaryText)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Text(requirement).font(.caption).foregroundStyle(onboardingSecondaryText)
+                        .lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topTrailing) {

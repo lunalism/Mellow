@@ -47,6 +47,7 @@ struct EditorToolRow: View {
     let editTool: (ClipEditTool) -> Void
     let order: () -> Void
     let delete: () -> Void
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     var body: some View {
         let visual = model.canBeginEditing && !model.isSelectedClipUnavailable
@@ -75,7 +76,12 @@ struct EditorToolRow: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 icon().font(.system(size: 19, weight: .medium)).frame(height: 22)
-                Text(title).mellowFont(.toolLabel, weight: .medium).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).mellowFont(.toolLabel, weight: .medium).lineLimit(1)
+                    // ADR-063 A4: at accessibility sizes keep a 2pt gap so neighbouring names never touch, and let a long
+                    // name tighten and shrink further (only when it would not fit) instead of truncating.
+                    .allowsTightening(accessibilityTextSize)
+                    .minimumScaleFactor(accessibilityTextSize ? 0.6 : 0.8)
+                    .padding(.horizontal, accessibilityTextSize ? 2 : 0)
             }
             .foregroundStyle(enabled ? EditorWorkspace.primaryText : EditorWorkspace.disabledText)
             .frame(maxWidth: .infinity, minHeight: 52)

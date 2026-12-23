@@ -265,6 +265,7 @@ private struct ClipEditToolRow: View {
     let deleteHint: String
     let select: (ClipEditTool) -> Void
     let delete: () -> Void
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     var body: some View {
         HStack(spacing: 0) {
@@ -297,7 +298,12 @@ private struct ClipEditToolRow: View {
     private func item<Icon: View>(title: String, color: Color, selected: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         VStack(spacing: 3) {
             icon().font(.system(size: 18, weight: .medium)).frame(height: 22)
-            Text(title).mellowFont(.toolLabel, weight: selected ? .semibold : .medium).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).mellowFont(.toolLabel, weight: selected ? .semibold : .medium).lineLimit(1)
+                // ADR-063 A4: at accessibility sizes keep a 2pt gap so neighbouring names never touch, and let a long
+                // name tighten and shrink further (only when it would not fit) instead of truncating.
+                .allowsTightening(accessibilityTextSize)
+                .minimumScaleFactor(accessibilityTextSize ? 0.6 : 0.8)
+                .padding(.horizontal, accessibilityTextSize ? 2 : 0)
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 48)

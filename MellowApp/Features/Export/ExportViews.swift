@@ -230,6 +230,7 @@ struct ExportProgressOverlay: View {
 /// Swiping it away keeps the result for this session.
 struct ExportResultPanel: View {
     let flow: ExportFlowModel
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     /// A recovered result that is not in Photos yet has its own title; an unknown save outcome keeps its warning.
     private func title(_ status: ExportPhotosStatus) -> String {
@@ -241,8 +242,17 @@ struct ExportResultPanel: View {
     }
 
     var body: some View {
+        if accessibilityTextSize {
+            // ADR-063 A5: the full-height sheet scrolls if the content still does not fit.
+            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         let status = flow.result?.photos ?? .notSaved
-        VStack(spacing: 14) {
+        return VStack(spacing: 14) {
             Image(systemName: status == .saved ? "checkmark.circle.fill" : "exclamationmark.circle")
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(status == .saved ? MellowDesignSystem.signatureOrange500 : EditorWorkspace.primaryText)
@@ -251,6 +261,8 @@ struct ExportResultPanel: View {
                 .mellowFont(.sectionHeading, weight: .semibold)
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .multilineTextAlignment(.center)
+                // ADR-063 A5: at accessibility sizes the status title claims its full height first, never one cut line.
+                .fixedSize(horizontal: false, vertical: accessibilityTextSize)
                 .accessibilityIdentifier("exportResultTitle")
                 .accessibilityAddTraits(.isHeader)
             Text(message(status))
@@ -336,6 +348,12 @@ struct ExportFlowPresentation: ViewModifier {
     let flow: ExportFlowModel
     let leave: () -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
+
+    /// ADR-063 A5: the result panel's heights — the approved half sheet at ordinary sizes, full height at accessibility sizes.
+    static func resultDetents(accessibilityTextSize: Bool) -> Set<PresentationDetent> {
+        accessibilityTextSize ? [.large] : [.medium]
+    }
 
     func body(content: Content) -> some View {
         content
@@ -344,7 +362,8 @@ struct ExportFlowPresentation: ViewModifier {
             }
             .sheet(isPresented: Binding(get: { flow.stage == .result }, set: { if !$0 { flow.closeResultPanel() } })) {
                 ExportResultPanel(flow: flow)
-                    .presentationDetents([.medium])
+                    // ADR-063 A5: at accessibility sizes the panel opens at full height; ordinary sizes keep the half sheet.
+                    .presentationDetents(Self.resultDetents(accessibilityTextSize: accessibilityTextSize))
                     .presentationDragIndicator(.visible)
                     .presentationBackground(EditorWorkspace.canvas)
                     .environment(\.colorScheme, .dark)

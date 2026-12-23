@@ -184,6 +184,12 @@ enum MellowTypography {
     /// The width class typography uses (ADR-063 D1-B): when the system text size is an accessibility size, text is already
     /// large, so the extra width-based increase is dropped and every width uses the Compact (unchanged semantic) sizes.
     /// Native Dynamic Type scaling is untouched; only the additional width step is removed.
+    /// ADR-063 A1–A7: components switch to their accessibility-size layout exactly when the user's system text size is an
+    /// accessibility size (AX1–AX5) — the same boundary as D1-B.
+    static func usesAccessibilityLayout(systemDynamicTypeSize: DynamicTypeSize) -> Bool {
+        systemDynamicTypeSize.isAccessibilitySize
+    }
+
     static func typographyWidthClass(measured widthClass: MellowWidthClass, systemDynamicTypeSize: DynamicTypeSize) -> MellowWidthClass {
         systemDynamicTypeSize.isAccessibilitySize ? .compact : widthClass
     }
@@ -221,6 +227,20 @@ extension EnvironmentValues {
     }
 }
 
+private struct MellowAccessibilityTextSizeKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the user's own system text size is an accessibility size (AX1–AX5), read once at the scene root above every
+    /// `.dynamicTypeSize(...)` clamp. Components use it to switch to their accessibility-size layout (ADR-063 A-series) even
+    /// where a local clamp keeps their own `dynamicTypeSize` below the accessibility range.
+    var mellowAccessibilityTextSize: Bool {
+        get { self[MellowAccessibilityTextSizeKey.self] }
+        set { self[MellowAccessibilityTextSizeKey.self] = newValue }
+    }
+}
+
 private struct MellowRoleFont: ViewModifier {
     let role: MellowTextRole
     let weight: Font.Weight?
@@ -246,6 +266,7 @@ private struct MellowWidthClassReader: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .environment(\.mellowWidthClass, typographyClass)
+            .environment(\.mellowAccessibilityTextSize, MellowTypography.usesAccessibilityLayout(systemDynamicTypeSize: systemDynamicTypeSize))
             #if DEBUG
             .overlay(alignment: .topLeading) { MellowWidthClassProbe(width: width, typographyClass: typographyClass) }
             #endif

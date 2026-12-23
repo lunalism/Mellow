@@ -653,6 +653,7 @@ struct CaptionEditorPanel: View {
 struct CaptionStyleOptions: View {
     let model: ProjectEditorModel
     let editor: CaptionEditorDraft
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     private var style: ClipCaptionStyle { editor.style }
 
@@ -683,6 +684,8 @@ struct CaptionStyleOptions: View {
         return trimmed.isEmpty ? "가" : String(trimmed.prefix(2))
     }
 
+    /// ADR-063 A2: font tiles per row at accessibility sizes (five fonts → 3 + 2); ordinary sizes keep one row of five.
+    static let accessibilityFontColumns = 3
     static let fontSampleHeight: CGFloat = 30
     static let fontLabelHeight: CGFloat = 16
 
@@ -724,37 +727,65 @@ struct CaptionStyleOptions: View {
     }
 
     private var fonts: some View {
-        HStack(spacing: 6) {
-            ForEach(ClipCaptionFont.allCases, id: \.self) { font in
-                let selected = style.font == font
-                Button { set { $0.font = font } } label: {
-                    // A fixed sample area (glyphs centred on their ink, whatever the face's line box) above a fixed
-                    // label row, so the five labels share one baseline (Dongle's tall line box used to push its down).
-                    VStack(spacing: 4) {
-                        CaptionInkSample(text: sampleText, font: font, size: 20,
-                                         color: UIColor(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.primaryText))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Self.fontSampleHeight)
-                        Text(Self.fontTitle(font))
-                            .font(.caption2)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.secondaryText)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Self.fontLabelHeight)
+        Group {
+            if accessibilityTextSize {
+                // ADR-063 A2: at accessibility sizes the five tiles sit 3 + 2, names may wrap and tiles grow; the fixed
+                // options area scrolls when they need more height, so every font stays reachable and selectable.
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: Self.accessibilityFontColumns), spacing: 6) {
+                        ForEach(ClipCaptionFont.allCases, id: \.self) { font in fontTile(font, flexible: true) }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(EditorWorkspace.control.opacity(selected ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(selected ? MellowDesignSystem.signatureOrange400 : .clear, lineWidth: 1.6))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(EditorTextButtonStyle())
-                .accessibilityIdentifier("captionFont_\(font.rawValue)")
-                .accessibilityLabel(Self.fontTitle(font))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+                .scrollIndicators(.visible)
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier("captionFontGrid")
+            } else {
+                HStack(spacing: 6) {
+                    ForEach(ClipCaptionFont.allCases, id: \.self) { font in fontTile(font, flexible: false) }
+                }
             }
         }
+    }
+
+    private func fontTile(_ font: ClipCaptionFont, flexible: Bool) -> some View {
+        let selected = style.font == font
+        return Button { set { $0.font = font } } label: {
+            // A fixed sample area (glyphs centred on their ink, whatever the face's line box) above a fixed
+            // label row, so the five labels share one baseline (Dongle's tall line box used to push its down).
+            VStack(spacing: 4) {
+                CaptionInkSample(text: sampleText, font: font, size: 20,
+                                 color: UIColor(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.primaryText))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Self.fontSampleHeight)
+                if flexible {
+                    Text(Self.fontTitle(font))
+                        .font(.caption2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.secondaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 2)
+                        .padding(.bottom, 6)
+                } else {
+                    Text(Self.fontTitle(font))
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(selected ? MellowDesignSystem.signatureOrange400 : EditorWorkspace.secondaryText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Self.fontLabelHeight)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: flexible ? nil : .infinity)
+            .background(EditorWorkspace.control.opacity(selected ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(selected ? MellowDesignSystem.signatureOrange400 : .clear, lineWidth: 1.6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EditorTextButtonStyle())
+        .accessibilityIdentifier("captionFont_\(font.rawValue)")
+        .accessibilityLabel(Self.fontTitle(font))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var colors: some View {

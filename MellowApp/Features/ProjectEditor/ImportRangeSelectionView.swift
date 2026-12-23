@@ -20,6 +20,7 @@ struct ImportRangeSelectionView: View {
     /// The overview bar is being dragged (thumbnail work waits, the preview gets the decoder).
     @State private var isScrubbingOverview = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.mellowAccessibilityTextSize) private var accessibilityTextSize
 
     static let pointsPerSecond: Double = 43
     static var slotsPerSecond: Double { RangeThumbnailStore.slotsPerSecond }
@@ -180,57 +181,105 @@ struct ImportRangeSelectionView: View {
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(accessibilityTextSize ? 0.5 : 0.75)
                 .accessibilityIdentifier("rangeTimes")
             Spacer(minLength: 6)
-            Text(L("선택 %.1f초", session.draft.duration))
-                .font(.body.weight(.bold).monospacedDigit())
-                .foregroundStyle(MellowDesignSystem.signatureOrange400)
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityIdentifier("rangeLength")
+            if accessibilityTextSize {
+                // ADR-063 A6: at accessibility sizes the length keeps priority but may shrink, so it can never push the
+                // panel (and its Back / Skip buttons) past the screen edges.
+                Text(L("선택 %.1f초", session.draft.duration))
+                    .font(.body.weight(.bold).monospacedDigit())
+                    .foregroundStyle(MellowDesignSystem.signatureOrange400)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .layoutPriority(1)
+                    .accessibilityIdentifier("rangeLength")
+            } else {
+                Text(L("선택 %.1f초", session.draft.duration))
+                    .font(.body.weight(.bold).monospacedDigit())
+                    .foregroundStyle(MellowDesignSystem.signatureOrange400)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityIdentifier("rangeLength")
+            }
         }
     }
 
-    private var bottomRow: some View {
-        ZStack {
-            Text(L("1초에서 5초까지 선택"))
-                .font(.caption)
-                .foregroundStyle(EditorWorkspace.secondaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 90)
-            HStack {
-                if session.canGoBack {
-                    Button(action: goBack) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "chevron.left").font(.footnote.weight(.semibold))
-                            Text(L("이전")).font(.footnote)
-                        }
-                        .foregroundStyle(EditorWorkspace.primaryText)
+    private var overviewTimes: some View {
+        HStack {
+            Text("0:00")
+                .accessibilityHidden(true)
+            Spacer()
+            Text(Self.stamp(session.sourceSeconds))
+                .accessibilityLabel(L("원본 길이"))
+                .accessibilityValue(Self.stamp(session.sourceSeconds))
+                .accessibilityIdentifier("rangeSourceLength")
+        }
+        .foregroundStyle(Color(white: 0.67))
+    }
+
+    private var rangeHint: some View {
+        Text(L("1초에서 5초까지 선택"))
+            .font(.caption)
+            .foregroundStyle(EditorWorkspace.secondaryText)
+    }
+
+    @ViewBuilder private var bottomRow: some View {
+        if accessibilityTextSize {
+            // ADR-063 A6: at accessibility sizes the hint gets its own line above the buttons instead of sharing (and
+            // being covered by) their row.
+            VStack(spacing: 4) {
+                rangeHint
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("rangeHint")
+                bottomButtons
+                    .frame(minHeight: 44)
+            }
+        } else {
+            ZStack {
+                rangeHint
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 90)
+                    .accessibilityIdentifier("rangeHint")
+                bottomButtons
+            }
+            .frame(minHeight: 44)
+        }
+    }
+
+    private var bottomButtons: some View {
+        HStack {
+            if session.canGoBack {
+                Button(action: goBack) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.footnote.weight(.semibold))
+                        Text(L("이전")).font(.footnote)
+                    }
+                    .foregroundStyle(EditorWorkspace.primaryText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(EditorTextButtonStyle())
+                .accessibilityLabel(L("이전 영상"))
+                .accessibilityIdentifier("rangeBack")
+            }
+            Spacer()
+            if session.allowsSkip {
+                Button(action: skip) {
+                    Text(L("건너뛰기"))
+                        .font(.footnote)
+                        .foregroundStyle(EditorWorkspace.secondaryText)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .accessibilityLabel(L("이전 영상"))
-                    .accessibilityIdentifier("rangeBack")
                 }
-                Spacer()
-                if session.allowsSkip {
-                    Button(action: skip) {
-                        Text(L("건너뛰기"))
-                            .font(.footnote)
-                            .foregroundStyle(EditorWorkspace.secondaryText)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EditorTextButtonStyle())
-                    .accessibilityHint(L("이 영상을 가져오지 않아요."))
-                    .accessibilityIdentifier("rangeSkip")
-                }
+                .buttonStyle(EditorTextButtonStyle())
+                .accessibilityHint(L("이 영상을 가져오지 않아요."))
+                .accessibilityIdentifier("rangeSkip")
             }
         }
-        .frame(minHeight: 44)
     }
 
     // MARK: Filmstrip
@@ -462,21 +511,24 @@ struct ImportRangeSelectionView: View {
                 .accessibilityIdentifier("rangeOverview")
             }
             .frame(height: 44)
-            ZStack {
-                Text(L("원본 전체")).foregroundStyle(EditorWorkspace.secondaryText)
-                HStack {
-                    Text("0:00")
-                        .accessibilityHidden(true)
-                    Spacer()
-                    Text(Self.stamp(session.sourceSeconds))
-                        .accessibilityLabel(L("원본 길이"))
-                        .accessibilityValue(Self.stamp(session.sourceSeconds))
-                        .accessibilityIdentifier("rangeSourceLength")
+            if accessibilityTextSize {
+                // ADR-063 A6: at accessibility sizes the label sits on its own line above the two times instead of
+                // overlapping them.
+                VStack(spacing: 2) {
+                    Text(L("원본 전체")).foregroundStyle(EditorWorkspace.secondaryText)
+                        .minimumScaleFactor(0.5)
+                    overviewTimes
                 }
-                .foregroundStyle(Color(white: 0.67))
+                .font(.caption2.monospacedDigit())
+                .lineLimit(1)
+            } else {
+                ZStack {
+                    Text(L("원본 전체")).foregroundStyle(EditorWorkspace.secondaryText)
+                    overviewTimes
+                }
+                .font(.caption2.monospacedDigit())
+                .lineLimit(1)
             }
-            .font(.caption2.monospacedDigit())
-            .lineLimit(1)
         }
     }
 
