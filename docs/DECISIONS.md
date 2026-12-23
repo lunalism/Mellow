@@ -2230,6 +2230,7 @@ Canonical 구조:
 
 - `새 프로젝트 시작`과 `기존 프로젝트 불러오기`는 그대로 이 화면의 두 Primary 선택이며 위치 · 순서 · Style은 바뀌지 않는다.
 - 저장 Project가 있을 때 Projects 화면의 접근 가능한 Menu(Navigation Bar Trailing, Accessibility Label `더 보기`)에 Secondary Action `프로젝트 삭제`를 노출한다. 저장 Project가 없으면 Menu를 표시하지 않는다.
+- **Amendment (2026-12-23, ADR-064):** `더 보기` Menu는 이제 저장 Project가 없어도 항상 표시되며 `지원 및 문의` · `개인정보처리방침` Link를 담는다. `프로젝트 삭제` 항목만 저장 Project가 있을 때 나타나고, Menu 자체는 화면이 Idle일 때만 열린다.
 - 삭제는 화면이 Idle일 때만 허용한다: Select Clips 작업이 진행 중이거나 `다시 시도` 결정을 기다리는 동안, 다른 Alert가 떠 있는 동안, 저장 Project 조회가 "모름"인 동안에는 비활성화한다.
 - 확인: Title `프로젝트를 삭제할까요?`, Message `이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.`, Actions `취소` / `삭제`(Destructive). 확인 없이는 아무것도 지우지 않는다(ADR-017).
 - 확인은 Menu를 연 시점의 Project ID에 묶이며, 삭제 직전에 Lifecycle Gate 안에서 그 ID가 여전히 현재 저장 Project인지 다시 확인한다. 아니면 삭제하지 않는다 — 오래된 확인이 대체된 Project를 지울 수 없다.
@@ -6185,3 +6186,20 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 ## Non-goals
 
 - 기기 모델별 글꼴 조절, Landscape 전용 Typography, 영상 자막의 글꼴 · 위치 · 크기 · Export 결과 변경, iPad 대응.
+
+# ADR-064 — App Store 1.0 Release Compliance: Privacy Manifest, Export Compliance, Support and Privacy Links
+
+**Status:** Accepted (2026-12-23, 소유자 승인)
+
+**Context:** App Store 제출 감사에서 Privacy Manifest가 없고(Required-reason API 사용), 앱 안에 개인정보처리방침 Link가 없으며, Export Compliance 선언이 없는 것이 확인됐다.
+
+**Decision:**
+
+- `MellowApp/Resources/PrivacyInfo.xcprivacy`를 앱 Target Resource로 포함한다: Tracking 없음, Tracking Domain 없음, 수집 Data 없음. Required-reason API는 실제 호출만 선언한다 — UserDefaults `CA92.1`(앱 전용 설정), File Timestamp `C617.1`(앱 Container 안 파일의 `lstat` · 수정 시각 · 크기), Disk Space `E174.1`(쓰기 전 여유 공간 확인)과 `85F4.1`(내보내기 부족 용량을 사용자에게 표시). System Boot Time은 Apple 목록의 API(`systemUptime`, `mach_absolute_time()`)를 쓰지 않으므로 선언하지 않는다.
+- `Info.plist`에 `ITSAppUsesNonExemptEncryption = NO`(Boolean)를 둔다. 앱의 유일한 암호 기능은 Export Snapshot의 CryptoKit SHA-256 Fingerprint이며 Network 코드가 없다.
+- Projects 화면의 기존 `더 보기` Menu에 `지원 및 문의`(Support / サポート)와 `개인정보처리방침`(Privacy Policy / プライバシーポリシー) Link를 추가한다. 표준 SwiftUI `Link`로 System Browser를 열며 WebView · Network Service · 외부 SDK를 추가하지 않는다. URL은 `https://lunalism.github.io/Mellow/support/`와 `https://lunalism.github.io/Mellow/privacy/`이며, 공개 배포와 검증 전에는 제안 URL로 다룬다.
+- App Store 후보 빌드는 `1.0 (2)`다. 이전 내부 RC `30134c6` / `1.0 (1)`과 그 증거는 보존한다. 배포 Archive는 Code Coverage 계측 없이 만든다.
+
+**Consequences:** ADR-036 Revision 1의 "저장 Project가 없으면 Menu를 표시하지 않는다"는 위 Amendment로 바뀐다. 삭제 동작 · 확인 Copy · Idle 조건은 그대로다. 저장 · Media · 촬영 · 내보내기 동작은 바뀌지 않는다.
+
+**Verification:** Unit(Manifest 내용, Boolean Export Compliance Key, Link URL과 3개 언어 Copy, Menu Idle 조건), UI(저장 Project 없는 Menu, Link가 System Browser를 열고 돌아와도 Project 유지, ko/en/ja × 기본 · 최대 접근성 글자 크기 × Light/Dark Menu 배치)와 Archive 안 Manifest · Key 확인. Physical Device 확인은 TestFlight Smoke Test로 한다.
