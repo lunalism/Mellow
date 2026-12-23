@@ -188,7 +188,7 @@ final class RecordingCoordinator {
             phase = .idle; failure = .captureFailed; return noteStartBlocked(.stagingFailed)
         }
         activeURL = url
-        let started = await service.startRecording(to: url, maximumDuration: selectedMaximum)
+        let started = await service.startRecording(to: url, maximumDuration: RecordingPolicy.recordingCap(selectedMaximum: selectedMaximum))
         if !started {
             await staging.remove(url)
             activeURL = nil
@@ -329,7 +329,8 @@ final class RecordingCoordinator {
         progressTask = Task { [weak self] in
             while let self, self.phase == .recording, !Task.isCancelled {
                 let elapsed = self.service.recordedDuration
-                self.progress = self.selectedMaximum > 0 ? min(1, max(0, elapsed / self.selectedMaximum)) : 0
+                let cap = RecordingPolicy.recordingCap(selectedMaximum: self.selectedMaximum)
+                self.progress = cap > 0 ? min(1, max(0, elapsed / cap)) : 0
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
