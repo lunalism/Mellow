@@ -6213,3 +6213,9 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 - 소유자 보고(Owner-reported): iPhone 14 Pro TestFlight 설치 PASS, 촬영 · 가져오기 · 편집 · 자막 · 배경음악 · 내보내기 · 지원 및 개인정보 Link Smoke Test PASS.
 - iPhone 12 TestFlight 확인은 아직 하지 않았으며, 기존 여행 Project를 보존한 채 별도로 진행한다.
 - App Review 제출과 출시는 하지 않았고, 각각 별도 소유자 승인이 필요하다.
+
+**Submission record (2026-12-24):**
+
+- 소유자가 `1.0 (2)`를 2026-12-24 00:58 KST에 App Review로 제출했다(Submission ID `b71cf151-03a7-4fad-8758-79301fba830d`, App Store Connect Apple ID 6851109478); 상태는 Waiting for Review, 출시 방식은 수동 출시다.
+- 위 Release record의 "App Review 제출 안 함"은 제출 전 상태이며, 승인 · 공개 출시는 아직 Pending이다.
+- 세부 기록과 남은 후속 항목은 `ROADMAP.md` Phase 9 "App Store 제출 마일스톤 (2026-12-24, 1.0 (2))"에 둔다.

@@ -3137,6 +3137,8 @@ MVP Export의 HDR vs SDR 방향은 ADR-022에서 SDR로 해결되었으며 이 P
 
 Phase 9는 시작되지 않았으며 진입에는 Phase 6–8 미종료 항목별 예외 승인이 여전히 필요하다.
 
+2026-12-24 갱신: 위 문장은 2026-12-21 당시 상태로 남긴다; Phase 9는 이후 내부 RC와 App Store 1.0 (2) 제출 마일스톤에 도달했다(아래 "App Store 제출 마일스톤 (2026-12-24, 1.0 (2))"); Phase 9 Acceptance · Exit 충족이나 종료를 선언하지 않는다.
+
 ### Structural UX Gate Before Phase 9
 
 Export UI 구현 전에 다음 Presentation 구조를 사용자 승인으로 결정한다.
@@ -3368,6 +3370,47 @@ E1–E3 근거 12개는 모두 `f8d2b92` 전체 Unit Test 실행에서 통과했
 - ADR-063 A1–A7 접근성 크기 배치(2026-12-23): Simulator 5개 폭 × 3개 언어 검증 완료, 실기기 직접 확인 대기, main 미통합; 日本語 Projects 보조 Button의 큰 글자 단어 중간 줄바꿈은 외형 후속 항목으로 남긴다.
 - Phase 7 7-1a의 사용할 수 없는 Clip Replace 경로 구간 확정: 기기 기록 없음.
 - G-0 마일스톤 예외(A5 · A6 · A8 · A9 · A10 · A17)와 조건부 수용(A1 · A2 · A15 · A19 · A24)은 그대로다.
+
+### App Store 제출 마일스톤 (2026-12-24, 1.0 (2))
+
+Phase 9는 App Store 제출 마일스톤에 도달했다; App Review 승인과 공개 출시는 아직 Pending 마일스톤이며 Phase 9 종료를 뜻하지 않는다.
+
+| 항목 | 값 |
+| --- | --- |
+| App Store 이름 / 표시 이름 | Mellow: Everyday Vlog / Mellow |
+| Bundle ID / Apple ID | `com.mellow.Mellow` / 6851109478 |
+| Version / Build | 1.0 / 2 |
+| 제출 | 2026-12-24 00:58 KST, Submission ID `b71cf151-03a7-4fad-8758-79301fba830d` |
+| 상태 | Waiting for Review(소유자 제공 App Store Connect 화면) |
+| 출시 방식 | 수동 출시(Manual release) |
+| 업로드 Archive 소스 | `74b9da5`(로컬 주석 Tag `appstore-1.0-2-74b9da5`, 미푸시) |
+| main 통합 | `30134c6..e82370f` Fast-forward, 푸시 완료 |
+| 지원 / 개인정보 URL | `https://lunalism.github.io/Mellow/support/` / `https://lunalism.github.io/Mellow/privacy/`(`gh-pages` `58af007`, 개인정보처리방침 시행일 2026-12-24) |
+
+**자동 검증(Claude 실행)**
+
+- 전체 회귀: Unit 1569/1570 통과(1 Skip), UI 149/153 통과(2 Skip은 스크린샷 Tour); UI 실패 2건은 ADR-064 더 보기 Menu를 반영하지 않은 낡은 단정문이었고 Test 전용 `1dd86d6`으로 고친 뒤 3회씩 재실행 6/6 통과(Simulator, 실기기 아님).
+- Archive 1.0 (2): Coverage 계측 없음, Privacy Manifest · `ITSAppUsesNonExemptEncryption = NO` 포함, 실행 파일 SHA-256 `e0fbebee4982d4fe493b0f36d8b3ff7e51d52b3b0d6c248c5272927d7fe16cdd`, dSYM UUID `5C0EE253-E077-3B5D-8AE9-3C2F475699BC`.
+- 공개 웹사이트: HTTPS 200, 비로그인 접근, ko/en/ja, 언어 전환 · 유지, 모바일 · 데스크톱, Light/Dark, 연락처, 자산, Archive에 든 URL과 일치(Headless Chrome 35개 항목 통과).
+
+**소유자 보고 수동 검증**
+
+- Xcode Organizer Validate PASS, App Store Connect Upload · Processing 완료, TestFlight App Icon 정상, Internal Group `Mellow Internal`.
+- iPhone 14 Pro TestFlight 설치와 촬영 · 가져오기 · 편집 · 자막 · 배경음악 · 내보내기 · 지원 및 개인정보 Link Smoke Test PASS.
+- 3개 언어 App Store Screenshot 업로드, 가격 · App Privacy 설정, App Review 제출 완료.
+- 음악 권리: 소유자 진술(Owner attestation)로 기록했고 독립 계약 증빙 수집은 비공개 후속 항목이다.
+
+**미검증 · Pending**
+
+- Apple App Review 결과, 필요 시 심사 소통 대응, 실제 국가별 판매 가능 여부 확인.
+- 업로드한 1.0 (2)의 iPhone 12 TestFlight 확인(기존 여행 Project 보존); 이전 RC `30134c6`의 iPhone 12 검증은 업로드 Build 검증으로 보지 않는다.
+- 신혼여행 iPhone 12 설치는 기기 소유자 동의와 별도 승인이 필요하다.
+- 승인 뒤 소유자의 명시적 허가로 수동 출시한다.
+- 내부 RC 예외 E1–E4, A26, FU-1, G-0 예외와 조건부 수용, 연기된 개선 항목은 그대로 유지한다.
+
+**수용된 제한(소유자 승인 2026-12-24):** 웹사이트 언어는 브라우저 언어를 따르므로 iOS 앱별 언어 설정과 다를 수 있다; 배포 Archive에는 개발용 Coverage 계측이 없다(내부 RC 바이너리와 다름); Headless Chrome 연결 끊김으로 언어 유지 항목을 따로 재실행해 통과했다.
+
+**Release Freeze:** 1.0 (2)는 심사 중이며 새 기능 · UI 변경 · 최적화 · 추정 Bug Fix · 재Build · 재Upload · 심사 취소나 변경 · 자동 출시를 하지 않는다; 이후 앱 변경은 별도 소유자 승인이 필요하다.
 
 ## UI Accessibility Verification
 
