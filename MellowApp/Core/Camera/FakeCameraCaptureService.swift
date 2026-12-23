@@ -30,7 +30,7 @@ final class FakeCameraCaptureService: CameraCaptureService {
     private(set) var recordedDuration: TimeInterval = 0
     private(set) var activeRecordingURL: URL?
     private var recordingStartedAt: ContinuousClock.Instant?
-    private var maximumDuration: TimeInterval = 0
+    private(set) var maximumDuration: TimeInterval = 0
     private var autoStopTask: Task<Void, Never>?
     var recordedDurationOverride: TimeInterval? {
         didSet { if let recordedDurationOverride { recordedDuration = recordedDurationOverride } }

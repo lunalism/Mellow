@@ -343,6 +343,37 @@ final class RecordingCoordinatorTests: XCTestCase {
         XCTAssertGreaterThan(usable, RecordingPolicy.minimumUsableStorageBytes, "test volume must satisfy the gate for the other tests")
     }
 
+    // MARK: 1 s preset cap (ADR-029 / ADR-033 amendment 2026-12-23)
+
+    func testOneSecondPresetRequestsTheTwelveTenthsCapAndSavesAtTheCap() async {
+        let h = await makeHarness()
+        await startRecording(h, maximum: .one)
+        XCTAssertEqual(h.service.maximumDuration, 1.2, "1 s preset records with a 1.2 s cap")
+        h.service.simulateMaximumReached()
+        await settle(h.coordinator) { h.coordinator.phase == .idle }
+        XCTAssertEqual(h.coordinator.lastStopReason, .maximumReached)
+        XCTAssertEqual(h.photos.savedURLs.count, 1)
+    }
+
+    func testOneSecondPresetStillDiscardsBelowOneSecond() async {
+        let h = await makeHarness()
+        await startRecording(h, maximum: .one)
+        h.service.recordedDurationOverride = 0.915
+        await h.coordinator.requestStop(.userRequested)
+        await settle(h.coordinator) { h.coordinator.phase == .idle }
+        XCTAssertEqual(h.photos.savedURLs.count, 0)
+    }
+
+    func testOtherPresetsRequestTheirOwnCap() async {
+        for preset in [CameraDuration.two, .three, .four, .five] {
+            let h = await makeHarness()
+            await startRecording(h, maximum: preset)
+            XCTAssertEqual(h.service.maximumDuration, TimeInterval(preset.rawValue), "\(preset)")
+            await h.coordinator.requestStop(.userRequested)
+            await settle(h.coordinator) { h.coordinator.phase == .idle }
+        }
+    }
+
     // MARK: Progress & lifecycle
 
     func testProgressTracksPipelineMediaTimeAgainstSelectedMaximum() async {
