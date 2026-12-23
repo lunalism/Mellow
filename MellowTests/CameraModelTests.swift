@@ -520,6 +520,11 @@ final class CameraModelTests: XCTestCase {
         XCTAssertEqual(CameraDuration.one.accessibilityValueText, "1 second")
         XCTAssertEqual(CameraDuration.three.accessibilityValueText, "3 seconds")
     }
+    func testDurationSelectorShowsTheSameCompactLabelsInEveryLanguage() {
+        XCTAssertEqual(CameraDuration.allCases.map(CameraDurationSelector.visibleLabel(for:)), ["1s", "2s", "3s", "4s", "5s"])
+        // VoiceOver still reads the localized value, not the compact slot label.
+        XCTAssertNotEqual(CameraDuration.three.accessibilityValueText, CameraDurationSelector.visibleLabel(for: .three))
+    }
     // MARK: Remembered duration (ADR-029 clarification 2026-11-24)
 
     private func makeModel(preference: any CameraDurationPreferenceStoring) -> CameraModel {

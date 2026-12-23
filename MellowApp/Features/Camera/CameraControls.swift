@@ -32,7 +32,7 @@ struct CameraDurationSelector: View {
         HStack(spacing: 0) {
             ForEach(CameraDuration.allCases, id: \.rawValue) { duration in
                 let isSelected = duration == selected
-                Text(L("%llds", duration.rawValue))
+                Text(verbatim: Self.visibleLabel(for: duration))
                     .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.black : Color.white)
@@ -82,6 +82,10 @@ struct CameraDurationSelector: View {
         }
         .accessibilityIdentifier("durationPicker")
     }
+
+    /// The visible slot label is the same compact `1s`–`5s` in every app language (owner decision 2026-12-23);
+    /// VoiceOver keeps the localized value (`accessibilityValueText`) because the slots are hidden from accessibility.
+    static func visibleLabel(for duration: CameraDuration) -> String { "\(duration.rawValue)s" }
 
     private func select(_ duration: CameraDuration) {
         guard duration != selected else { return }

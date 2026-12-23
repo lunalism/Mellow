@@ -277,29 +277,6 @@
         }
       }
     },
-    "%llds": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%llds"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld秒"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld초"
-          }
-        }
-      }
-    },
     "%lld개 중 %lld번째": {
       "extractionState": "manual",
       "localizations": {
