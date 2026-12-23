@@ -6203,3 +6203,13 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 **Consequences:** ADR-036 Revision 1의 "저장 Project가 없으면 Menu를 표시하지 않는다"는 위 Amendment로 바뀐다. 삭제 동작 · 확인 Copy · Idle 조건은 그대로다. 저장 · Media · 촬영 · 내보내기 동작은 바뀌지 않는다.
 
 **Verification:** Unit(Manifest 내용, Boolean Export Compliance Key, Link URL과 3개 언어 Copy, Menu Idle 조건), UI(저장 Project 없는 Menu, Link가 System Browser를 열고 돌아와도 Project 유지, ko/en/ja × 기본 · 최대 접근성 글자 크기 × Light/Dark Menu 배치)와 Archive 안 Manifest · Key 확인. Physical Device 확인은 TestFlight Smoke Test로 한다.
+
+**Release record (2026-12-24):**
+
+- 지원 · 개인정보 웹사이트는 소유자 승인 후 `gh-pages` `58af007`로 공개됐고, `https://lunalism.github.io/Mellow/support/`와 `https://lunalism.github.io/Mellow/privacy/`가 HTTPS 200 · 비로그인 접근 · ko/en/ja · Light/Dark · Archive에 든 URL과의 일치를 통과했다.
+- 업로드한 `1.0 (2)` Archive는 `74b9da5`에서 만들었으며 실행 파일 SHA-256은 `e0fbebee4982d4fe493b0f36d8b3ff7e51d52b3b0d6c248c5272927d7fe16cdd`, dSYM UUID는 `5C0EE253-E077-3B5D-8AE9-3C2F475699BC`다.
+- Archive 이후 커밋 `1dd86d6`은 UI Test 단정문만 고쳤으므로 업로드한 앱 코드와 다르지 않다.
+- 소유자 보고(Owner-reported): Xcode Organizer Validate PASS, App Store Connect Upload 성공, `1.0 (2)` Processing 완료, TestFlight App Icon 정상 표시, Internal Testing Group `Mellow Internal`.
+- 소유자 보고(Owner-reported): iPhone 14 Pro TestFlight 설치 PASS, 촬영 · 가져오기 · 편집 · 자막 · 배경음악 · 내보내기 · 지원 및 개인정보 Link Smoke Test PASS.
+- iPhone 12 TestFlight 확인은 아직 하지 않았으며, 기존 여행 Project를 보존한 채 별도로 진행한다.
+- App Review 제출과 출시는 하지 않았고, 각각 별도 소유자 승인이 필요하다.
