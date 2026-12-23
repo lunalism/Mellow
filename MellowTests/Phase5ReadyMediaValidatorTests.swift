@@ -14,11 +14,15 @@ final class Phase5ReadyMediaValidatorTests: XCTestCase {
         XCTAssertEqual(Double(duration.value) / Double(duration.timescale), 2, accuracy: 0.002)
     }
 
-    func testExactlyFiveSecondsAndOneFrameOverAreAccepted() {
+    func testFiveToFivePointTwoSecondsAndOneFrameOverAreAccepted() {
         guard case .ready(let five) = Phase5ReadyMediaValidator.judge(info(seconds: 5)) else { return XCTFail() }
         XCTAssertEqual(Double(five.value) / Double(five.timescale), 5, accuracy: 0.0001)
-        guard case .ready(let clamped) = Phase5ReadyMediaValidator.judge(info(seconds: 5 + 1.0 / 30)) else { return XCTFail("one-frame quantization overshoot is tolerated") }
-        XCTAssertEqual(Double(clamped.value) / Double(clamped.timescale), 5, accuracy: 0.0001, "metadata never exceeds the 5 s invariant")
+        guard case .ready(let overFive) = Phase5ReadyMediaValidator.judge(info(seconds: 5 + 1.0 / 30)) else { return XCTFail() }
+        XCTAssertEqual(Double(overFive.value) / Double(overFive.timescale), 5 + 1.0 / 30, accuracy: 0.002, "no longer clamped under the 5.2 s ceiling")
+        guard case .ready(let ceiling) = Phase5ReadyMediaValidator.judge(info(seconds: 5.2)) else { return XCTFail() }
+        XCTAssertEqual(Double(ceiling.value) / Double(ceiling.timescale), 5.2, accuracy: 0.002)
+        guard case .ready(let clamped) = Phase5ReadyMediaValidator.judge(info(seconds: 5.2 + 1.0 / 30)) else { return XCTFail("one-frame quantization overshoot is tolerated") }
+        XCTAssertEqual(Double(clamped.value) / Double(clamped.timescale), 5.2, accuracy: 0.0001, "metadata never exceeds the 5.2 s invariant")
     }
 
     func testShortClipsAreAcceptedWithoutCameraMinimum() {

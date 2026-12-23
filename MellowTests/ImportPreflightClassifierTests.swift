@@ -72,11 +72,14 @@ final class ImportPreflightClassifierTests: XCTestCase {
         assertRejected(facts(duration: .exact(time(44_099, 44_100))), .durationBelowMinimum)
     }
 
-    /// ADR-058 (supersedes the ADR-042 upper bound): above 5.0 s — by one tick or by an hour — the source is accepted and
-    /// needs a range (`.segment`, last); exactly 5.0 s stays a whole fast-path import. Never a frame tolerance.
+    /// ADR-058 (supersedes the ADR-042 upper bound; ceiling amended to 5.2 s on 2026-12-23): above 5.2 s — by one tick
+    /// or by an hour — the source is accepted and needs a range (`.segment`, last); 5.0 s, 5.1 s and exactly 5.2 s stay
+    /// whole fast-path imports. Never a frame tolerance.
     func testAboveMaximumNeedsARangeWithoutFrameTolerance() {
-        XCTAssertEqual(verdict(facts(duration: .exact(time(3000, 600)))), .readyFastPath(sourceDuration: time(3000, 600)))
-        for t in [time(3001, 600), time(151, 30), time(3020, 600), time(6, 1), time(3_600, 1)] {
+        for t in [time(3000, 600), time(3001, 600), time(151, 30), time(3060, 600), time(26, 5), time(3120, 600)] {
+            XCTAssertEqual(verdict(facts(duration: .exact(t))), .readyFastPath(sourceDuration: t), "\(t) is whole")
+        }
+        for t in [time(3121, 600), time(52_001, 10_000), time(157, 30), time(6, 1), time(3_600, 1)] {
             guard case .normalizationRequired(let reasons, _, let d) = verdict(facts(duration: .exact(t))) else { return XCTFail("\(t)") }
             XCTAssertEqual(reasons, [.segment], "\(t)")
             XCTAssertEqual(d, t, "the verdict carries the whole source duration")

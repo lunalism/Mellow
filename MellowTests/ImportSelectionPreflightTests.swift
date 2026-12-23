@@ -94,7 +94,7 @@ final class ImportSelectionPreflightTests: XCTestCase {
     private var sixtyFPS: ImportSourceFacts { facts(fps: 60) }
     private var fourK: ImportSourceFacts { facts(natural: (2160, 3840)) }
     private var short: ImportSourceFacts { facts(duration: .exact(time(240, 600))) }          // 0.4 s
-    private var long: ImportSourceFacts { facts(duration: .exact(time(3001, 600))) }          // 5.0 s + 1 tick
+    private var long: ImportSourceFacts { facts(duration: .exact(time(3121, 600))) }          // 5.2 s + 1 tick
     private var invalidDuration: ImportSourceFacts { facts(duration: .invalid) }
     private var unreadable: ImportSourceFacts { facts(duration: .invalid, readable: false, video: false) }
     private var noVideo: ImportSourceFacts { facts(video: false) }
@@ -213,7 +213,7 @@ final class ImportSelectionPreflightTests: XCTestCase {
         XCTAssertEqual(outcome.notice, .shortItemsExcluded)
     }
 
-    /// ADR-058: a source above 5.0 s is accepted and waits for a range; it is never excluded and raises no notice.
+    /// ADR-058: a source above the 5.2 s ceiling is accepted and waits for a range; it is never excluded and raises no notice.
     func testAboveMaximumIsAcceptedForRangeSelection() async throws {
         let outcome = try await run([long, ready])
         XCTAssertEqual(outcome.accepted.count, 2)
@@ -255,7 +255,7 @@ final class ImportSelectionPreflightTests: XCTestCase {
         XCTAssertEqual(outcome.accepted.map(\.verdict), [
             .normalizationRequired(reasons: [.hdr(signals: [.hlgTransfer])], renderPath: .builtInToneMap, sourceDuration: time(1200, 600)),
             .readyFastPath(sourceDuration: time(1200, 600)),
-            .normalizationRequired(reasons: [.segment], renderPath: .builtInToneMap, sourceDuration: time(3001, 600))
+            .normalizationRequired(reasons: [.segment], renderPath: .builtInToneMap, sourceDuration: time(3121, 600))
         ])
     }
 

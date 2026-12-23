@@ -97,6 +97,26 @@ final class ProjectRepositoryTests: XCTestCase {
         XCTAssertEqual(persistedProject.orientation, .portrait9x16)
     }
 
+    /// ADR-029 amendment (2026-12-23): clips longer than 5.0 s (up to 5.2 s) persist and reopen unchanged, no migration.
+    func testSwiftDataRepositoryPersistsClipsAboveFiveSecondsAcrossReopen() throws {
+        let store = try makeStore()
+        defer { store.cleanup() }
+        let id = UUID()
+        func clip(_ value600: Int64, _ order: Int) throws -> VlogClip {
+            let d = try MediaTime(value: value600, timescale: 600)
+            return try VlogClip(projectID: id, sourceKind: .imported, mediaRelativePath: try RelativeMediaPath("\(id.uuidString)/c\(order).mov"),
+                                sourceDuration: d, trimDuration: d, sortOrder: order)
+        }
+        let project = try VlogProject(id: id, orientation: .portrait9x16,
+                                      clips: [try clip(3000, 0), try clip(3019, 1), try clip(3060, 2), try clip(3120, 3)])
+        let environment = try makeSwiftDataEnvironment(storeURL: store.url)
+        try environment.repository.create(project)
+        let reopenedEnvironment = try makeSwiftDataEnvironment(storeURL: store.url)
+        let reopened = try XCTUnwrap(try reopenedEnvironment.repository.project(id: id))
+        XCTAssertEqual(reopened, project)
+        XCTAssertEqual(reopened.clips.map(\.trimDuration.value), [3000, 3019, 3060, 3120])
+    }
+
     func testSwiftDataRepositoryRejectsOrientationMutationAndPreservesProjectAfterReopen() throws {
         let store = try makeStore()
         defer { store.cleanup() }

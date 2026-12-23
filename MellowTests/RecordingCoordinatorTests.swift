@@ -364,8 +364,39 @@ final class RecordingCoordinatorTests: XCTestCase {
         XCTAssertEqual(h.photos.savedURLs.count, 0)
     }
 
+    func testFiveSecondPresetRequestsTheFivePointOneCapAndKeepsUpToTheClipCeiling() async {
+        let h = await makeHarness()
+        await startRecording(h, maximum: .five)
+        XCTAssertEqual(h.service.maximumDuration, 5.1, "5 s preset records with a 5.1 s cap")
+        h.service.simulateMaximumReached()
+        await settle(h.coordinator) { h.coordinator.phase == .idle }
+        XCTAssertEqual(h.coordinator.lastStopReason, .maximumReached)
+        XCTAssertEqual(h.photos.savedURLs.count, 1, "an automatic stop at the 5.1 s cap is kept")
+
+        let ceiling = await makeHarness()
+        await startRecording(ceiling, maximum: .five)
+        ceiling.service.recordedDurationOverride = 5.2
+        await ceiling.coordinator.requestStop(.userRequested)
+        await settle(ceiling.coordinator) { ceiling.coordinator.phase == .idle }
+        XCTAssertEqual(ceiling.photos.savedURLs.count, 1, "exactly 5.2 s is kept")
+
+        let over = await makeHarness()
+        await startRecording(over, maximum: .five)
+        over.service.recordedDurationOverride = 5.2001
+        await over.coordinator.requestStop(.userRequested)
+        await settle(over.coordinator) { over.coordinator.phase == .idle }
+        XCTAssertEqual(over.photos.savedURLs.count, 0, "above the 5.2 s ceiling is never kept")
+
+        let manual = await makeHarness()
+        await startRecording(manual, maximum: .five)
+        manual.service.recordedDurationOverride = 1.6
+        await manual.coordinator.requestStop(.userRequested)
+        await settle(manual.coordinator) { manual.coordinator.phase == .idle }
+        XCTAssertEqual(manual.photos.savedURLs.count, 1, "a shorter manual stop is kept")
+    }
+
     func testOtherPresetsRequestTheirOwnCap() async {
-        for preset in [CameraDuration.two, .three, .four, .five] {
+        for preset in [CameraDuration.two, .three, .four] {
             let h = await makeHarness()
             await startRecording(h, maximum: preset)
             XCTAssertEqual(h.service.maximumDuration, TimeInterval(preset.rawValue), "\(preset)")

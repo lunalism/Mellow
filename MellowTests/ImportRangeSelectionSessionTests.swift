@@ -45,9 +45,11 @@ final class ImportRangeSelectionSessionTests: XCTestCase {
     // MARK: - Duration policy
 
     func testDurationPolicy() async throws {
-        let (outcome, _) = try await preflight([time(599, 600), .seconds(1), .seconds(5), time(3001, 600), .seconds(30), .seconds(3_600)])
+        let (outcome, _) = try await preflight([time(599, 600), .seconds(1), .seconds(5), time(3001, 600), time(3120, 600),
+                                                time(52_001, 10_000), .seconds(30), .seconds(3_600)])
         XCTAssertEqual(outcome.excluded.map(\.rejection), [.durationBelowMinimum], "only below 1.0 s is rejected")
-        XCTAssertEqual(outcome.accepted.map(\.requiresRangeSelection), [false, false, true, true, true], "exactly 1 and 5 s are whole; above 5 s needs a range, no cap")
+        XCTAssertEqual(outcome.accepted.map(\.requiresRangeSelection), [false, false, false, false, true, true, true],
+                       "1 s, 5.0 s, 5.0 s + 1 tick and exactly 5.2 s are whole; above 5.2 s needs a range, no cap")
         XCTAssertEqual(outcome.rangeSelectionItems.count, 3)
         for item in outcome.rangeSelectionItems {
             XCTAssertEqual(item.preparationPath.normalization?.reasons.last, .segment, "segment is always the last reason")

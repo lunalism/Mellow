@@ -5,11 +5,21 @@ final class DomainModelsTests: XCTestCase {
     func testFiveSecondClipIsAccepted() throws {
         let clip = try makeClip(duration: .seconds(5))
 
-        XCTAssertEqual(clip.effectiveDuration, ClipPolicy.maximumDuration)
+        XCTAssertEqual(clip.effectiveDuration, .seconds(5))
     }
 
-    func testClipLongerThanFiveSecondsIsRejected() throws {
-        let duration = try MediaTime(value: 3_001, timescale: 600)
+    /// ADR-029 amendment (2026-12-23): the clip ceiling is 5.2 s, inclusive and exact.
+    func testClipUpToFivePointTwoSecondsIsAccepted() throws {
+        XCTAssertNoThrow(try makeClip(duration: MediaTime(value: 3_060, timescale: 600)), "5.1 s")
+        let clip = try makeClip(duration: MediaTime(value: 3_120, timescale: 600))
+        XCTAssertTrue(clip.effectiveDuration.isSameTime(as: ClipPolicy.maximumDuration), "exactly 5.2 s")
+    }
+
+    func testClipLongerThanFivePointTwoSecondsIsRejected() throws {
+        XCTAssertThrowsError(try makeClip(duration: MediaTime(value: 52_001, timescale: 10_000))) { error in
+            XCTAssertEqual(error as? DomainValidationError, .clipDurationExceedsMaximum, "5.2001 s")
+        }
+        let duration = try MediaTime(value: 3_121, timescale: 600)
 
         XCTAssertThrowsError(try makeClip(duration: duration)) { error in
             XCTAssertEqual(error as? DomainValidationError, .clipDurationExceedsMaximum)

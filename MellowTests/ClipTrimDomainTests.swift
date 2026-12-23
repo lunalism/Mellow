@@ -70,6 +70,19 @@ final class ClipTrimDomainTests: XCTestCase {
         XCTAssertThrowsError(try clip.trimmed(start: time(-1), duration: time(60)))
     }
 
+    /// ADR-029 amendment (2026-12-23): a 5.2 s clip trims within the 5.2 s ceiling; the trimming minimum is unchanged.
+    func testFivePointTwoSecondClipTrimsWithinTheNewCeiling() throws {
+        let clip = try VlogClip(projectID: UUID(), sourceKind: .imported, mediaRelativePath: try RelativeMediaPath("p/l.mov"),
+                                sourceDuration: time(3120), trimDuration: time(3120), sortOrder: 0)
+        XCTAssertEqual(try clip.trimmed(start: .zero, duration: time(3060)).trimDuration, time(3060), "5.1 s")
+        XCTAssertEqual(try clip.trimmed(start: time(60), duration: time(3060)).trimDuration, time(3060), "5.1 s from 0.1 s")
+        XCTAssertEqual(try clip.trimmed(start: .zero, duration: time(3120)).trimDuration, time(3120), "the whole 5.2 s")
+        XCTAssertThrowsError(try clip.trimmed(start: .zero, duration: time(3121)), "never past the ceiling or the media")
+        let grid = try ClipTrimGrid(frameDuration: try MediaTime(value: 1, timescale: 30), editableEnd: time(3120))
+        let end = try XCTUnwrap(ClipTrimPolicy.end(near: 5.2, start: .zero, grid: grid))
+        XCTAssertTrue(end.isSameTime(as: time(3120)), "the end handle reaches the full 5.2 s")
+    }
+
     func testLegacyClipWithoutRecordedEndAndAShortenedRangeIsNeverTrimmed() throws {
         // Not producible by the app (every Trim records the end), but a stored row in this shape must not be guessed.
         let clip = try VlogClip(projectID: UUID(), sourceKind: .recorded, mediaRelativePath: try RelativeMediaPath("p/r.mov"),

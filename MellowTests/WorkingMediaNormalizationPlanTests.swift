@@ -484,14 +484,14 @@ final class WorkingMediaNormalizationPlanTests: XCTestCase {
     // MARK: - Source eligibility boundaries (ADR-042 + ADR-045 §1 / §11) vs output tolerance (ADR-045 §7)
 
     func testExactBoundariesAreEligibleWithoutTolerance() async throws {
-        for duration in [time(1, 1), time(600, 600), time(5, 1), time(3000, 600)] {
+        for duration in [time(1, 1), time(600, 600), time(5, 1), time(3000, 600), time(3001, 600), time(151, 30), time(26, 5), time(3120, 600)] {
             let plan = try await plan(facts(duration: duration, fps: 60))
             XCTAssertEqual(plan.sourceDuration, duration)
         }
         let belowMinimum = try await outcome(facts(duration: time(599, 600), fps: 60))
         XCTAssertTrue(belowMinimum.accepted.isEmpty)
-        // ADR-058: above 5.0 s is accepted but has no plan until a range is chosen.
-        for duration in [time(3001, 600), time(151, 30)] {
+        // ADR-058: above the 5.2 s ceiling is accepted but has no plan until a range is chosen.
+        for duration in [time(3121, 600), time(52_001, 10_000), time(157, 30)] {
             let result = try await outcome(facts(duration: duration, fps: 60))
             XCTAssertEqual(result.accepted.map(\.requiresRangeSelection), [true], "\(duration)")
             XCTAssertThrowsError(try WorkingMediaPlanBuilder.plan(for: result.accepted[0]), "\(duration)")

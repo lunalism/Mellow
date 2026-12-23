@@ -269,6 +269,26 @@ final class ExportRenderTests: XCTestCase {
         XCTAssertLessThan(tail, steady * 0.25, "near silence at the end")
     }
 
+    /// ADR-029 amendment (2026-12-23): clips from 5.0 s up to the 5.2 s ceiling preview and export at full length,
+    /// with sound, never clamped back to 5.0 s.
+    func testClipsBetweenFiveAndFivePointTwoSecondsExportAtFullLength() async throws {
+        for name in ["f0", "f1", "f2"] {
+            try await PreviewMediaFixture.write(.init(width: 180, height: 320, frames: 157, bgr: (40, 40, 40), audio: true),
+                                                to: scratch.appendingPathComponent("Media/\(name).mov"))
+        }
+        let clips = [try clip("f0", source600: 3140, trim600: 3000, order: 0),
+                     try clip("f1", source600: 3140, trim600: 3060, order: 1),
+                     try clip("f2", source600: 3140, trim600: 3120, order: 2)]
+        let project = try VlogProject(id: projectID, orientation: .portrait9x16, clips: clips, music: nil)
+        XCTAssertTrue(project.clips[2].effectiveDuration.isSameTime(as: ClipPolicy.maximumDuration))
+        let artifact = try await service().render(snapshot(project), progress: { _ in })
+        let asset = AVURLAsset(url: artifact.fileURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let duration = try await asset.load(.duration).seconds
+        XCTAssertEqual(duration, 15.3, accuracy: 1.0 / 30 + 0.001, "5.0 + 5.1 + 5.2 s")
+        let samples = try await Self.decodedStereo(asset)
+        XCTAssertGreaterThan(Self.rms(samples, from: 14.6, to: 14.9), 0.005, "the last clip's sound reaches past 5.0 s into it")
+    }
+
     // MARK: Strict inputs
 
     func testMissingClipMediaFailsExplicitlyAndLeavesNothing() async throws {
