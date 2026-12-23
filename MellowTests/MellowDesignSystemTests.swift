@@ -304,3 +304,30 @@ final class MellowAccessibilityLayoutTests: XCTestCase {
         XCTAssertEqual(fonts - columns, 2)
     }
 }
+
+/// App Store 1.0 release compliance: the privacy manifest and export-compliance key ship inside the app bundle.
+final class ReleaseComplianceTests: XCTestCase {
+    func testPrivacyManifestDeclaresNoTrackingNoCollectionAndTheRequiredReasons() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"), "PrivacyInfo.xcprivacy is in the app bundle")
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
+        XCTAssertEqual(plist["NSPrivacyTracking"] as? Bool, false)
+        XCTAssertEqual((plist["NSPrivacyTrackingDomains"] as? [String])?.count, 0)
+        XCTAssertEqual((plist["NSPrivacyCollectedDataTypes"] as? [Any])?.count, 0)
+        let types = try XCTUnwrap(plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+        var reasons: [String: [String]] = [:]
+        for entry in types {
+            reasons[try XCTUnwrap(entry["NSPrivacyAccessedAPIType"] as? String)] = try XCTUnwrap(entry["NSPrivacyAccessedAPITypeReasons"] as? [String])
+        }
+        XCTAssertEqual(reasons, [
+            "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],
+            "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1"],
+            "NSPrivacyAccessedAPICategoryDiskSpace": ["E174.1", "85F4.1"],
+        ])
+    }
+
+    func testExportComplianceKeyIsBooleanFalse() {
+        let value = Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption")
+        XCTAssertEqual(value as? Bool, false)
+        XCTAssertTrue(value is NSNumber, "a Boolean, not a string")
+    }
+}

@@ -51,6 +51,7 @@ final class MellowUITests: XCTestCase {
         let record: String, stop: String, switchCamera: String, projects: String, duration: String, durationValue: String
         let saveTitle: String, retained: String, denied: String, openSettings: String, ok: String
         let projectsTitle: String, start: String, load: String, headline: String, more: String, deleteProject: String
+        let support: String, privacy: String
         let deleteTitle: String, deleteMessage: String, cancel: String, delete: String
         let editorTitle: String, undo: String, redo: String, addClips: String, edit: String, deleteClip: String, clipPrefix: String, positionMarker: String
     }
@@ -61,7 +62,7 @@ final class MellowUITests: XCTestCase {
         saveTitle: "클립을 저장하지 못했어요", retained: "촬영한 영상은 Mellow에 보관했어요. 다음에 앱을 실행하면 사진 앱에 다시 저장해 볼게요.",
         denied: "설정에서 Mellow가 사진 보관함에 추가할 수 있도록 허용해주세요.", openSettings: "설정 열기", ok: "확인",
         projectsTitle: "프로젝트", start: "새 프로젝트 시작", load: "기존 프로젝트 불러오기", headline: "이어서 만들래요?", more: "더 보기",
-        deleteProject: "프로젝트 삭제", deleteTitle: "프로젝트를 삭제할까요?",
+        deleteProject: "프로젝트 삭제", support: "지원 및 문의", privacy: "개인정보처리방침", deleteTitle: "프로젝트를 삭제할까요?",
         deleteMessage: "이 프로젝트와 Mellow에 저장된 프로젝트 영상이 삭제돼요. 사진 앱의 원본 영상은 그대로예요.", cancel: "취소", delete: "삭제",
         editorTitle: "프로젝트", undo: "실행 취소", redo: "다시 실행", addClips: "클립 추가", edit: "길이", deleteClip: "클립 삭제", clipPrefix: "클립 ", positionMarker: "번째")
 
@@ -71,7 +72,7 @@ final class MellowUITests: XCTestCase {
         saveTitle: "Couldn’t save clip", retained: "Mellow kept this clip and will try to save it to Photos the next time the app starts.",
         denied: "Allow Mellow to add to your Photos library in Settings.", openSettings: "Open Settings", ok: "OK",
         projectsTitle: "Projects", start: "Start New Project", load: "Load Existing Project", headline: "Pick up where you left off?", more: "More",
-        deleteProject: "Delete Project", deleteTitle: "Delete this project?",
+        deleteProject: "Delete Project", support: "Support", privacy: "Privacy Policy", deleteTitle: "Delete this project?",
         deleteMessage: "This project and its videos saved in Mellow will be deleted. The original videos in Photos stay as they are.", cancel: "Cancel", delete: "Delete",
         editorTitle: "Project", undo: "Undo", redo: "Redo", addClips: "Add Clips", edit: "Length", deleteClip: "Delete Clip", clipPrefix: "Clip ", positionMarker: " of ")
 
@@ -81,7 +82,7 @@ final class MellowUITests: XCTestCase {
         saveTitle: "クリップを保存できませんでした", retained: "撮影した動画はMellowに残しています。次にアプリを起動したときに、もう一度写真アプリへの保存を試みます。",
         denied: "設定で、Mellowによる写真ライブラリへの追加を許可してください。", openSettings: "設定を開く", ok: "OK",
         projectsTitle: "プロジェクト", start: "新規プロジェクト", load: "保存したプロジェクトを開く", headline: "続きから作りますか？", more: "その他",
-        deleteProject: "プロジェクトを削除", deleteTitle: "プロジェクトを削除しますか？",
+        deleteProject: "プロジェクトを削除", support: "サポート", privacy: "プライバシーポリシー", deleteTitle: "プロジェクトを削除しますか？",
         deleteMessage: "このプロジェクトと、Mellowに保存されたプロジェクトの動画が削除されます。写真アプリの元の動画はそのまま残ります。", cancel: "キャンセル", delete: "削除",
         editorTitle: "プロジェクト", undo: "取り消す", redo: "やり直す", addClips: "クリップを追加", edit: "長さ", deleteClip: "削除", clipPrefix: "クリップ ", positionMarker: "件中")
 
@@ -177,6 +178,8 @@ final class MellowUITests: XCTestCase {
         menu.tap()
         let delete = app.buttons[copy.deleteProject]
         XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["supportLink"].label, copy.support)
+        XCTAssertEqual(app.buttons["privacyPolicyLink"].label, copy.privacy)
         delete.tap()
         let alert = app.alerts[copy.deleteTitle]
         XCTAssertTrue(alert.waitForExistence(timeout: 3))
@@ -5284,8 +5287,13 @@ final class MellowUITests: XCTestCase {
         waitForExpectations(timeout: 5)
         XCTAssertFalse(app.buttons["loadExistingProject"].isEnabled)
         XCTAssertTrue(app.buttons["startNewProject"].isEnabled)
-        XCTAssertFalse(menu.exists, "no saved Project → no menu")
         XCTAssertEqual(app.alerts.count, 0, "a confirmed deletion shows no further alert")
+        // App Store 1.0: the menu stays (Support, Privacy Policy) but no longer offers deletion.
+        XCTAssertTrue(menu.isEnabled)
+        menu.tap()
+        XCTAssertTrue(app.buttons["privacyPolicyLink"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["supportLink"].exists)
+        XCTAssertFalse(app.buttons["deleteProject"].exists, "no saved Project → no delete item")
         app.terminate()
 
         // Relaunch without seeding, through the production Projects route: still no saved Project.
@@ -5296,7 +5304,81 @@ final class MellowUITests: XCTestCase {
         XCTAssertTrue(relaunched.navigationBars["프로젝트"].waitForExistence(timeout: 5))
         XCTAssertEqual(relaunched.staticTexts["projectsEntryHeadline"].label, "아직 프로젝트가 없어요")
         XCTAssertFalse(relaunched.buttons["loadExistingProject"].isEnabled)
-        XCTAssertFalse(relaunched.buttons["projectsMoreMenu"].exists)
+        XCTAssertTrue(relaunched.buttons["projectsMoreMenu"].exists, "Support and Privacy Policy stay reachable")
+        relaunched.buttons["projectsMoreMenu"].tap()
+        XCTAssertTrue(relaunched.buttons["privacyPolicyLink"].waitForExistence(timeout: 3))
+        XCTAssertFalse(relaunched.buttons["deleteProject"].exists)
+    }
+
+    /// App Store 1.0: `더 보기` → `개인정보처리방침` / `지원 및 문의` open the public pages in the system browser (no
+    /// in-app web view); leaving for the browser and coming back keeps the saved Project as it was.
+    @MainActor
+    func testProjectsMoreMenuLinksOpenTheSystemBrowserAndKeepTheProject() throws {
+        let app = legacyRecentApp(["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "이어서 만들래요?")
+        let menu = app.buttons["projectsMoreMenu"]
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for (identifier, label, path) in [("privacyPolicyLink", "개인정보처리방침", "privacy"), ("supportLink", "지원 및 문의", "support")] {
+            XCTAssertTrue(menu.waitForExistence(timeout: 3))
+            menu.tap()
+            let link = app.buttons[identifier]
+            XCTAssertTrue(link.waitForExistence(timeout: 3))
+            XCTAssertEqual(link.label, label)
+            link.tap()
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "\(identifier) opens in the system browser")
+            let address = safari.descendants(matching: .any)
+                .matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "lunalism.github.io", "lunalism.github.io")).firstMatch
+            if address.waitForExistence(timeout: 10) {
+                add(named(safari.screenshot(), "Safari \(path)"))
+            } else {
+                XCTFail("the browser shows the lunalism.github.io/Mellow/\(path)/ address")
+            }
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+            XCTAssertTrue(app.navigationBars["프로젝트"].waitForExistence(timeout: 5), "the app returns to the same screen")
+            XCTAssertEqual(app.staticTexts["projectsEntryHeadline"].label, "이어서 만들래요?", "the saved Project is still there")
+            XCTAssertTrue(app.buttons["loadExistingProject"].isEnabled)
+        }
+        app.buttons["loadExistingProject"].tap()
+        XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 5), "the saved Project still opens")
+        app.terminate()
+    }
+
+    /// App Store 1.0: the `더 보기` menu in every app language, at the default and the largest accessibility text size,
+    /// in light and dark appearance — every item present, on screen and not overlapping another item.
+    @MainActor
+    func testProjectsMoreMenuLanguagesTextSizesAndAppearances() throws {
+        for copy in [Self.korean, Self.english, Self.japanese] {
+            for size in ["default", "largest"] {
+                for appearance in ["light", "dark"] {
+                    var arguments = ["-uiTestLegacyRecentProjects", "-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry",
+                                     "-uiTestAppearance=\(appearance)"]
+                    if size == "largest" { arguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+                    let app = languageApp(copy, arguments)
+                    app.launch()
+                    XCTAssertTrue(app.navigationBars[copy.projectsTitle].waitForExistence(timeout: 5))
+                    let menu = app.buttons["projectsMoreMenu"]
+                    XCTAssertEqual(menu.label, copy.more)
+                    XCTAssertTrue(menu.isHittable)
+                    menu.tap()
+                    let items = [app.buttons["supportLink"], app.buttons["privacyPolicyLink"], app.buttons["deleteProject"]]
+                    XCTAssertTrue(items[0].waitForExistence(timeout: 3))
+                    XCTAssertEqual(items.map(\.label), [copy.support, copy.privacy, copy.deleteProject], "\(copy.code) \(size) \(appearance)")
+                    let window = app.windows.firstMatch.frame
+                    for (index, item) in items.enumerated() {
+                        XCTAssertTrue(item.isHittable, "\(item.label) \(copy.code) \(size) \(appearance)")
+                        XCTAssertTrue(window.contains(item.frame), "\(item.label) is fully on screen (\(copy.code) \(size) \(appearance))")
+                        for other in items[(index + 1)...] {
+                            XCTAssertFalse(item.frame.intersects(other.frame.insetBy(dx: 0, dy: 1)), "\(item.label) / \(other.label) overlap")
+                        }
+                    }
+                    add(named(app.screenshot(), "MoreMenu \(copy.code) \(size) \(appearance)"))
+                    app.terminate()
+                }
+            }
+        }
     }
 
     @MainActor

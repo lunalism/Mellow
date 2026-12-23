@@ -98,7 +98,8 @@ final class ProjectsEntryModelTests: XCTestCase {
     func testDeletionMenuNeedsASavedProjectAndCancelDeletesNothing() async throws {
         let h = makeDeletionHarness()
         h.model.load()
-        XCTAssertFalse(h.model.showsProjectDeletion, "no saved Project → no menu")
+        XCTAssertFalse(h.model.showsProjectDeletion, "no saved Project → no delete item")
+        XCTAssertTrue(h.model.canOpenMoreMenu, "the 더 보기 menu (Support, Privacy Policy) opens without a saved Project")
         h.model.requestProjectDeletion()
         XCTAssertFalse(h.model.isDeletionConfirmationPresented)
 
@@ -130,6 +131,18 @@ final class ProjectsEntryModelTests: XCTestCase {
         await deletion?.value
         XCTAssertNil(try h.repository.project(id: project.id))
         XCTAssertNil(h.model.savedProjectID)
+    }
+
+    /// App Store 1.0: the Support and Privacy Policy links point at the public pages over HTTPS, and their copy is
+    /// localized in every shipped language.
+    func testInfoLinksArePublicHTTPSPagesWithLocalizedCopy() {
+        XCTAssertEqual(ProjectsEntryModel.InfoLinks.support.absoluteString, "https://lunalism.github.io/Mellow/support/")
+        XCTAssertEqual(ProjectsEntryModel.InfoLinks.privacyPolicy.absoluteString, "https://lunalism.github.io/Mellow/privacy/")
+        for (key, en, ja) in [("지원 및 문의", "Support", "サポート"), ("개인정보처리방침", "Privacy Policy", "プライバシーポリシー")] {
+            XCTAssertEqual(MellowLocalization.string(key, language: "ko"), key)
+            XCTAssertEqual(MellowLocalization.string(key, language: "en"), en)
+            XCTAssertEqual(MellowLocalization.string(key, language: "ja"), ja)
+        }
     }
 
     func testConfirmationCopyIsTheApprovedCopy() {
@@ -428,6 +441,7 @@ final class ProjectsEntryModelTests: XCTestCase {
         // Not idle: a Retry decision is pending, or a result alert is on screen.
         h.model.retryPrompt = .preparationFailed
         XCTAssertFalse(h.model.canDeleteProject)
+        XCTAssertFalse(h.model.canOpenMoreMenu, "the menu opens only while the screen is idle")
         h.model.requestProjectDeletion()
         XCTAssertFalse(h.model.isDeletionConfirmationPresented)
         h.model.retryPrompt = nil
@@ -438,6 +452,7 @@ final class ProjectsEntryModelTests: XCTestCase {
         XCTAssertFalse(h.model.canDeleteProject)
         h.model.cancelReplacement()
         XCTAssertTrue(h.model.canDeleteProject)
+        XCTAssertTrue(h.model.canOpenMoreMenu)
 
         // While the deletion itself waits for and holds the lifecycle gate, the screen is locked.
         h.model.requestProjectDeletion()
