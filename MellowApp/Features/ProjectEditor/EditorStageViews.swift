@@ -17,9 +17,10 @@ struct EditorStageTitle: View {
                 .foregroundStyle(EditorWorkspace.primaryText)
                 .lineLimit(1)
                 // ADR-063 A3: at accessibility sizes, and only when the name would not fit the bar's centre, tighten the
-                // letter spacing and shrink this one title by at most 15% before truncating.
+                // letter spacing and shrink this one title by at most 20% before truncating (enough for English
+                // "Edit Video" at 390pt, the iPhone 12 width).
                 .allowsTightening(accessibilityTextSize)
-                .minimumScaleFactor(accessibilityTextSize ? 0.85 : 1)
+                .minimumScaleFactor(accessibilityTextSize ? 0.8 : 1)
                 .accessibilityIdentifier(identifier)
                 .accessibilityAddTraits(.isHeader)
             if let position {
