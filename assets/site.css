@@ -24,3 +24,4 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 nav.links a[aria-current]{font-weight:700;text-decoration:none}
 main:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.card.warn{background:var(--warnbg);border-color:var(--warn)}.card.warn>b:first-child{color:var(--warn)}.card.warn ul{margin:6px 0 0;padding-left:20px}
