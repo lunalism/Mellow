@@ -277,3 +277,30 @@ final class MellowTypographyTests: XCTestCase {
         }
     }
 }
+
+/// ADR-063 A1–A7: the accessibility-size layouts switch on exactly at AX1–AX5 and keep the approved ordinary layouts.
+final class MellowAccessibilityLayoutTests: XCTestCase {
+    func testAccessibilityLayoutSwitchesOnExactlyAtAccessibilitySizes() {
+        for size in DynamicTypeSize.allCases {
+            XCTAssertEqual(MellowTypography.usesAccessibilityLayout(systemDynamicTypeSize: size), size >= .accessibility1, "\(size)")
+        }
+    }
+
+    func testAccessibilityLayoutIsOffByDefault() {
+        XCTAssertFalse(EnvironmentValues().mellowAccessibilityTextSize)
+    }
+
+    func testExportResultPanelKeepsTheHalfSheetAtOrdinarySizes() {
+        XCTAssertEqual(ExportFlowPresentation.resultDetents(accessibilityTextSize: false), [.medium])
+        XCTAssertEqual(ExportFlowPresentation.resultDetents(accessibilityTextSize: true), [.large])
+    }
+
+    func testCaptionFontsSitThreeAndTwoAtAccessibilitySizes() {
+        let columns = CaptionStyleOptions.accessibilityFontColumns
+        XCTAssertEqual(columns, 3)
+        let fonts = ClipCaptionFont.allCases.count
+        XCTAssertEqual(fonts, 5)
+        XCTAssertEqual((fonts + columns - 1) / columns, 2, "two rows: 3 + 2")
+        XCTAssertEqual(fonts - columns, 2)
+    }
+}

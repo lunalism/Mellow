@@ -2827,6 +2827,236 @@ final class MellowUITests: XCTestCase {
         removeProjects(in: app)
     }
 
+    /// ADR-063 A1–A7 at the largest accessibility text size (AX5): every essential control stays reachable and operable,
+    /// essential text is not covered, and the five caption fonts stay selectable.
+    @MainActor
+    func testAccessibilityLayoutsKeepControlsReachable() throws {
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        func reach(_ element: XCUIElement, in app: XCUIApplication, _ message: String) {
+            XCTAssertTrue(element.waitForExistence(timeout: 5), message)
+            var swipes = 0
+            while !element.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
+            XCTAssertTrue(element.isHittable, "\(message) is reachable")
+        }
+
+        // A1: each permission row's Allow button is reachable and works; Start follows.
+        var app = cameraTestApp(largest + ["-cameraNotDetermined", "-micNotDetermined", "-photosAddNotDetermined", "-uiTestResetOnboarding"])
+        app.launch()
+        for row in ["camera", "microphone", "photos"] {
+            let allow = app.buttons["permissionAllow-\(row)"]
+            reach(allow, in: app, "Allow \(row)")
+            allow.tap()
+            XCTAssertTrue(allow.waitForNonExistence(timeout: 5), "\(row) allowed")
+        }
+        let start = app.buttons["startMellow"]
+        reach(start, in: app, "Start")
+        start.tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        // A7: the Projects button widens past the ordinary 260pt; the supporting copy and both actions are reachable.
+        app = legacyRecentApp(largest + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry"])
+        app.launch()
+        let newProject = app.buttons["startNewProject"]
+        reach(newProject, in: app, "New project")
+        XCTAssertGreaterThan(newProject.frame.width, 270, "accessibility-size button width")
+        XCTAssertTrue(app.staticTexts["projectsEntrySupporting"].exists)
+        reach(app.buttons["loadExistingProject"], in: app, "Open saved project")
+        app.terminate()
+
+        // A6: the range hint has its own line, clear of Back and Skip.
+        app = legacyRecentApp(largest + addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 180))
+        app.buttons["rangeConfirm"].tap()
+        let back = app.buttons["rangeBack"], skip = app.buttons["rangeSkip"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        let hint = app.staticTexts["rangeHint"]
+        XCTAssertTrue(hint.exists)
+        XCTAssertFalse(hint.frame.intersects(back.frame), "hint vs Back: \(hint.frame) \(back.frame)")
+        if skip.exists { XCTAssertFalse(hint.frame.intersects(skip.frame), "hint vs Skip: \(hint.frame) \(skip.frame)") }
+        XCTAssertTrue(back.isHittable)
+        app.buttons["rangeCancel"].tap()
+        app.terminate()
+
+        // A2 / A3 / A4: the editor tools are reachable; all five caption fonts are reachable and selectable.
+        app = legacyRecentApp(largest + Self.editorArguments)
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        for tool in ["toolTrim", "toolFraming", "toolCaptions", "toolOrder", "toolDelete"] {
+            XCTAssertTrue(app.buttons[tool].isHittable, tool)
+        }
+        app.buttons["editorClip-1"].tap()
+        app.buttons["toolCaptions"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("Aa")
+        app.buttons["captionCategory_font"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["captionFontGrid"].waitForExistence(timeout: 5))
+        for font in ["gothic", "rounded", "serif", "handwriting", "boldGothic"] {
+            let tile = app.buttons["captionFont_\(font)"]
+            XCTAssertTrue(tile.waitForExistence(timeout: 5), font)
+            XCTAssertFalse(tile.label.isEmpty, "\(font) is announced by name")
+            tile.tap()
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tile)
+            XCTAssertEqual(XCTWaiter().wait(for: [selected], timeout: 3), .completed, "\(font) selected")
+        }
+        XCTAssertTrue(app.buttons["captionApply"].isHittable)
+        app.terminate()
+
+        // A5: the result panel opens at full height with the whole title on screen and every action reachable.
+        app = legacyRecentApp(largest + Self.editorArguments + ["-uiTestExport=success", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        let title = app.staticTexts["exportResultTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(title.frame), "title on screen: \(title.frame)")
+        XCTAssertLessThan(title.frame.minY, app.windows.firstMatch.frame.height / 2, "full-height panel")
+        for action in ["exportSaveAgain", "exportShare", "exportDone"] {
+            reach(app.buttons[action], in: app, action)
+        }
+        app.terminate()
+    }
+
+    /// Targeted before/after captures for ADR-063 A1–A7 (opt-in like the full tour): `TEST_RUNNER_MELLOW_REVIEW_LANG`,
+    /// `TEST_RUNNER_MELLOW_REVIEW_TEXT=large|largest`, `TEST_RUNNER_MELLOW_REVIEW_APPEARANCE`. Attachment names match the
+    /// full tour so the captures pair with its existing evidence.
+    @MainActor
+    func testAccessibilityLayoutTour() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let code = environment["MELLOW_REVIEW_LANG"], let entry = Self.reviewWords[code] else {
+            throw XCTSkip("accessibility layout tour runs only with TEST_RUNNER_MELLOW_REVIEW_LANG")
+        }
+        let w = entry.words
+        var base = ["-uiTestLocalizedCopy", "-AppleLanguages", "(\(code))", "-AppleLocale", entry.locale]
+        switch environment["MELLOW_REVIEW_TEXT"] {
+        case "large": base += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        case "largest": base += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        default: break
+        }
+        if let appearance = environment["MELLOW_REVIEW_APPEARANCE"], ["dark", "light"].contains(appearance) {
+            base += ["-uiTestAppearance=\(appearance)"]
+        }
+        func shot(_ app: XCUIApplication, _ name: String) {
+            Thread.sleep(forTimeInterval: 1.2)
+            capture(app, name: "review-\(name)")
+        }
+        func result(_ app: XCUIApplication) { XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForExistence(timeout: 20)) }
+        let editor = base + Self.editorArguments
+
+        var app = cameraTestApp(base + ["-cameraNotDetermined", "-micNotDetermined", "-photosAddNotDetermined", "-uiTestResetOnboarding"])
+        app.launch()
+        XCTAssertTrue(app.buttons["permissionAllow-camera"].waitForExistence(timeout: 5))
+        shot(app, "01-onboarding-first")
+        for row in ["camera", "microphone", "photos"] {
+            let allow = app.buttons["permissionAllow-\(row)"]
+            XCTAssertTrue(allow.waitForExistence(timeout: 5), row)
+            var swipes = 0
+            while !allow.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
+            allow.tap()
+        }
+        XCTAssertTrue(app.buttons["startMellow"].waitForExistence(timeout: 3))
+        app.swipeDown()  // back to the top when the accessibility-size rows scrolled
+        shot(app, "02-onboarding-all-allowed")
+        app.terminate()
+
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        shot(app, "07-projects-empty")
+        app.terminate()
+
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestSeedEditorProject", "-uiTestProjectsEntry"])
+        app.launch()
+        XCTAssertTrue(app.buttons["loadExistingProject"].waitForExistence(timeout: 5))
+        shot(app, "08-projects-saved")
+        app.terminate()
+
+        app = legacyRecentApp(base + addArguments("longMixed"))
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        app.buttons["addClips"].tap()
+        XCTAssertTrue(app.buttons["rangeConfirm"].waitForExistence(timeout: 180))
+        shot(app, "15-range-first")
+        app.buttons["rangeConfirm"].tap()
+        XCTAssertTrue(app.buttons["rangeBack"].waitForExistence(timeout: 10))
+        shot(app, "16-range-second")
+        app.buttons["rangeCancel"].tap()
+        app.terminate()
+
+        app = legacyRecentApp(editor)
+        app.launch()
+        XCTAssertTrue(app.buttons["editorClip-3"].waitForExistence(timeout: 5))
+        shot(app, "17-video-stage")
+        app.buttons["editorClip-1"].tap()
+        app.buttons["toolTrim"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["clipEditPanel"].waitForExistence(timeout: 5))
+        shot(app, "18-length")
+        app.buttons["clipEditCancel"].tap()
+        XCTAssertTrue(app.buttons["toolCaptions"].waitForExistence(timeout: 5))
+        app.buttons["toolCaptions"].tap()
+        XCTAssertTrue(app.buttons["addCaption"].waitForExistence(timeout: 5))
+        app.buttons["addCaption"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("週末の旅 Weekend 주말")
+        app.buttons["captionCategory_font"].tap()
+        XCTAssertTrue(app.buttons["captionFont_serif"].waitForExistence(timeout: 5))
+        shot(app, "22-caption-fonts")
+        app.terminate()
+
+        app = legacyRecentApp(editor + ["-uiTestExport=success"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        result(app)
+        shot(app, "32-export-saved")
+        app.terminate()
+
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportPhotos=failure"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        result(app)
+        shot(app, "34-photos-save-failed")
+        app.terminate()
+
+        app = legacyRecentApp(editor + ["-uiTestExport=success", "-uiTestExportPhotos=hang"])
+        app.launch()
+        openReview(app)
+        app.buttons["reviewSaveVideo"].tap()
+        XCTAssertTrue(app.staticTexts["exportProgressTitle"].waitForLabel(w.adding, timeout: 10))
+        app.terminate()
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestReopenEditorProject", "-uiTestProductionTimeline"])
+        app.launch()
+        result(app)
+        shot(app, "42-uncertain-save-recovered")
+        app.terminate()
+
+        leaveUnsavedExportOnDisk()
+        app = legacyRecentApp(base + ["-uiTestSkipOnboarding", "-uiTestReopenProjectsEntry", "-uiTestProductionTimeline"])
+        app.launch()
+        let open = app.buttons["loadExistingProject"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        var swipes = 0
+        while !open.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
+        open.tap()
+        result(app)
+        shot(app, "46-relaunch-recovery")
+        app.buttons["exportDiscard"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 10))
+        app.alerts.firstMatch.buttons[w.discard].tap()
+        XCTAssertTrue(app.staticTexts["exportResultTitle"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["startNewProject"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.otherElements["cameraShell"].waitForExistence(timeout: 5))
+        removeProjects(in: app)
+    }
+
     /// Owner policy 2026-12-22: changing the app language and relaunching changes only the displayed language — the
     /// user's caption, the chosen music and both volume levels read back the same in Korean, English and Japanese.
     @MainActor
