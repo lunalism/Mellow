@@ -6724,10 +6724,15 @@ final class MellowUITests: XCTestCase {
 
         // At the largest accessibility size the row may grow and wrap, but it must stay laid out,
         // operable, and free of clipping — the Allow control and title remain within the card.
+        // ADR-063 A1 places Allow below the row text at accessibility sizes, so it may sit below
+        // the fold and is reached by scrolling.
         let cameraRow = app.otherElements["permissionRow-camera"]
         XCTAssertTrue(cameraRow.waitForExistence(timeout: 2))
         let allow = app.buttons["permissionAllow-camera"]
-        XCTAssertTrue(allow.isHittable)
+        XCTAssertTrue(allow.waitForExistence(timeout: 2))
+        var swipes = 0
+        while !allow.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
+        XCTAssertTrue(allow.isHittable, "Allow is reachable by scrolling")
         XCTAssertTrue(cameraRow.frame.contains(allow.frame.origin), "Allow control clipped out of the card")
 
         // Resolving still reveals the next row and surfaces an accessible status.
