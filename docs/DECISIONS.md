@@ -6103,6 +6103,14 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 - 글꼴 Family, Weight, 위계, 색, 접근성 동작은 바꾸지 않고, Dynamic Type 제한을 새로 추가하지 않는다.
 - D1-B (소유자 승인 2026-12-23): 사용자의 시스템 글자 크기가 접근성 크기(AX1–AX5)이면 폭에 따른 추가 확대를 끄고 모든 폭에서 Compact(기존 Semantic Style)를 쓴다.
 - D1-B 판정은 화면별 `.dynamicTypeSize(...)` 상한이 아니라 Scene Root에서 읽은 사용자 설정으로 하며, 기본 Dynamic Type 확대와 기존 상한은 그대로 두고 접근성 크기를 줄이거나 새 상한을 두지 않는다; 한국어 · English · 日本語에 똑같이 적용한다.
+- 접근성 크기 배치 A1–A7 (소유자 승인 2026-12-23, A2 포함): 사용자의 시스템 글자 크기가 접근성 크기일 때만, 해당 부품에 한정한 배치 변경을 쓴다; 판정은 D1-B와 같은 Scene Root 값(`mellowAccessibilityTextSize`)이며 기본 글자 크기의 배치와 Typography는 바꾸지 않는다.
+- A1 권한 행: 제목이 한 줄 전체를 쓰고(한 단어 이름은 쪼개지 않고 한 줄에 맞춰 축소), 상태 · 허용 Button은 아래 줄, 용도 · 필수 문구는 끝까지 줄바꿈하며, 장식 아이콘은 28pt 칸에 맞는 크기를 유지한다.
+- A2 자막 글꼴 Tile: 3 + 2 배치, 이름 여러 줄, Tile 높이 가변; 고정 높이 선택 영역은 필요하면 스크롤한다; 자막 렌더링 · Export 결과는 바꾸지 않는다.
+- A3 편집 단계 제목: 넘칠 때만 글자 간격 조임과 최대 20% 축소를 이 제목 하나에 허용한다.
+- A4 편집 도구 · 클립 편집 도구 이름: 항목 사이 2pt 간격, 넘칠 때만 글자 간격 조임과 60%까지 축소.
+- A5 Export 결과 · 복구 Sheet: 전체 높이(`.large`) Detent와 스크롤, 제목은 줄 수를 먼저 확보한다; 기본 크기는 기존 반쪽(`.medium`) Sheet를 유지한다.
+- A6 구간 선택: 안내 문구와 `원본 전체` 표시를 각각 별도 줄로 분리하고, 선택 길이 · 시간 표시는 고정 폭 대신 축소를 허용해 Panel이 화면 밖으로 넓어지지 않게 한다.
+- A7 Projects: 시작 Button은 내용 폭(최대 360pt)까지 넓어지고 보조 문구는 세로 크기를 먼저 확보한다.
 
 초기 크기 표(기본 Dynamic Type 크기 기준, point):
 
@@ -6136,6 +6144,10 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 ## Verification
 
 - Unit: 폭 경계(390 · 393 · 399.99 · 400 · 402 · 419.99 · 420 · 428 · 430 · 440pt), 크기 표, Compact가 기존 Semantic Style과 같음, Dynamic Type 한 번 확대(`MellowTypographyTests`).
+- A1–A7 Unit: 접근성 배치 경계(AX1–AX5에서만 켜짐), 기본값 꺼짐, 결과 Sheet 높이(기본 `.medium` · 접근성 `.large`), 글꼴 3 + 2 배치(`MellowAccessibilityLayoutTests`).
+- A1–A7 UI: 가장 큰 접근성 크기(AX5)에서 권한 허용 · 시작, Projects 두 동작, 구간 안내와 이전 · 건너뛰기 비겹침, 편집 도구 5개, 글꼴 5개 선택과 이름, 결과 제목의 화면 안 표시와 세 동작 도달(`testAccessibilityLayoutsKeepControlsReachable`); 대상 화면 전후 촬영(`testAccessibilityLayoutTour`, 390 · 393 · 402 · 420 · 440pt × 한 · 영 · 일 × 기본 · AX XL · AX5, Dark 대표 조합).
+- A1–A7 결과(2026-12-23, iOS 27.2 Simulator): 기본 글자 크기의 대상 13화면은 변경 전과 Pixel 단위로 같다(Export 결과 Sheet 손잡이 막대가 촬영 시점에 따라 두 빌드 모두에서 나타나거나 사라지는 차이만 있음); 접근성 크기에서 A1–A7 문제가 5개 폭 × 3개 언어 모두에서 해소되었다; 실기기 확인은 소유자 직접 확인으로 남는다.
+- A1–A7 전체 회귀(2026-12-23): 단위 1555개 0 실패(1 skip); UI 151개 중 1 실패(2 skip) — 기존 `testPermissionRowsRemainValidAtAccessibilitySize`가 AX5 390pt에서 첫 화면 밖으로 내려간 「허용」을 스크롤 없이 누를 수 있다고 가정했기 때문이며(앱 결함 아님) 스크롤 후 도달하도록 테스트를 고쳐 390pt 3회 · 440pt 1회 통과했다; Release Build 성공 · 경고 0, 번들 음악 10곡 SHA-256 일치.
 - UI: 각 Simulator에서 App이 측정한 창 폭과 분류(`testWindowWidthClass`, `-uiTestReportWidthClass`), 접근성 크기에서 Compact로 바뀌고 XXXL에서는 측정 구간을 유지함(`testAccessibilityTextSizeDropsTheWidthIncrease`).
 - Unit: 모든 Dynamic Type 크기 × 폭 구간의 D1-B 규칙과 접근성 크기에서 역할별 Semantic Style 유지(`MellowTypographyTests`).
 - 전후 비교 화면(390 · 402 · 440pt, 세 언어, 기본 · 큰 글자, Light · Dark 일부)과 393 · 420pt 확인은 외부 증거 폴더의 Gallery에 있다.
@@ -6143,8 +6155,11 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 ## Known limitations
 
 - 큰 글자(AX XL)에서 402pt 이상 일본어 제목이 단어 중간에서 줄바꿈되던 문제(프로젝트 이어하기, 영상 준비, 사진 앱 저장 결과)는 D1-B로 해결했다; 접근성 크기(AX XL) 화면은 390·393·402·440pt × 한·영·일 비교에서 Option C 이전과 Pixel 단위로 같다(메뉴 애니메이션, 입력 커서, 재생 표시, 진행률처럼 촬영 시점에 따라 달라지는 화면 10·21·28·31·41은 제외).
-- D1-B로 Projects 화면의 큰 글자 시작 Button 줄바꿈과 보조 문구 잘림도 RC와 같은 상태로 돌아갔다; 이는 RC에 있던 기존 접근성 배치 문제이며 해결안은 소유자 결정 대기다.
-- 큰 글자에서 편집 도구 이름이 붙어 보이는 현상과 권한 행 단어 분리는 이 변경 이전부터 있던 FU-1 계열 후속 항목으로 유지한다.
+- D1-B로 RC 상태로 돌아갔던 Projects 화면의 큰 글자 시작 Button 3줄과 보조 문구 잘림은 A7로 해소했다(Simulator).
+- 편집 도구 이름이 붙어 보이는 현상(A4)과 권한 행 단어 분리(A1)는 A1–A7로 해소했다(Simulator).
+- FU-1(가장 큰 접근성 크기의 결과 · 복구 제목 잘림)은 원래 조건(390pt · 한국어 · AX5 · 복구 결과)에서 A5로 해소됨을 Simulator로 확인했다; 실기기 확인 전까지 닫지 않는다.
+- 가장 큰 접근성 크기에서 자막 글꼴 둘째 줄은 선택 영역을 스크롤해야 전부 보인다.
+- 日本語 Projects 보조 Button `保存したプロジェクトを開く`는 큰 글자에서 단어 중간 줄바꿈이 남는다; A1–A7 범위 밖의 외형 항목이며 읽기 · 조작에는 영향이 없다.
 
 ## Non-goals
 
