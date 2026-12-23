@@ -86,10 +86,10 @@ struct ImportSourceSegment: Hashable, Sendable {
         case notARangeSource
     }
 
-    /// `0 ≤ start`, `1.0 s ≤ duration ≤ 5.0 s` (exact, the clip bounds), `start + duration ≤ sourceDuration`.
+    /// `0 ≤ start`, `1.0 s ≤ duration ≤ 5.0 s` (exact, the range-selection bounds), `start + duration ≤ sourceDuration`.
     init(start: MediaTime, duration: MediaTime, within sourceDuration: MediaTime) throws(Problem) {
         guard !(start < .zero) else { throw .negativeStart }
-        guard !(duration < ImportPreflightPolicy.minimumDuration), !(ImportPreflightPolicy.maximumDuration < duration) else {
+        guard !(duration < ImportPreflightPolicy.minimumDuration), !(ImportPreflightPolicy.rangeSelectionMaximumDuration < duration) else {
             throw .durationOutsideClipBounds
         }
         guard !(sourceDuration < start + duration) else { throw .beyondSource }
@@ -99,7 +99,8 @@ struct ImportSourceSegment: Hashable, Sendable {
 
     /// The default draft: the first `min(5 s, sourceDuration)` (ADR-058).
     static func initial(for sourceDuration: MediaTime) -> ImportSourceSegment? {
-        let duration = ImportPreflightPolicy.maximumDuration < sourceDuration ? ImportPreflightPolicy.maximumDuration : sourceDuration
+        let maximum = ImportPreflightPolicy.rangeSelectionMaximumDuration
+        let duration = maximum < sourceDuration ? maximum : sourceDuration
         return try? ImportSourceSegment(start: .zero, duration: duration, within: sourceDuration)
     }
 }

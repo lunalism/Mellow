@@ -165,19 +165,23 @@ enum ImportPreflightVerdict: Hashable, Sendable {
 }
 
 /// Approved constants. Duration bounds are product boundaries (exact, inclusive, no frame tolerance): below
-/// 1.0 s is rejected (ADR-042), above 5.0 s asks for a range (ADR-058, which replaced ADR-042's upper bound). The frame-rate threshold is the ADR-045 technical boundary that tolerates
+/// 1.0 s is rejected (ADR-042), above the 5.2 s clip ceiling asks for a range (ADR-058, which replaced ADR-042's upper
+/// bound; ceiling amended 2026-12-23), and a chosen range is 1.0–5.0 s. The frame-rate threshold is the ADR-045 technical boundary that tolerates
 /// nominal-rate metadata noise around 30 fps (29.97 / 29.987 / 30.0 stay ready; 59.94 / 60 normalize).
 enum ImportPreflightPolicy {
     static let minimumDuration = MediaTime.seconds(1)
-    static let maximumDuration = MediaTime.seconds(5)
+    /// The whole-video ceiling: the shared clip maximum (5.2 s).
+    static let maximumDuration = ClipPolicy.maximumDuration
+    /// ADR-058: the longest range a user may choose from a longer source. Deliberately separate from the clip ceiling.
+    static let rangeSelectionMaximumDuration = MediaTime.seconds(5)
     static let maximumNominalFrameRate: Float = 30.5
     static let maximumLongEdge = 1920
     static let maximumShortEdge = 1080
     /// ADR-048: the only audio format ID that passes through; exact, case-sensitive.
     static let passthroughAudioFormatID = "aac "
 
-    /// ADR-058: a source strictly longer than the 5.0 s clip ceiling needs a user-chosen range. Exact rational
-    /// comparison on the measured media time; 5.0 s itself stays a whole-video import.
+    /// ADR-058: a source strictly longer than the 5.2 s clip ceiling needs a user-chosen range. Exact rational
+    /// comparison on the measured media time; 5.2 s itself stays a whole-video import.
     static func requiresSegment(_ duration: MediaTime) -> Bool { maximumDuration < duration }
 }
 

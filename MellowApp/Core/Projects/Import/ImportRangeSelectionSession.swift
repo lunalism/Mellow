@@ -33,7 +33,7 @@ final class ImportRangeSelectionSession: Identifiable {
     }
 
     static let minimumSeconds = 1.0
-    static let maximumSeconds = 5.0
+    static let maximumSeconds = ImportPreflightPolicy.rangeSelectionMaximumDuration.seconds
     /// Shown for the end handle: the last frame before the end.
     static let endFrameOffset = 1.0 / 30
 
