@@ -16,6 +16,7 @@
 		0000000000000000000002F1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F1 /* Localizable.xcstrings */; };
 		000000000000000000002909 /* CaptionFonts in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000001909 /* CaptionFonts */; };
 		0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F2 /* InfoPlist.xcstrings */; };
+		0000000000000000000002F3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000001F3 /* PrivacyInfo.xcprivacy */; };
 		000000000000000000000207 /* MellowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000107 /* MellowTests.swift */; };
 		000000000000000000000208 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 000000000000000000000109 /* XCTest.framework */; };
 		000000000000000000000209 /* MellowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000108 /* MellowUITests.swift */; };
@@ -240,6 +241,7 @@
 		000000000000000000001909 /* CaptionFonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CaptionFonts; sourceTree = "<group>"; };
 		00000000000000000000190A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		0000000000000000000001F2 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		0000000000000000000001F3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		000000000000000000000107 /* MellowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowTests.swift; sourceTree = "<group>"; };
 		000000000000000000000108 /* MellowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MellowUITests.swift; sourceTree = "<group>"; };
 		000000000000000000000109 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; };
@@ -896,6 +898,7 @@
 				0000000000000000000001F2 /* InfoPlist.xcstrings */,
 				000000000000000000000150 /* LaunchScreen.storyboard */,
 				0000000000000000000001F1 /* Localizable.xcstrings */,
+				0000000000000000000001F3 /* PrivacyInfo.xcprivacy */,
 				000000000000000000001909 /* CaptionFonts */,
 			);
 			path = Resources;
@@ -1057,6 +1060,7 @@
 				000000000000000000000206 /* Assets.xcassets in Resources */,
 				0000000000000000000002F2 /* InfoPlist.xcstrings in Resources */,
 				0000000000000000000002F1 /* Localizable.xcstrings in Resources */,
+				0000000000000000000002F3 /* PrivacyInfo.xcprivacy in Resources */,
 				000000000000000000002909 /* CaptionFonts in Resources */,
 				000000000000000000000250 /* LaunchScreen.storyboard in Resources */,
 			);
@@ -1356,7 +1360,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = T394S9X9HC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MellowApp/Info.plist;
@@ -1380,7 +1384,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = T394S9X9HC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MellowApp/Info.plist;
