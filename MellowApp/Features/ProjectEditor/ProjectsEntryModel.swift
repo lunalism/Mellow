@@ -180,6 +180,15 @@ final class ProjectsEntryModel {
         static let cancel = L("취소")
         static let confirm = L("삭제")
     }
+
+    /// The public Support and Privacy Policy pages (App Store 1.0). Opened in the system browser with the standard
+    /// `openURL` path; Mellow itself sends nothing.
+    enum InfoLinks {
+        static let supportLabel = L("지원 및 문의")
+        static let privacyPolicyLabel = L("개인정보처리방침")
+        static let support = URL(string: "https://lunalism.github.io/Mellow/support/")!
+        static let privacyPolicy = URL(string: "https://lunalism.github.io/Mellow/privacy/")!
+    }
     var compositionMessage: CompositionMessage?
     /// The shared Phase 6 operation state (sheet, Retry, cancellation, route removal).
     let importPresenter = ImportOperationPresenter()
@@ -252,13 +261,16 @@ final class ProjectsEntryModel {
 
     // MARK: - Explicit Project deletion (ADR-036 Revision 1)
 
-    /// The `더 보기` menu exists only while there is a saved Project to delete.
+    /// `프로젝트 삭제` appears in the `더 보기` menu only while there is a saved Project to delete.
     var showsProjectDeletion: Bool { deletion != nil && hasSavedProject }
-    /// Deletion is offered only while the screen is idle: no operation running or waiting, no alert on screen.
-    var canDeleteProject: Bool {
-        showsProjectDeletion && !isComposing && compositionMessage == nil && retryPrompt == nil
+    /// The `더 보기` menu is always on the screen (it also holds the Support and Privacy Policy links, App Store 1.0)
+    /// and opens only while the screen is idle: no operation running or waiting, no alert on screen.
+    var canOpenMoreMenu: Bool {
+        !isComposing && compositionMessage == nil && retryPrompt == nil
             && !isReplacementConfirmationPresented && pendingDeletionProjectID == nil && unsavedExportWarning == nil
     }
+    /// Deletion is offered only while the screen is idle.
+    var canDeleteProject: Bool { showsProjectDeletion && canOpenMoreMenu }
     var isDeletionConfirmationPresented: Bool { pendingDeletionProjectID != nil }
 
     /// `프로젝트 삭제`: asks for confirmation, bound to the saved Project as it is right now.

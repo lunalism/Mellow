@@ -96,22 +96,32 @@ struct ProjectsEntryView: View {
         // leaving the native navigation bar (Back) outside the group.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("projectsEntry")
-        // ADR-036 Revision 1: a secondary, destructive action in an accessible menu — only with a saved Project,
-        // enabled only while the screen is idle. The two primary choices above are unchanged.
+        // ADR-036 Revision 1: a secondary, destructive action in an accessible menu — only with a saved Project.
+        // App Store 1.0: the same menu always holds the Support and Privacy Policy links. The menu opens only while
+        // the screen is idle. The two primary choices above are unchanged.
         .toolbar {
-            if model.showsProjectDeletion {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Link(destination: ProjectsEntryModel.InfoLinks.support) {
+                        Label(ProjectsEntryModel.InfoLinks.supportLabel, systemImage: "questionmark.circle")
+                    }
+                    .accessibilityIdentifier("supportLink")
+                    Link(destination: ProjectsEntryModel.InfoLinks.privacyPolicy) {
+                        Label(ProjectsEntryModel.InfoLinks.privacyPolicyLabel, systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("privacyPolicyLink")
+                    if model.showsProjectDeletion {
+                        Divider()
                         Button(ProjectsEntryModel.DeletionCopy.action, systemImage: "trash", role: .destructive, action: model.requestProjectDeletion)
                             .disabled(!model.canDeleteProject)
                             .accessibilityIdentifier("deleteProject")
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
                     }
-                    .disabled(!model.canDeleteProject)
-                    .accessibilityLabel(ProjectsEntryModel.DeletionCopy.menuLabel)
-                    .accessibilityIdentifier("projectsMoreMenu")
+                } label: {
+                    Image(systemName: "ellipsis.circle")
                 }
+                .disabled(!model.canOpenMoreMenu)
+                .accessibilityLabel(ProjectsEntryModel.DeletionCopy.menuLabel)
+                .accessibilityIdentifier("projectsMoreMenu")
             }
         }
         // ADR-058 range step of Select Clips.

@@ -2485,6 +2485,29 @@
         }
       }
     },
+    "개인정보처리방침": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보처리방침"
+          }
+        }
+      }
+    },
     "검정": {
       "extractionState": "manual",
       "localizations": {
@@ -3562,6 +3585,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "글자 크기"
+          }
+        }
+      }
+    },
+    "지원 및 문의": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지원 및 문의"
           }
         }
       }
