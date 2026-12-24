@@ -3397,20 +3397,30 @@ Phase 9는 App Store 제출 마일스톤에 도달했다; App Review 승인과 �
 
 - Xcode Organizer Validate PASS, App Store Connect Upload · Processing 완료, TestFlight App Icon 정상, Internal Group `Mellow Internal`.
 - iPhone 14 Pro TestFlight 설치와 촬영 · 가져오기 · 편집 · 자막 · 배경음악 · 내보내기 · 지원 및 개인정보 Link Smoke Test PASS.
+- iPhone 12(소유자 기기) TestFlight 1.0 (2) 정상 동작 PASS(2026-12-24); 세부 Test Case · 측정 · Log는 제공되지 않았고, 기존 여행 Project의 Hash 무결성은 독립적으로 검증하지 않았다. 이전 내부 RC `30134c6`의 iPhone 12 검증과는 별개다.
 - 3개 언어 App Store Screenshot 업로드, 가격 · App Privacy 설정, App Review 제출 완료.
 - 음악 권리: 소유자 진술(Owner attestation)로 기록했고 독립 계약 증빙 수집은 비공개 후속 항목이다.
 
 **미검증 · Pending**
 
 - Apple App Review 결과, 필요 시 심사 소통 대응, 실제 국가별 판매 가능 여부 확인.
-- 업로드한 1.0 (2)의 iPhone 12 TestFlight 확인(기존 여행 Project 보존); 이전 RC `30134c6`의 iPhone 12 검증은 업로드 Build 검증으로 보지 않는다.
-- 신혼여행 iPhone 12 설치는 기기 소유자 동의와 별도 승인이 필요하다.
 - 승인 뒤 소유자의 명시적 허가로 수동 출시한다.
+- 음악 권리 독립 증빙의 비공개 수집.
+- 통합 보관소의 별도 저장 장치 Backup과 Checksum 검증.
+- 릴리스 Tag 공개(선택, 별도 승인).
 - 내부 RC 예외 E1–E4, A26, FU-1, G-0 예외와 조건부 수용, 연기된 개선 항목은 그대로 유지한다.
 
 **수용된 제한(소유자 승인 2026-12-24):** 웹사이트 언어는 브라우저 언어를 따르므로 iOS 앱별 언어 설정과 다를 수 있다; 배포 Archive에는 개발용 Coverage 계측이 없다(내부 RC 바이너리와 다름); Headless Chrome 연결 끊김으로 언어 유지 항목을 따로 재실행해 통과했다.
 
 **Release Freeze:** 1.0 (2)는 심사 중이며 새 기능 · UI 변경 · 최적화 · 추정 Bug Fix · 재Build · 재Upload · 심사 취소나 변경 · 자동 출시를 하지 않는다; 이후 앱 변경은 별도 소유자 승인이 필요하다.
+
+**프로젝트 마감(2026-12-24):**
+
+- 업로드한 1.0 (2)는 iPhone 12와 iPhone 14 Pro 모두에서 소유자 보고 TestFlight PASS를 받았다.
+- 신혼여행 iPhone 12 설치: 수행하지 않음 / 종료(NOT PERFORMED / CLOSED). 출발 전에 설치하지 않았을 뿐 결함이나 설치 실패는 없었고, 별도 요청이나 앱 공개 전까지 미룬다; 현재 출시 요건이 아니다. A26 표의 해당 기기 Smoke Test 언급은 당시 계획이며 A26은 계속 미해결 후속이다.
+- 제출 후 정리 완료: 개발 Volume 118.59 GB 회수, 과거 개발 자료를 31.62 GB 압축본 하나로 통합, 전체 추출 후 188,728개 File 대조에서 불일치 0건, 로컬 전용 Commit 100개 보존, Git Worktree 33개 제거(Branch 유지).
+- 제출 Archive 두 사본과 내부 RC 바이너리 · dSYM을 보존했고 Organizer Archive는 원래 위치에 있다. 이전 문서가 가리키는 저장소 밖 증거는 이제 로컬 통합 보관소에 있으며 원래 경로와의 대응은 그 색인에 기록했다.
+- Mellow 1.0은 유지보수 · App Review 대기 상태다; App Review 승인과 공개 출시는 아직 이루어지지 않았다.
 
 ## UI Accessibility Verification
 

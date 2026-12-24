@@ -6219,3 +6219,10 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 - 소유자가 `1.0 (2)`를 2026-12-24 00:58 KST에 App Review로 제출했다(Submission ID `b71cf151-03a7-4fad-8758-79301fba830d`, App Store Connect Apple ID 6851109478); 상태는 Waiting for Review, 출시 방식은 수동 출시다.
 - 위 Release record의 "App Review 제출 안 함"은 제출 전 상태이며, 승인 · 공개 출시는 아직 Pending이다.
 - 세부 기록과 남은 후속 항목은 `ROADMAP.md` Phase 9 "App Store 제출 마일스톤 (2026-12-24, 1.0 (2))"에 둔다.
+
+**Closeout record (2026-12-24):**
+
+- 소유자 보고(Owner-reported): 소유자 iPhone 12에 TestFlight로 설치한 `1.0 (2)`가 정상 동작한다 — PASS. 세부 Test Case · 측정 · Log는 없고 기존 여행 Project의 Hash 무결성은 독립적으로 검증하지 않았다. 위 Release record의 "iPhone 12 TestFlight 확인은 아직 하지 않았으며"는 당시 상태다.
+- 이로써 업로드한 Build는 iPhone 12와 iPhone 14 Pro 모두에서 소유자 보고 검증을 받았다; 이전 내부 RC 검증과는 구분한다.
+- 업로드 소스 `74b9da5` 이후 main의 변경은 UI Test와 문서뿐이며 앱 소스는 바뀌지 않았다.
+- App Review 승인과 공개 출시는 아직 이루어지지 않았고 Release Freeze를 유지한다. 마감 상태와 남은 후속 항목은 `ROADMAP.md`의 같은 제출 마일스톤 절에 둔다.
