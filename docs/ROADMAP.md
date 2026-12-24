@@ -3139,6 +3139,8 @@ Phase 9는 시작되지 않았으며 진입에는 Phase 6–8 미종료 항목�
 
 2026-12-24 갱신: 위 문장은 2026-12-21 당시 상태로 남긴다; Phase 9는 이후 내부 RC와 App Store 1.0 (2) 제출 마일스톤에 도달했다(아래 "App Store 제출 마일스톤 (2026-12-24, 1.0 (2))"); Phase 9 Acceptance · Exit 충족이나 종료를 선언하지 않는다.
 
+2026-12-25 갱신: App Review 승인과 수동 출시가 완료되었다(아래 "App Store 공식 출시 마일스톤 (2026-12-25, 1.0 (2))"); 출시 마일스톤의 완료는 Phase 9 Acceptance · Exit 충족과 별개이며, 남은 요건은 같은 절에 적는다.
+
 ### Structural UX Gate Before Phase 9
 
 Export UI 구현 전에 다음 Presentation 구조를 사용자 승인으로 결정한다.
@@ -3375,6 +3377,8 @@ E1–E3 근거 12개는 모두 `f8d2b92` 전체 Unit Test 실행에서 통과했
 
 Phase 9는 App Store 제출 마일스톤에 도달했다; App Review 승인과 공개 출시는 아직 Pending 마일스톤이며 Phase 9 종료를 뜻하지 않는다.
 
+2026-12-25 갱신: 이 절은 2026-12-24 제출 당시의 기록으로 남긴다; App Review 승인과 수동 출시는 이후 완료되었고 현재 상태와 남은 후속 항목은 아래 "App Store 공식 출시 마일스톤 (2026-12-25, 1.0 (2))"을 따른다.
+
 | 항목 | 값 |
 | --- | --- |
 | App Store 이름 / 표시 이름 | Mellow: Everyday Vlog / Mellow |
@@ -3403,8 +3407,8 @@ Phase 9는 App Store 제출 마일스톤에 도달했다; App Review 승인과 �
 
 **미검증 · Pending**
 
-- Apple App Review 결과, 필요 시 심사 소통 대응, 실제 국가별 판매 가능 여부 확인.
-- 승인 뒤 소유자의 명시적 허가로 수동 출시한다.
+- Apple App Review 결과, 필요 시 심사 소통 대응, 실제 국가별 판매 가능 여부 확인. (2026-12-25 갱신: 심사는 승인으로 완료, 실제 국가별 다운로드 확인은 아래 공식 출시 마일스톤으로 이관)
+- 승인 뒤 소유자의 명시적 허가로 수동 출시한다. (2026-12-25 갱신: 소유자가 수동 출시를 완료)
 - 음악 권리 독립 증빙의 비공개 수집.
 - 통합 보관소의 별도 저장 장치 Backup과 Checksum 검증.
 - 릴리스 Tag 공개(선택, 별도 승인).
@@ -3421,6 +3425,58 @@ Phase 9는 App Store 제출 마일스톤에 도달했다; App Review 승인과 �
 - 제출 후 정리 완료: 개발 Volume 118.59 GB 회수, 과거 개발 자료를 31.62 GB 압축본 하나로 통합, 전체 추출 후 188,728개 File 대조에서 불일치 0건, 로컬 전용 Commit 100개 보존, Git Worktree 33개 제거(Branch 유지).
 - 제출 Archive 두 사본과 내부 RC 바이너리 · dSYM을 보존했고 Organizer Archive는 원래 위치에 있다. 이전 문서가 가리키는 저장소 밖 증거는 이제 로컬 통합 보관소에 있으며 원래 경로와의 대응은 그 색인에 기록했다.
 - Mellow 1.0은 유지보수 · App Review 대기 상태다; App Review 승인과 공개 출시는 아직 이루어지지 않았다.
+
+### App Store 공식 출시 마일스톤 (2026-12-25, 1.0 (2))
+
+**2026-12-25 — Mellow 1.0 officially released on Christmas Day.**
+
+| 마일스톤 | 상태 | 근거 |
+| --- | --- | --- |
+| App Store 제출 | 완료 | 2026-12-24 00:58 KST, 소유자 보고 |
+| App Review 승인 | 완료(PASS) | 2026-12-25 약 07:54 KST Apple 승인 Email 수신, 소유자 확인 |
+| 수동 출시 | 완료 | 2026-12-25 소유자가 직접 실행 |
+| App Store Connect 배포 준비 | 완료(Ready for Distribution, 배포 준비됨) | 2026-12-25 약 08:39 KST, 소유자 확인 |
+
+- 승인된 Version / Build는 1.0 / 2이고 첫 제출에서 승인되었다; 거절 0회, 재제출 0회, 심사 중 앱 수정 요청 0건, 제출부터 승인 Email까지 약 31시간.
+- 공식 App Store URL: `https://apps.apple.com/app/id6851109478`
+- 국가별 배포 설정: 175개 국가 및 지역 전체. 처음에는 배포 국가가 설정되지 않아 공개되지 않는다는 App Store Connect 경고가 있었고, 소유자가 가격 및 사용 가능 여부에서 설정한 뒤 출시를 마쳤다; 배포 설정 문제였으며 앱 결함이나 심사 거절이 아니다.
+- 출시한 앱의 소스는 `74b9da5`로 제출 때와 같으며, 이후 main의 변경은 UI Test와 문서뿐이다; 재Build · 재Upload는 없었다.
+- 제출 Archive 세 사본의 실행 파일 SHA-256과 dSYM UUID가 제출 기록과 같음을 2026-12-25에 다시 확인했다.
+
+**공개 스토어 상태(2026-12-25 08:46 KST 기준)**
+
+| 항목 | 상태 |
+| --- | --- |
+| 한국 · 일본 · 미국 제품 페이지 | 확인(비로그인 HTTP 조회에서 세 페이지 모두 200과 Mellow 제목, Apple 공개 Lookup에 Version 1.0 등록) |
+| 한국 · 일본 · 미국 실제 다운로드 | 확인 대기 |
+| App Store 검색 노출 | 확인 대기(소유자의 마지막 확인 때 아직 반영되지 않음; Apple 안내상 공개 반영에 최대 24시간) |
+| 그 밖의 국가 · 지역 | 확인 대기 |
+
+175개 국가 및 지역은 설정 값이며 모든 곳에서 다운로드된다는 확인이 아니다; 검색 반영 지연은 앱 결함으로 분류하지 않는다.
+
+**Phase 9 상태 대조**
+
+출시 마일스톤은 모두 완료되었지만 Phase 9는 `Completed`로 바꾸지 않는다; 이 문서와 ADR-060 / ADR-061에서 다음 요건의 충족 기록을 찾지 못했거나 열린 항목으로 남아 있다.
+
+- iPhone 12 Export Peak Additional Storage 측정과 실제 저장 공간 부족 조건의 기기 확인(Exit Criteria, Physical Device Test).
+- 자막 Acceptance R4 · R6의 실제 촬영본 검증과 합성 Stress 표본 S03 · S09 · S15(ADR-060, Pending / Open).
+- 내부 RC 예외 E1–E4와 A26의 "공개 출시 전 재검토": 별도 재검토 기록이 없으며, 출시되었다는 사실을 재검토 완료나 기기 PASS로 바꾸지 않는다.
+- FU-1과 접근성 크기 배치의 실기기 확인.
+- Export Baseline Measurement Evidence를 3.14절 Evidence Contract와 대조한 기록.
+- 위 항목을 포함한 Acceptance / Exit Criteria 전체 대조와 소유자의 Phase 종료 결정; Phase 6 · 7 · 8의 미종료 항목도 그대로다.
+
+**남은 출시 후속 항목**
+
+1. 한국 · 일본 · 미국에서 실제 다운로드 확인.
+2. 검색 반영 뒤 App Store 검색 노출 확인.
+3. 필요한 경우 그 밖의 국가별 제품 페이지와 배포 상태 확인.
+4. 음악 권리 독립 증빙의 비공개 수집 · 보관.
+5. 통합 보관소의 별도 저장 장치 Backup과 Checksum 검증.
+6. 릴리스 Tag `appstore-1.0-2-74b9da5` 공개(선택, 별도 승인).
+
+App Store Header와 검색 결과용 Creative Asset은 등록하지 않았다; 선택적인 향후 마케팅 항목이며 출시 차단이나 검증 실패가 아니다.
+
+Mellow 1.0은 출시 후 유지보수 상태다; 이후 앱 변경 · Build · Upload는 계속 별도 소유자 승인이 필요하다.
 
 ## UI Accessibility Verification
 

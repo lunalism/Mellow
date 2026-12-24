@@ -6226,3 +6226,14 @@ Japanese 현지화 화면 비교에서 긴 문구와 큰 화면의 여백 차이
 - 이로써 업로드한 Build는 iPhone 12와 iPhone 14 Pro 모두에서 소유자 보고 검증을 받았다; 이전 내부 RC 검증과는 구분한다.
 - 업로드 소스 `74b9da5` 이후 main의 변경은 UI Test와 문서뿐이며 앱 소스는 바뀌지 않았다.
 - App Review 승인과 공개 출시는 아직 이루어지지 않았고 Release Freeze를 유지한다. 마감 상태와 남은 후속 항목은 `ROADMAP.md`의 같은 제출 마일스톤 절에 둔다.
+
+**Official release record (2026-12-25):**
+
+- **2026-12-25 — Mellow 1.0 officially released on Christmas Day.**
+- 소유자 확인(Owner-confirmed): Version `1.0`, Build `2`가 첫 App Review 제출에서 승인되었다; 거절 0회, 재제출 0회, 심사 중 앱 수정 요청 0건. Apple 승인 Email은 2026-12-25 약 07:54 KST에 받았고 제출부터 약 31시간이 걸렸다.
+- 소유자 확인(Owner-confirmed): 소유자가 2026-12-25에 수동 출시했고 약 08:39 KST에 App Store Connect 상태가 Ready for Distribution(배포 준비됨)이었다.
+- 국가별 배포는 175개 국가 및 지역 전체로 설정했다. 출시 전 App Store Connect가 배포 국가 미설정을 경고해 소유자가 설정한 것으로, 앱 결함이나 심사 거절이 아니다.
+- 공식 App Store URL은 `https://apps.apple.com/app/id6851109478`다.
+- 출시한 Build의 소스는 `74b9da5`이며, 위 Release record의 실행 파일 SHA-256 · dSYM UUID와 보존한 Archive가 일치함을 2026-12-25에 다시 확인했다. 재Build나 재Upload는 없었다.
+- 2026-12-25 08:46 KST 비로그인 조회에서 한국 · 일본 · 미국 제품 페이지가 열렸다. 실제 다운로드, 검색 노출, 그 밖의 국가별 상태는 확인 대기이며 175개 지역 모두에서 다운로드된다고 주장하지 않는다.
+- 위 Release · Submission · Closeout record의 승인 · 출시 Pending 서술은 각 작성 당시의 상태다. 남은 후속 항목과 Phase 9 상태 대조는 `ROADMAP.md` Phase 9 "App Store 공식 출시 마일스톤 (2026-12-25, 1.0 (2))"에 둔다.
